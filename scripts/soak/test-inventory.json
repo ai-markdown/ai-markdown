@@ -38,7 +38,7 @@
       "splice exhaustive sweep (fragment band K={censusK}, alphabet=33)",
       "all sequences × all 2-cuts (+ sampled 3-cuts)"
     ],
-    ["name-class census (K={censusNameK}, alphabet=65 from 22 classes)", "every derived name-class line sequence"],
+    ["name-class census (K={censusNameK}, alphabet=67 from 23 classes)", "every derived name-class line sequence"],
     ["state-directed search (depth=2, keep=3)", "abstract state coverage and F20 reachability"]
   ],
   "oracle": [
@@ -118,6 +118,17 @@
     [
       "latex entry-point equivalence fuzz (runs={runs} seed={seed})",
       "composed seam: freeze, whitespace seam, whole-string tail"
+    ],
+    [
+      "latex entry-point equivalence fuzz (runs={runs} seed={seed})",
+      "short seam: independent one-to-three-line prefixes (runs={shortRuns} seed={shortSeed})"
     ]
-  ]
+  ],
+  "state": [
+    ["state sequences (runs={runs} seed={seed})", "parse sessions: every step equals a fresh parse"],
+    ["state sequences (runs={runs} seed={seed})", "latex replacements: every frame equals the stateless result"]
+  ],
+  "core": [["whole sessions (runs={runs} seed={seed})", "every step equals a page built from nothing"]],
+  "react": [["render sessions (runs={runs} seed={seed})", "every step shows what a fresh page shows"]],
+  "vue": [["render sessions (runs={runs} seed={seed})", "every step shows what a fresh page shows"]]
 }

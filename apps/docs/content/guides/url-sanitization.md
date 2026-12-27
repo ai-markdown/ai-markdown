@@ -1,356 +1,387 @@
-# URL Sanitization & Custom Schemes
+# Links and HTML safety
 
-The two-stage policy is shared by React and Vue. Examples use React imports; Vue exports `extendSanitizeSchema`, `defaultUrlTransform` and `UrlTransform` from its root and accepts `:sanitize-schema` and `:url-transform`. See the [Vue guide](../reference/vue.md#component-props) and [package setup](getting-started.md).
+`AIMarkdown` sanitizes links, images and raw HTML in the content. Sanitization is always on and needs no setup.
 
-URL handling has two stages. The sanitize schema first decides which HTML elements, attributes, and protocols survive. The render-time `urlTransform` then evaluates each surviving URL-bearing attribute. To allow a private protocol such as `myapp:`, configure both stages for the particular attribute that needs it.
+- **No scripts** - `<script>`, event handlers and inline styles are removed.
+- **Protocol allowlist** - links and images accept known protocols only.
+- **Two checks** - `sanitizeSchema` covers tags, attributes and protocols, `urlTransform` covers each address.
+- **Any `https:` host** - messages can link to every website and load images from it. [Restrict image hosts](#restrict-image-hosts) if that is a risk.
 
-These stages have different outputs. A schema rejection can remove an attribute before your callback runs. A callback can return an empty string, `null`, or `undefined`; these values should not be described as interchangeable HTML. A legal empty destination is also different from a blocked destination. This guide explains that distinction, shows a typed extension recipe, and describes how the same policy applies to coordinated references.
+<span id="what-the-default-policy-keeps"></span>
 
-## The two-gate model
+## Default rules
 
-```text
-LLM-emitted URL string
-        │
-        ▼
-┌─────────────────────────────────────┐
-│ Gate 1: rehype-sanitize schema      │  Per-protocol allowlist
-│  • protocols.href / .src / .cite    │
-│  • runs FIRST (in the rehype chain, │
-│    during transformStage)           │
-│  • drops the URL if its protocol    │
-│    isn't on the allowlist           │
-└─────────────────────────────────────┘
-        │
-        ▼
-┌─────────────────────────────────────┐
-│ Gate 2: urlTransform                │  Per-attribute rewriter
-│  • receives (url, key, node)        │
-│  • runs SECOND (at render time, in  │
-│    buildTransform)                  │
-│  • returns the rewritten URL, or    │
-│    '' / null / undefined to drop    │
-└─────────────────────────────────────┘
-        │
-        ▼
-  Rendered <a>/<img>/etc.
-```
+| Source                                | Rendered HTML                                       |
+| ------------------------------------- | --------------------------------------------------- |
+| `[Docs](https://example.com/docs)`    | `<a href="https://example.com/docs">Docs</a>`       |
+| `![Map](https://example.com/map.png)` | `<img src="https://example.com/map.png" alt="Map">` |
+| `[Open item](myapp://items/42)`       | `<a>Open item</a>`                                  |
+| `<b onclick="alert(1)">Bold</b>`      | `<b>Bold</b>`                                       |
+| `<span style="color:red">`            | `<span>`                                            |
+| `<script>alert(1)</script>`           | Nothing                                             |
 
-**Both** gates must permit a URL for it to render. Allowing only one is the most common mistake — see [Footguns](#footguns).
+<span id="default-allowlist"></span>
 
-> The ordering above is the **actual execution order** inside the pipeline: `rehype-sanitize` runs as part of the rehype plugin chain (the engine's `pluginChain.ts`) when `transformStage` runs that chain. `urlTransform` runs later, at render time, in the engine's `buildTransform` tree visitor (`markdown/transform.ts`). React calls that visitor from `renderHastSubtree`; Vue calls it from its render step (`render.ts`). The numbering reflects the order URLs actually traverse, not just a conceptual layering.
+### Allowed protocols
 
-### Default allowlist
+| Attribute        | Protocols                                        |
+| ---------------- | ------------------------------------------------ |
+| `href`           | `http`, `https`, `mailto`, `irc`, `ircs`, `xmpp` |
+| `src` and `cite` | `http`, `https`                                  |
 
-`defaultUrlTransform` recognizes these explicit schemes:
+- Relative addresses such as `/docs`, `?page=2` and `#part` are always allowed.
+- `javascript:`, `data:` and `file:` are removed.
+- Protocols must be in lower case. `HTTPS://example.com` loses its address.
 
-```text
-http  https  irc  ircs  mailto  xmpp
-```
+<span id="the-two-gate-model"></span>
 
-Other explicit schemes, including `javascript:`, `data:`, `vbscript:`, and `file:`, return an empty string from the default transform. Relative paths, protocol-relative URLs, fragments, and query strings are also accepted by that transform. Gate 1 has separate per-attribute protocol lists, so this list is not a promise that every scheme is valid for every HTML attribute.
+## How URLs are checked
 
----
+| Order | Check            | Covers                               | On rejection                             |
+| ----- | ---------------- | ------------------------------------ | ---------------------------------------- |
+| 1     | `sanitizeSchema` | Tags, attributes and protocols       | Removes the tag, attribute or address    |
+| 2     | `urlTransform`   | The full address, for each attribute | Removes, empties or rewrites the address |
 
-## Allowing a custom scheme
+A new protocol has to pass both.
 
-For an application deep link, allow the protocol on `href` and keep image policy unchanged. Give the callback the exported `UrlTransform` type so its `node` argument has the correct hast shape:
+<span id="allowing-a-custom-scheme"></span>
+<span id="allowing-only-one-gate"></span>
+<span id="key-aware-policies"></span>
+<span id="reference-stability--asymmetric-handling"></span>
+
+## Custom protocols
+
+Allow `myapp:` on links, but not on images:
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import AIMarkdown, { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/react';
 
-const SCHEMA = extendSanitizeSchema((draft) => {
-  draft.protocols ??= {};
-  draft.protocols.href = [...(draft.protocols.href ?? []), 'myapp'];
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
 });
+const urlTransform: UrlTransform = (url, key, node) =>
+  key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
 
-const URL_TRANSFORM: UrlTransform = (url, key, node) => {
-  if (key === 'href' && /^myapp:/i.test(url)) return url;
-  return defaultUrlTransform(url, key, node);
-};
-
-function App({ content }: { content: string }) {
-  return <AIMarkdown content={content} sanitizeSchema={SCHEMA} urlTransform={URL_TRANSFORM} />;
+export function Answer({ content }: { content: string }) {
+  return <AIMarkdown content={content} sanitizeSchema={schema} urlTransform={urlTransform} />;
 }
 ```
 
-`[Open item](myapp://items/42)` can now reach your link renderer. To support the protocol on `src` too, add it to `draft.protocols.src` and explicitly permit the `src` key in the callback. A protocol rule does not validate an application's host, route, or item identifier; add those checks when your deep-link handler requires them.
+**Vue**
 
-Keep both values at module scope when policy is fixed. If policy depends on application settings, memoize the schema and callback with those settings as dependencies. A real policy change must reach the renderer; preserving an obsolete function for performance would preserve the obsolete policy as well.
+```vue
+<script setup lang="ts">
+import AIMarkdown, { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/vue';
 
-## `urlTransform` (Gate 2)
-
-A function receiving the URL plus contextual metadata; returns a rewritten URL, an empty string, or no value as described below.
-
-```ts
-import type { Element } from 'hast';
-
-type UrlTransform = (url: string, key: string, node: Readonly<Element>) => string | null | undefined;
-```
-
-| Parameter | Meaning                                                                                                                       |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `url`     | The URL after parsing, normalization, schema filtering, and any hash rebasing                                                 |
-| `key`     | Attribute name — `'href'`, `'src'`, `'cite'`, etc.                                                                            |
-| `node`    | The hast `Element` carrying the attribute, typed as `Readonly` — useful when policy depends on tag name or sibling attributes |
-
-The return value can be:
-
-- The rewritten URL (a non-empty string) — used as-is.
-- `null` or `undefined` — no URL value is supplied for the rendered attribute.
-- `''` — an empty URL value. Serialization and browser behavior depend on the element and React; do not use it as a synonym for an absent attribute when that distinction matters.
-
-`Readonly` is a TypeScript contract, not runtime freezing. Do not mutate the node or its properties from your callback. A callback should compute a return value from its arguments and policy, without depending on how many times a cached tree has been visited. From `node`, read its tag name and its other non-URL attributes only: a cached tree carries what earlier renders left on it, so its `data`, its children and its other URL attributes may differ from a fresh render's.
-
-### Key-aware policies
-
-A common need: permit `myapp:` on `<a href>` but not on `<img src>` (which would let an LLM embed a tracker pixel). The `key` parameter is exactly for this:
-
-```ts
-const URL_TRANSFORM: UrlTransform = (url, key, node) => {
-  if (key === 'href' && /^myapp:/i.test(url)) return url;
-  // src/cite paths still go through the default allowlist
-  return defaultUrlTransform(url, key, node);
-};
-```
-
-### Composing with `defaultUrlTransform`
-
-`defaultUrlTransform` is the library's built-in safe transform — applying the GitHub allowlist. Compose with it rather than reimplementing:
-
-```ts
-// ✅ Whitelist your scheme; defer everything else to the default.
-const URL_TRANSFORM: UrlTransform = (url, key, node) =>
-  /^myapp:/i.test(url) ? url : defaultUrlTransform(url, key, node);
-
-// ⚠️ Reimplementing the safe set yourself — easy to miss a scheme.
-const URL_TRANSFORM = (url) => {
-  if (/^(myapp|https?|mailto):/i.test(url)) return url; // forgot irc, ircs, xmpp
-  return '';
-};
-```
-
-### Setting `urlTransform={null}`
-
-Passing `null` is equivalent to omitting the prop entirely — `<AIMarkdown>` falls back to `defaultUrlTransform` (the React adapter normalizes the absent value before forwarding it). There is no "disable the per-attribute pass" mode; the urlTransform stage always runs. If you need to widen the allowlist, compose with `defaultUrlTransform` as shown above.
-
----
-
-## `sanitizeSchema` (Gate 1, via `extendSanitizeSchema`)
-
-`extendSanitizeSchema` hands you a deep clone of the library default. Mutate it freely or return a replacement — the clone never aliases the singleton.
-
-```ts
-import { extendSanitizeSchema } from '@ai-markdown/react';
-
-// Mutate-style (recommended for additive changes).
-const SCHEMA = extendSanitizeSchema((s) => {
-  s.protocols!.href!.push('myapp');
-  s.protocols!.src!.push('myapp');
-  s.tagNames!.push('my-widget');
-  s.attributes!['my-widget'] = ['dataId', 'dataMode'];
+defineProps<{ content: string }>();
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
 });
+const urlTransform: UrlTransform = (url, key, node) =>
+  key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
+</script>
 
-// Return-style alternative (when you need a wider replacement).
-const RETURNED_SCHEMA = extendSanitizeSchema((s) => ({
-  ...s,
-  tagNames: [...(s.tagNames ?? []), 'my-widget'],
-}));
+<template>
+  <AIMarkdown :content="content" :sanitize-schema="schema" :url-transform="urlTransform" />
+</template>
 ```
 
-> ⚠️ **Return-style does no merging.** Whatever object you return is used as the schema verbatim. If you write `({ ...s, protocols: { href: ['myapp'] } })` thinking "I'll add one protocol", you'll actually **replace the entire `protocols` object** — replacing the inherited `href` list and removing the explicit `src` and other protocol restrictions. Mutate-style is safer for additive changes (push to existing arrays); reserve return-style for the rare case where you genuinely want to replace the whole schema and you accept the responsibility of re-supplying every field.
-
-### Why use the helper instead of building a schema from scratch?
-
-The library default extends `rehype-sanitize`'s `defaultSchema` with renderer-specific allowances and a raw-text stripping policy:
-
-| Addition                                                                                | Why it's needed                                                                                                                                                                                                                                                                                                        |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<mark>` tag allowance                                                                  | For `==highlight==` syntax to render                                                                                                                                                                                                                                                                                   |
-| Math className allowlist on `<code>` (`math-inline`, `math-display`)                    | For `remark-math` to mark code spans as math before `@ai-markdown/rehype-katex` consumes them. KaTeX's own output classes (`katex`, `katex-html`, …) are not in this allowlist — they survive because `@ai-markdown/rehype-katex` runs _after_ `rehype-sanitize`, so those classes aren't yet present at sanitize time |
-| Cross-chunk coordination tags (`cross-chunk-link`, `cross-chunk-image`, `footnote-sup`) | For [cross-chunk references](cross-chunk-coordination.md) to resolve correctly                                                                                                                                                                                                                                         |
-
-Hand-rolling a schema (`{ ...defaultSchema, … }`) **silently drops these** — `==highlight==` becomes plain text, math may remain code text instead of becoming a formula, and cross-chunk placeholders can be removed. `extendSanitizeSchema` always works on a clone of the **library**'s default (not `rehype-sanitize`'s), so these survive.
-
-### Inspecting the default schema
-
-The helper itself is the cleanest introspection path:
-
-```ts
-extendSanitizeSchema((s) => {
-  console.log('library default sanitize schema:', s);
-});
-```
-
-`s` is the deep clone — log it once at module load to learn what's allowed, then write your real override.
-
-<span id="why-isnt-the-default-schema-exported-as-a-value"></span>
-
-### Why use the helper instead of importing the default schema?
-
-The React and Vue adapters expose the extension helper; engine also exports its frozen default schema. The obvious extension pattern — `{ ...sanitizeSchema, protocols: { ...sanitizeSchema.protocols, href: [...] } }` — is a shallow spread. A shallow spread retains nested object and array references. The engine singleton is now deep-frozen, so mutating one of those shared arrays can throw rather than producing an independent schema. Deep cloning provides a mutable graph with no shared nested state. `extendSanitizeSchema` always works on a deep clone, so this entire class of bug is impossible by construction.
-
----
-
-## Reference stability — asymmetric handling
-
-Both props participate in the block-memo cache, but they are stabilized **differently**:
-
-| Prop             | Tracked by                                 | Library safety net                                                |
-| ---------------- | ------------------------------------------ | ----------------------------------------------------------------- |
-| `urlTransform`   | Identity only                              | None — a new function reference flushes the entire markdown cache |
-| `sanitizeSchema` | Identity AND deep-equal (`useStableValue`) | A new-but-deep-equal schema collapses to the previous reference   |
-
-Why asymmetric: function identity can't be deep-compared (two closures with identical bodies are always non-equal), so `urlTransform` _cannot_ have a safety net. Schemas are plain data, so deep-equal is meaningful.
-
-**Implication**: defining `urlTransform` inline `urlTransform={(url) => …}` discards the block-memo cache on every render. Defining `sanitizeSchema` inline doesn't flush the cache, but pays a per-render cost: each `extendSanitizeSchema((s) => …)` call does a `cloneDeep` of the library default schema _plus_ the subsequent `useStableValue` runs a deep-equal against the prior value. Both passes walk the entire schema (protocols / attributes / ancestors / tagNames). Module-scope avoids both.
+**React + Mantine**
 
 ```tsx
-// ⚠️ Anti-pattern — discards the entire markdown cache every render.
-<AIMarkdown
-  urlTransform={(url, k, n) => /* … */}
-  sanitizeSchema={extendSanitizeSchema((s) => /* … */)}
-/>
+import { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/react';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
 
-// ✅ Module-scope, no per-render overhead.
-const URL_TRANSFORM = (url, k, n) => /* … */;
-const SCHEMA = extendSanitizeSchema((s) => /* … */);
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+});
+const urlTransform: UrlTransform = (url, key, node) =>
+  key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
 
-<AIMarkdown urlTransform={URL_TRANSFORM} sanitizeSchema={SCHEMA} />
+export function Answer({ content }: { content: string }) {
+  return <MantineAIMarkdown content={content} sanitizeSchema={schema} urlTransform={urlTransform} />;
+}
 ```
 
-In development the library `console.warn`s after detecting 3+ identity flips on either prop. The warning compiles to dead code in production builds.
+<!-- /framework-tabs -->
 
----
+`[Open item](myapp://items/42)` renders as `<a href="myapp://items/42">Open item</a>`.
 
-## Cross-chunk symmetry
+- Only the protocol is checked. Validate the rest of the address in the code that opens it.
+- Create both values outside render. An inline `urlTransform` [renders every finished block again](rendering-and-performance.md#keep-options-stable).
 
-When chunks are wrapped in `<AIMarkdownDocuments>`, references that resolve **across chunks** (chunk A defines `[evil]: javascript:…`, chunk B writes `[click][evil]`) go through both gates **at render time** in the consuming chunk. The same `urlTransform` and `sanitizeSchema` you pass to `<AIMarkdown>` apply to cross-chunk references. The per-attribute `key` is honored: a key-aware policy that permits a scheme on `<a>` but not `<img>` will produce identical behavior whether the reference is in-chunk or cross-chunk.
+<span id="regex-escaping-for-scheme-names"></span>
 
-This means **a permissive `urlTransform` in one chunk does not leak across chunks** — every consumer applies its own policy independently. This is intentional; an attacker who controls one chunk should not be able to inject URLs that bypass another chunk's policy.
+### Allow several protocols
 
----
-
-## Regex-escaping for scheme names
-
-A literal `+` or `.` must be escaped when written in a regular expression. In `/^web+app:/i`, the `+` repeats the preceding `b`; it matches `webapp:` or `webbapp:`, not the intended `web+app:`.
+Compare names instead of using a regular expression, where the `+` in `web+share` has a special meaning:
 
 ```ts
-const WRONG = /^web+app:/i;
-const CORRECT = /^web\+app:/i;
+const SCHEMES = new Set(['myapp', 'web+share']);
+
+const urlTransform: UrlTransform = (url, key, node) => {
+  const scheme = url.slice(0, Math.max(0, url.indexOf(':')));
+  return key === 'href' && SCHEMES.has(scheme) ? url : defaultUrlTransform(url, key, node);
+};
 ```
 
-A hyphen is literal outside a character class. Inside a character class it can define a range, so its placement or escaping matters. Do not describe all three characters as having the same regular-expression behavior.
+Add the same names to `draft.protocols!.href!`.
 
-For a dynamically configured scheme list, avoid building a regex from unescaped input. Extract and compare the scheme as data:
+## Restrict image hosts
+
+An image loads as soon as it appears, so its address can carry data out of the conversation. Allow only your own server:
+
+<!-- framework-tabs -->
+
+**React**
 
 ```ts
-const EXTRA_SCHEMES = new Set(['myapp', 'web+share']);
-const URL_TRANSFORM: UrlTransform = (url, key, node) => {
-  const colon = url.indexOf(':');
-  const scheme = colon < 0 ? '' : url.slice(0, colon).toLowerCase();
-  if (key === 'href' && EXTRA_SCHEMES.has(scheme)) return url;
+import { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/react';
+
+const IMAGES = 'https://images.example.com/';
+
+export const schema = extendSanitizeSchema((draft) => {
+  // `srcset` never reaches `urlTransform`, so remove the element that carries it.
+  draft.tagNames = draft.tagNames!.filter((tag) => tag !== 'source');
+});
+export const urlTransform: UrlTransform = (url, key, node) =>
+  key === 'src' && !url.startsWith(IMAGES) ? null : defaultUrlTransform(url, key, node);
+```
+
+**Vue**
+
+```ts
+import { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/vue';
+
+const IMAGES = 'https://images.example.com/';
+
+export const schema = extendSanitizeSchema((draft) => {
+  // `srcset` never reaches `urlTransform`, so remove the element that carries it.
+  draft.tagNames = draft.tagNames!.filter((tag) => tag !== 'source');
+});
+export const urlTransform: UrlTransform = (url, key, node) =>
+  key === 'src' && !url.startsWith(IMAGES) ? null : defaultUrlTransform(url, key, node);
+```
+
+**React + Mantine**
+
+Use the React example, and pass both values to `MantineAIMarkdown`.
+
+<!-- /framework-tabs -->
+
+Pass both values as `sanitizeSchema` and `urlTransform`.
+
+- Relative image addresses such as `/logo.png` are blocked too.
+- With `MarkdownImage`, a blocked image stays in the loading state. Show the [alternative text](images.md#blocked-images) instead.
+- Keep the slash at the end of the address. Without it, `https://images.example.com.evil.test` passes.
+- To allow one directory, compare the resolved address. With `startsWith`, `https://images.example.com/public/../private.png` passes. `URL.canParse(url) && new URL(url).href.startsWith(IMAGES)` resolves `..` first.
+- Add a [Content Security Policy](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP) with `img-src` as a second barrier.
+
+### Custom protocol and image limit together
+
+A component accepts one `sanitizeSchema` and one `urlTransform`. Put all rules into them:
+
+```ts
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+  draft.tagNames = draft.tagNames!.filter((tag) => tag !== 'source');
+});
+const urlTransform: UrlTransform = (url, key, node) => {
+  if (key === 'href' && url.startsWith('myapp:')) return url;
+  if (key === 'src' && !url.startsWith(IMAGES)) return null;
   return defaultUrlTransform(url, key, node);
 };
 ```
 
-The matching Gate 1 schema still needs those same protocol names. This is a policy for known application protocols, not a general URL parser.
+<span id="sanitizeschema-gate-1-via-extendsanitizeschema"></span>
+<span id="why-use-the-helper-instead-of-building-a-schema-from-scratch"></span>
+<span id="why-isnt-the-default-schema-exported-as-a-value"></span>
+<span id="why-use-the-helper-instead-of-importing-the-default-schema"></span>
+<span id="reassigning-the-local-schema-parameter-inside-extendsanitizeschema"></span>
+<span id="keep-the-policy-boundary-explicit"></span>
 
-## Footguns
+## Extend the HTML allowlist
 
-### Allowing only one gate
+`extendSanitizeSchema` passes a copy of the default rules to your function. Allow certain class names on one tag:
 
 ```ts
-// ⚠️ Gate 2 (urlTransform) permits 'myapp:', but Gate 1 (sanitize schema) still drops it.
-const URL_TRANSFORM = (url) => (/^myapp:/.test(url) ? url : defaultUrlTransform(url, ...));
-// No matching extendSanitizeSchema → URL silently disappears in the rendered output.
+const schema = extendSanitizeSchema((draft) => {
+  draft.attributes!.span = [['className', 'badge', 'badge-new']];
+});
 ```
 
-Symptom: the link/image is in your markdown, the consumer's URL transform clearly allows it, but the final `href`/`src` is empty.
+Allow another tag:
 
 ```ts
-// ⚠️ Gate 1 (sanitize schema) permits 'myapp', but Gate 2 (urlTransform) still rewrites to ''.
-const SCHEMA = extendSanitizeSchema((s) => {
-  s.protocols!.href!.push('myapp');
+const schema = extendSanitizeSchema((draft) => {
+  draft.tagNames!.push('video');
+  draft.attributes!.video = ['src', 'controls'];
 });
-// No urlTransform override → defaultUrlTransform rewrites 'myapp:…' to ''.
 ```
 
-Same symptom. Always extend both gates in lockstep.
+| To allow     | Change                                                                  |
+| ------------ | ----------------------------------------------------------------------- |
+| A tag        | `draft.tagNames`                                                        |
+| An attribute | `draft.attributes.<tag>`: a name, or `[name, value, …]` to limit values |
+| A protocol   | `draft.protocols.href`, `.src` or `.cite`, and `urlTransform`           |
 
-### Reassigning the local schema parameter inside `extendSanitizeSchema`
+- Never add `script`, `iframe`, `style`, `object`, `form` or `base` for model output.
+- Change the draft in place. `draft = { … }` has no effect, and a returned object replaces all rules without merging.
+- Do not start from the default schema of `rehype-sanitize`. It lacks the entries for `==marks==`, formulas, image placeholders and shared references.
+
+<span id="inspecting-the-default-schema"></span>
+<span id="throwing-inside-the-extendsanitizeschema-modifier"></span>
+<span id="assuming-every-schema-field-is-present"></span>
+
+### Default sanitize schema
+
+Print the default rules:
 
 ```ts
-// ⚠️ Does nothing — JS only rebinds the local variable.
-const SCHEMA = extendSanitizeSchema((s) => {
-  s = { ...completelyNewSchema }; // ← local rebind, not a mutation
-});
-// SCHEMA === the unmodified clone.
-
-// ✅ Either mutate the original draft …
-const SCHEMA = extendSanitizeSchema((s) => {
-  s.tagNames!.push('my-tag');
-});
-
-// ✅ … or return the new object explicitly.
-const SCHEMA = extendSanitizeSchema((s) => ({ ...s, ...overrides }));
+extendSanitizeSchema((draft) => console.log(draft));
 ```
 
-### Trusting `def.url` from `useDocumentRegistry` without sanitizing
+`tagNames`, `attributes` and `protocols` are always present in the draft, so `!` is safe. An error thrown in the function is not caught.
 
-`Registry.resolveLinkDef(label).url` is the **raw** destination from the contributing chunk — the registry stores definitions unsanitized (since 2.4.3; earlier versions pre-filtered with the `'href'` key, which collapsed blocked and empty URLs and double-applied rewriting transforms). The library's own placeholders run the full two-gate check at render time with the correct attribute key. Anything that reads `def.url` directly — a backlink panel, analytics, dev tooling — must do the same before rendering it as an `href`/`src`; a chunk can define `[evil]: javascript:alert(1)`.
+<span id="urltransform-gate-2"></span>
 
-Defensive pattern:
+## `urlTransform`
 
-```ts
-// Synthesize a minimal hast Element for the call — urlTransform's signature
-// requires a node, and most policies only read `node.tagName` / `node.properties`.
-import type { UrlTransform } from '@ai-markdown/react';
+Import the `UrlTransform` type from `@ai-markdown/react` or `@ai-markdown/vue`, as in [Custom protocols](#custom-protocols). The callback returns `string | null | undefined`.
 
-const syntheticNode: Parameters<UrlTransform>[2] = {
-  type: 'element',
-  tagName: 'img',
-  properties: {},
-  children: [],
-};
+| Parameter | Type                | Description                                                                |
+| --------- | ------------------- | -------------------------------------------------------------------------- |
+| `url`     | `string`            | The address after the first check                                          |
+| `key`     | `string`            | The attribute name, such as `href`, `src` or `cite`                        |
+| `node`    | `Readonly<Element>` | `Element` comes from `hast`. Read only its tag name and non-URL attributes |
 
-const def = registry?.resolveLinkDef(label);
-if (def) {
-  const safeUrl = myUrlTransform(def.url, 'src', syntheticNode); // your policy, correct key
-  // …use safeUrl (an empty result means "blocked": omit the attribute)
+| Return value          | Result                                                         |
+| --------------------- | -------------------------------------------------------------- |
+| An address            | Used as it is                                                  |
+| `null` or `undefined` | The attribute is left out                                      |
+| An empty string       | An empty attribute, `href=""`. React leaves out an empty `src` |
+
+<span id="composing-with-defaulturltransform"></span>
+<span id="setting-urltransformnull"></span>
+
+### Reuse the default transform
+
+Your function replaces the default one. Call `defaultUrlTransform(url, key, node)` for every address you do not handle. `urlTransform={null}` restores the default. The check cannot be turned off.
+
+<span id="what-custom-components-must-check"></span>
+
+## URLs in custom components
+
+A [custom component](custom-components.md) receives addresses that passed both checks. A blocked address is missing or empty. This component sends external links through a confirmation page and shows blocked ones as text:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+const components = {
+  a: ({ node, href, children, ...props }) => {
+    if (!href) return <span>{children}</span>;
+    const target = /^https?:\/\//i.test(href) ? `/leave?to=${encodeURIComponent(href)}` : href;
+    return (
+      <a {...props} href={target}>
+        {children}
+      </a>
+    );
+  },
+} satisfies AIMarkdownCustomComponents;
+
+export function Answer({ content }: { content: string }) {
+  return <AIMarkdown content={content} customComponents={components} />;
 }
 ```
 
-### Throwing inside the `extendSanitizeSchema` modifier
+**Vue**
 
-The helper has no try/catch. A throw propagates uncaught to the call site. This is intentional — module-scope use means a thrown error surfaces at startup, which is the correct failure mode. But if you call `extendSanitizeSchema` from a render path (don't), a throw will crash the component.
+```vue
+<!-- LeaveLink.vue, registered as { a: LeaveLink } -->
+<script setup lang="ts">
+import { computed } from 'vue';
 
-### Assuming every schema field is present
-
-The draft has the upstream `Schema` type from `hast-util-sanitize`. Every field in that type is optional and may be `null`, and so is each list inside `protocols`. The arrays are not `readonly`: the type uses plain `Array`, and the draft is a mutable deep clone. (The library's own default is deep-frozen, but the modifier never receives it.) So a TypeScript error about a possibly undefined `protocols` or `href` is about optional fields. Fix it with initialization or a justified non-null assertion.
-
-```ts
-const SCHEMA = extendSanitizeSchema((draft) => {
-  draft.protocols ??= {};
-  draft.protocols.href = [...(draft.protocols.href ?? []), 'myapp'];
+defineOptions({ inheritAttrs: false });
+const props = defineProps<{ href?: string }>();
+const target = computed(() => {
+  const href = props.href ?? '';
+  return /^https?:\/\//i.test(href) ? `/leave?to=${encodeURIComponent(href)}` : href;
 });
+</script>
+
+<template>
+  <a v-if="target" v-bind="$attrs" :href="target"><slot /></a>
+  <span v-else><slot /></span>
+</template>
 ```
 
-The default draft already contains the usual protocol lists, so the shorter `draft.protocols!.href!.push('myapp')` also works with the current type and default schema. Use the expanded form when writing a reusable helper that may operate on other schemas.
+<!-- /framework-tabs -->
 
-## Final-element policy for cross-chunk references
+- Relative links and footnotes such as `#part` keep their address. Pass on all other attributes, because footnotes need them.
+- Addresses your component creates, or reads from [metadata](metadata-context.md), are not checked. Validate them first.
+- The page behind `/leave` has to check `to` as well.
 
-The registry stores the raw destination so the consuming chunk can apply its own policy exactly once. At resolution, the engine builds the final `a` or `img`, normalizes its URL, applies the schema, rebases a hash destination, and then calls the URL transform. Since 2.12, that resolution also respects final-tag membership, allowed attributes, and ancestor constraints. Checking only `protocols.href` would miss those parts of the standalone policy.
+<span id="cross-chunk-symmetry"></span>
 
-Consequently, `urlTransform` may never see a URL that Gate 1 removed. It cannot restore a stripped attribute merely by allowing its protocol. If an entire link element is disallowed, the result can preserve its text or strip its contents according to the schema; an image has no equivalent text-child fallback. Test the final DOM shape, not only whether your callback ran.
+## Split rendering
 
-The engine's private placeholder tags are also checked for provenance between raw-HTML expansion and sanitization. Authored `<cross-chunk-link>` or `<footnote-sup>` HTML is not a supported way to create a coordinated reference. The shipped renderer creates and verifies its own credential; ordinary React integrations do not configure it.
+With [split rendering](documents-and-references.md), the section that shows a link applies its own rules. The rules of the section that defines the address do not matter.
 
-## Keep the policy boundary explicit
+<span id="trusting-defurl-from-usedocumentregistry-without-sanitizing"></span>
 
-Schema customization replaces the supplied schema; the React adapter does not merge it with defaults afterward. `extendSanitizeSchema` starts you from the complete library schema, but returning a different object or deleting material can still remove its invariants. In particular, removing a `protocols` restriction is not the same operation as blocking all protocols on that attribute.
+### URLs in the document registry
 
-The default schema strips certain raw-text elements together with their content, including `script`, `style`, `title`, and `iframe`. KaTeX renders after sanitization, using the admitted math markers. A custom component or downstream HTML injection creates output outside that earlier sanitize pass. Assess such output at the point you introduce it.
+`resolveLinkDef(label)` returns a link definition or `null`. If a definition exists, apply `defaultUrlTransform(def.url, 'href', link)` to its raw address. See [Link source list](api/document-registry.md#link-source-list).
 
-For a policy regression check, cover an HTTP link, a relative path, a query containing a colon, a namespaced hash, your private scheme, a blocked scheme, and a legal empty destination. Repeat link and image cases in standalone and coordinated mode, and verify policy changes without changing Markdown source. This catches callback composition, attribute-key, and stale-cache errors independently.
+<span id="find-where-a-url-was-lost"></span>
+<span id="footguns"></span>
 
-Implementation: [`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts), [`extendSanitizeSchema.ts`](../../../../packages/engine/src/components/extendSanitizeSchema.ts), [`resolveCrossChunkReference.ts`](../../../../packages/engine/src/components/resolveCrossChunkReference.ts), and [`markdown/transform.ts`](../../../../packages/engine/src/components/markdown/transform.ts).
+## Debug a missing URL
+
+Inspect the element in the browser:
+
+| Element                                     | Cause                                                                | Change                           |
+| ------------------------------------------- | -------------------------------------------------------------------- | -------------------------------- |
+| `<a>` without `href`, `<img>` without `src` | The schema removed it, or the function returned `null`               | `protocols`, then `urlTransform` |
+| `<a href="">`, or `<img src="">` in Vue     | `urlTransform` returned an empty string, or the source is `[text]()` | `urlTransform`                   |
+| Text without its tag                        | The tag is not allowed                                               | `tagNames`                       |
+| The address is present                      | Both checks passed                                                   | Network, CSP or click handler    |
+
+`[Open item](myapp://items/42)` with only one of the two set:
+
+| Set                             | Rendered HTML                              |
+| ------------------------------- | ------------------------------------------ |
+| Neither, or only `urlTransform` | `<a>Open item</a>`                         |
+| Only `sanitizeSchema`           | `<a href="">Open item</a>`                 |
+| Both                            | `<a href="myapp://items/42">Open item</a>` |
+
+<span id="check-the-policy-before-release"></span>
+
+## Security checklist
+
+Test your rules with:
+
+- an `https:` link and image
+- a relative address, `?time=10:30` and `#part`
+- your own protocol
+- `javascript:alert(1)` and the empty link `[text]()`
+- a link defined in another section, with split rendering
+
+<span id="final-element-policy-for-cross-chunk-references"></span>
+
+## Implementation
+
+- The first check is [`rehype-sanitize`](https://github.com/rehypejs/rehype-sanitize) and runs during conversion. The second runs when elements are rendered.
+- KaTeX and custom components add their output after the first check. Formula markup is created by KaTeX, not copied from the content.
+- A link defined in another section passes through both checks again as a finished element.
+- Placeholder tags of the library are ignored when they appear in the content.
+
+Source: [`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts), [`sanitizeSchema.ts`](../../../../packages/engine/src/components/sanitizeSchema.ts), [`resolveCrossChunkReference.ts`](../../../../packages/engine/src/components/resolveCrossChunkReference.ts) and [`markdown/transform.ts`](../../../../packages/engine/src/components/markdown/transform.ts).

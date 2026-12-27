@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import ts from 'typescript';
 import { INDEPENDENT, TRAIN } from '../../../scripts/release-packages.mjs';
-import { pages, root, generated, syncContent } from './content.mjs';
+import { pages, root, syncContent } from './content.mjs';
 
 // The public API check validates these snapshots against the packages.
 // Reading them here keeps docs CI independent of renderer builds.
@@ -25,8 +26,10 @@ function vueProps(markdown, source) {
     .split('\n')
     .slice(2)
     .map((row) => {
-      const cells = row.match(/^\|\s*`(\w+)`\s*\|[^|]+\|\s*\S.*\|$/);
+      const cells = row.match(/^\|\s*`(\w+)`\s+([^|]+)\|[^|]+\|\s*\S.*\|$/);
       assert.ok(cells, source + ' ' + row);
+      const id = 'prop-' + cells[1].replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+      assert.ok(cells[2].includes(`id="${id}" href="#${id}"`), source + ' ' + id);
       return cells[1];
     });
 }
@@ -61,24 +64,47 @@ test('public package lists match the release manifest in every language', () => 
   check('README.md', tableRow);
   check('CONTRIBUTING.md', /^- \[`packages\/([\w-]+)`\]/gm);
 
-  const tables = [
-    'apps/docs/content/guides/getting-started.md',
-    'apps/docs/content/reference/react.md',
-    'apps/docs/content/reference/react-mantine.md',
-    'packages/engine/README.md',
-  ];
+  // Other pages link to these two lists instead of repeating them.
+  const tables = ['apps/docs/content/index.md', 'apps/docs/content/guides/getting-started.md'];
   for (const { source, canonicalSource = source } of pages()) {
     if (tables.includes(canonicalSource)) check(source, tableRow);
     if (canonicalSource === 'apps/docs/content/guides/architecture.md') {
-      // The module layout uses both source trees and inline package directory names.
-      check(source, /(?:^|`)packages\/([\w-]+)(?:\/src\/\s|`)/gm);
+      // The module layout names each package in a heading or in the list below.
+      check(source, /`packages\/([\w-]+)(?:\/src)?`/g);
     }
-    if (canonicalSource === 'apps/docs/content/guides/index.md') {
-      const index = read(source);
-      for (const name of INDEPENDENT) {
-        assert.ok(index.includes(`packages/${name}/README.md)`), `${source} lacks ${name}`);
+  }
+});
+
+test('each package reference lists its public import paths in both languages', () => {
+  const entries = pages();
+  const missing = [];
+  for (const name of [...TRAIN, ...INDEPENDENT]) {
+    const file = `packages/${name}/README.md`;
+    const manifest = JSON.parse(readFileSync(resolve(root, 'packages', name, 'package.json'), 'utf8'));
+    const references = entries.filter(
+      (page) => (page.canonicalSource ?? page.source) === file || page.aliases?.includes(file)
+    );
+    assert.ok(references.length, `Missing reference for ${name}`);
+    for (const { source } of references) {
+      // Match whole specifiers. A longer subpath cannot stand in for its parent.
+      const text = readFileSync(resolve(root, source), 'utf8');
+      const paths = new Set(Array.from(text.matchAll(/([`'"])(@ai-markdown\/[\w./-]+)\1/g), (match) => match[2]));
+      for (const entry of Object.keys(manifest.exports)) {
+        if (entry === './package.json') continue;
+        const specifier = manifest.name + entry.slice(1);
+        if (!paths.has(specifier)) missing.push(`${source}: ${specifier}`);
       }
     }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('documentation does not depend on Storybook stories', () => {
+  // Docs and Storybook change independently. The site header links to /examples/.
+  for (const { source } of pages()) {
+    if (source.endsWith('release-highlights.md')) continue;
+    const markdown = readFileSync(resolve(root, source), 'utf8');
+    assert.doesNotMatch(markdown, /\]\((?:storybook:|[^)\s]*(?:\/storybook\/|\?path=\/(?:story|docs)\/))/, source);
   }
 });
 
@@ -96,8 +122,11 @@ test('canonical sources and aliases have unambiguous routes', () => {
   }
 });
 
-test('adapter routes publish complete site references and edit their canonical sources', () => {
-  syncContent();
+test('adapter routes publish complete site references and edit their canonical sources', (t) => {
+  // A local test must not rewrite the pagination base of a preview build or a running dev server.
+  const generated = mkdtempSync(resolve(tmpdir(), 'aimd-docs-'));
+  t.after(() => rmSync(generated, { recursive: true, force: true }));
+  syncContent(generated);
   for (const name of ['react', 'vue', 'react-mantine']) {
     const source = `apps/docs/content/reference/${name}.md`;
     const page = pages().find((entry) => entry.source === source);
@@ -106,7 +135,9 @@ test('adapter routes publish complete site references and edit their canonical s
     assert.equal(page.slug, name === 'react-mantine' ? 'docs/react/mantine' : `docs/${name}`);
     const output = readFileSync(resolve(generated, `${page.slug}.md`), 'utf8');
     assert.ok(output.includes(`/edit/main/${source}`));
-    assert.ok(output.includes(name === 'vue' ? '## Component props' : '## Props API Reference'));
+    assert.ok(
+      output.includes({ react: '## Components', vue: '## Component props', 'react-mantine': '## Props' }[name])
+    );
   }
 });
 
@@ -124,17 +155,60 @@ test('every published English document has a Chinese source and canonical route'
   }
 });
 
-test('translations retain the verified quick starts and Vue chat example', () => {
-  for (const name of ['react-quick-start', 'vue-quick-start', 'react-mantine-quick-start', 'vue-streaming']) {
-    const source = `apps/docs/content/guides/${name}.md`;
-    const example = (file) => {
-      const markdown = readFileSync(resolve(root, file), 'utf8');
-      const snippets = markdown.match(/^```(?:tsx|vue)\n[\s\S]*?^```/gm);
-      const result =
-        name === 'vue-streaming' ? snippets?.find((snippet) => snippet.includes('readSseData')) : snippets?.[0];
-      assert.ok(result, file);
-      return result;
-    };
-    assert.equal(example('apps/docs/content/translations/zh-cn/' + source), example(source), source);
+test('translations keep the examples on framework tabs and server-rendering pages', () => {
+  // Four-backtick examples can contain a Markdown fence, including in a diff.
+  const examples = (markdown) => markdown.match(/^(`{3,})(?:bash|tsx?|vue|js|mjs|diff)\n[\s\S]*?^\1$/gm) ?? [];
+  for (const { source, canonicalSource, locale } of pages()) {
+    if (locale !== 'zh-cn') continue;
+    const english = readFileSync(resolve(root, canonicalSource), 'utf8');
+    const chinese = readFileSync(resolve(root, source), 'utf8');
+    const markers = (markdown) => markdown.match(/<!-- framework-tabs -->/g)?.length ?? 0;
+    assert.equal(markers(chinese), markers(english), source);
+    if (!markers(english) && !canonicalSource.endsWith('-ssr.md')) continue;
+    assert.ok(examples(english).length, canonicalSource);
+    assert.deepEqual(examples(chinese), examples(english), source);
+  }
+});
+
+test('standalone examples include all direct dependencies and match across languages', () => {
+  const guide = 'apps/docs/content/guides/engine-and-core.md';
+  const markdown = readFileSync(resolve(root, guide), 'utf8');
+  const translation = pages().find((page) => page.locale === 'zh-cn' && page.canonicalSource === guide);
+  assert.ok(translation);
+  const blocks = (text) => text.match(/^```(?:bash|js|html|text)\n[\s\S]*?^```$/gm);
+  assert.deepEqual(blocks(readFileSync(resolve(root, translation.source), 'utf8')), blocks(markdown));
+
+  // Readers can jump to a section and run only its install command.
+  const parse = markdown.match(/^```js\n(\/\/ parse\.mjs\n[\s\S]*?)^```$/m)?.[1];
+  assert.ok(parse, 'Missing parse.mjs');
+  for (const section of markdown.split(/^## /m).slice(1)) {
+    const title = section.split('\n')[0];
+    const installed = section.match(/^pnpm add (.+)$/m)?.[1].split(' ');
+    assert.ok(installed?.includes('katex'), title + ' needs katex');
+    const snippet = section.match(/^```js\n([\s\S]*?)^```$/m)?.[1];
+    assert.ok(snippet, title);
+    const code = section.includes('`parse.mjs`') && snippet !== parse ? parse + snippet : snippet;
+    const { importedFiles } = ts.preProcessFile(code);
+    assert.ok(importedFiles.length, title);
+    for (const { fileName } of importedFiles) {
+      assert.ok(
+        installed.some((pkg) => fileName === pkg || fileName.startsWith(pkg + '/')),
+        title + ' needs ' + fileName
+      );
+    }
+  }
+});
+
+test('React and Vue share the same SSE reader and protocol in every language', () => {
+  const guide = 'apps/docs/content/guides/reading-sse.md';
+  const sources = pages().filter((page) => (page.canonicalSource ?? page.source) === guide);
+  const snippets = sources.map(({ source }) => {
+    const markdown = readFileSync(resolve(root, source), 'utf8');
+    return markdown.match(/^```ts\n\/\/ (?:chat-protocol|read-sse)\.ts\n[\s\S]*?^```/gm);
+  });
+  assert.ok(snippets.length);
+  for (const files of snippets) {
+    assert.equal(files?.length, 2);
+    assert.deepEqual(files, snippets[0]);
   }
 });

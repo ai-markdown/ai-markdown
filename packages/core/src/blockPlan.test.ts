@@ -863,6 +863,14 @@ describe('buildBlocks — synthesized hast nodes', () => {
     };
     expect(() => buildBlocks(mdast, hast, '')).toThrow(/no mdast counterpart/);
   });
+  test('a tag that tabs in a list item move past the item belongs to it', () => {
+    const md = '- item\n\t</div>\n\t<b>\n\nprose';
+    const { mdast, hast } = runPipeline(md);
+    const bold = hast.children.filter((node) => node.type === 'element' && node.tagName === 'b');
+    expect(bold.length).toBeGreaterThan(0);
+    const { plan } = buildBlocks(mdast, hast, md);
+    for (const node of bold) expect(plan.find((item) => item.el === node)?.kind).toBe('block');
+  });
   test('synthesized <div> without position is rendered as inline, NOT misidentified as footnote section', () => {
     // A rehype plugin might append a position-less <div>. `isFootnoteSection`
     // checks tagName + dataFootnotes, so this div must NOT be promoted to
@@ -1112,5 +1120,31 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
       expect(key(later)).toBeDefined();
       expect(key(later, { phantomFootnoteLabels: new Set(['A']) })).toBeUndefined();
     });
+  });
+});
+
+describe('a setext heading right below link definitions', () => {
+  // The parser starts such a heading at the first definition.
+  test.each(['===', '---'])('is its own block with the source it covers (%s)', (underline) => {
+    const heading = `[a]: /a\n[b]: /b\nSee [a]\n${underline}`;
+    const { mdast, hast } = runPipeline(`before\n\n${heading}\n\nafter`);
+    const { blocks } = buildBlocksWithMemo(
+      mdast,
+      hast,
+      `before\n\n${heading}\n\nafter`,
+      {},
+      new WeakMap(),
+      new WeakMap()
+    );
+    expect(blocks.map(({ raw }) => raw)).toEqual(['before', heading, 'after']);
+    expect(blocks[1].taintLabels?.linkRefLabels).toEqual(['A']);
+  });
+
+  test('keeps its source when raw HTML splits it', () => {
+    const heading = '[a]: /a\n[b]: /b\nSee <h2>[a]</h2>\n===';
+    const { mdast, hast } = runPipeline(heading);
+    const { blocks } = buildBlocksWithMemo(mdast, hast, heading, {}, new WeakMap(), new WeakMap());
+    expect(blocks.length).toBeGreaterThan(1);
+    for (const { raw } of blocks) expect(raw).toBe(heading);
   });
 });

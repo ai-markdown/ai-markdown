@@ -42,9 +42,10 @@ function collectDeclared(source: unknown, into: Set<string>, seen: Set<object>):
   if (Array.isArray(options.mixins)) for (const mixin of options.mixins) collectDeclared(mixin, into, seen);
 }
 function declaredProps(component: object): ReadonlySet<string> | null {
-  let declared = declaredCache.get(component);
-  if (declared !== undefined) return declared;
   const options = component as { props?: unknown; __asyncResolved?: unknown };
+  // Hot reload edits a definition in place, so development reads it every time.
+  let declared = process.env.NODE_ENV === 'production' ? declaredCache.get(component) : undefined;
+  if (declared !== undefined) return declared;
   const functional = typeof component === 'function' && options.props === undefined;
   if (functional) declared = null;
   else {
@@ -54,7 +55,9 @@ function declaredProps(component: object): ReadonlySet<string> | null {
   }
   // An unresolved async wrapper is not cached: its declaration is known
   // only once it has loaded.
-  if (!('__asyncResolved' in options) || options.__asyncResolved) declaredCache.set(component, declared);
+  if (!('__asyncResolved' in options) || options.__asyncResolved) {
+    declaredCache.set(component, declared);
+  }
   return declared;
 }
 function selectedProps(component: Component, values: Bindings['values']) {
@@ -97,6 +100,8 @@ function asyncRenderer(component: Component & AsyncOverride) {
       return () => {
         const { attributes, values, children } = props.bindings;
         const inner = resolvedComponents.get(component) ?? component.__asyncResolved;
+        // What it declares is unknown until it loads. Follow every value until then.
+        if (!inner) void { ...values };
         const forwarded = { ...attributes, ...(inner && selectedProps(inner, values)) };
         if (!inner) pendingProps = forwarded;
         return h(component, forwarded, { default: children });
@@ -107,8 +112,21 @@ function asyncRenderer(component: Component & AsyncOverride) {
   return renderer;
 }
 
-export function hasPendingProps(component: object) {
-  return '__asyncResolved' in component && !resolvedComponents.has(component) && !component.__asyncResolved;
+// `streaming` and `metadata` change without the source. Read them in here, so
+// only the component that declares them updates and its block keeps its nodes.
+const LiveProps = defineComponent({
+  props: {
+    component: { type: [Object, Function] as PropType<Component>, required: true },
+    bindings: { type: Object as PropType<Bindings>, required: true },
+  },
+  setup: (props) => () => {
+    const { attributes, values, children } = props.bindings;
+    return h(props.component, { ...attributes, ...selectedProps(props.component, values) }, { default: children });
+  },
+});
+function declaresLiveProps(component: Component) {
+  const declared = declaredProps(component);
+  return declared === null || declared.has('streaming') || declared.has('metadata');
 }
 
 /** Only declared values should cross the component boundary. Vue passes
@@ -125,6 +143,9 @@ export function renderDeclaredComponent(
       bindings: { attributes, values, children },
       ...(key !== undefined && { key }),
     });
+  }
+  if ('streaming' in values && declaresLiveProps(component)) {
+    return h(LiveProps, { component, bindings: { attributes, values, children }, ...(key !== undefined && { key }) });
   }
   const props = { ...attributes, ...selectedProps(component, values) };
   if (key !== undefined) props.key = key;

@@ -54,16 +54,36 @@ import fc from 'fast-check';
 
 import { testEnv } from '../components/incrementalParse/spliceArbiterHarness';
 import { soakBeat } from '../components/incrementalParse/soakHeartbeat';
-import { CATALOG, drive, newMeters, seamDocArb, soupDocArb, type Meters } from './latexEntryFuzz';
+import { soakParams, soakTimeout } from '../components/incrementalParse/soakTelemetry';
+import floors from '../../../../scripts/soak/profiles/latex.json';
+import {
+  CATALOG,
+  drive,
+  newMeters,
+  seamDocArb,
+  shortSeamDocArb,
+  soupDocArb,
+  type Meters,
+  type Sample,
+} from './latexEntryFuzz';
 
 /** The default is what CI and `pnpm preflight` run; the soak overrides it.
  *  Indented code candidates can require a Markdown parse, but no sample
  *  runs the renderer’s transforms. */
 const RUNS = Number(testEnv('FUZZ_RUNS') ?? 400);
 const SEED = Number(testEnv('FUZZ_SEED') ?? 20260903);
-const TIMEOUT_MS = Math.max(300_000, RUNS * 200);
-
-const FC_PARAMS = { numRuns: RUNS, seed: SEED } as const;
+const SHORT_SEED = Number(testEnv('SOAK_SHORT_SEED') ?? 20261903);
+const SHORT_RUNS = Number(testEnv('SOAK_SHORT_RUNS') ?? RUNS);
+const PARTS = Number(testEnv('SOAK_SEGMENTS') ?? 1);
+const PART = Number(testEnv('SOAK_SEGMENT') ?? 0);
+if (
+  !Number.isInteger(PART) ||
+  PART < 0 ||
+  PART >= PARTS ||
+  !(PARTS === 1 || (PARTS === 4 && testEnv('SOAK_PROFILE') === 'release' && testEnv('SOAK_TASK')))
+)
+  throw new Error('invalid LaTeX partition');
+const TIMEOUT_MS = soakTimeout(Math.max(300_000, Math.max(RUNS, SHORT_RUNS) * 200));
 
 /**
  * Every option cell must actually reach the frozen path, or its samples
@@ -83,58 +103,74 @@ function assertEveryConfigFroze(m: Meters): void {
   for (const { label } of CATALOG) {
     expect(m.frozeSamples[label] ?? 0, `config cell never froze: ${label}`).toBeGreaterThanOrEqual(frozeFloor());
   }
+  expect(m.frozeWithoutDefinitionList, 'never froze without the definition-list plugin').toBeGreaterThanOrEqual(
+    frozeFloor()
+  );
 }
 
-describe(`latex entry-point equivalence fuzz (runs=${RUNS} seed=${SEED})`, () => {
-  test('line soup: incremental equals stateless at every append', { timeout: TIMEOUT_MS }, () => {
-    const m = newMeters();
-    const beat = soakBeat('soup', RUNS);
-    fc.assert(
-      fc.property(soupDocArb, (sample) => {
-        beat.tick();
-        drive(sample, 'soup', m);
-      }),
-      FC_PARAMS
+function assertShort(m: Meters): void {
+  // Calibrated separately by latexShortFloor.evidence.ts. Small diagnostics
+  // below the CI budget are deliberately not presented as coverage evidence.
+  const rule = floors.short.findLast((r) => SHORT_RUNS >= r.budget);
+  if (!rule) return;
+  const min = (n: number) => Math.floor((n * SHORT_RUNS) / rule.budget);
+  for (const { label } of CATALOG)
+    expect(m.frozeSamples[label] ?? 0, label).toBeGreaterThanOrEqual(
+      min(label === 'defaults' ? rule.defaults : rule.forced)
     );
-    beat.finish();
-    expect(m.frames).toBeGreaterThan(0);
-    assertEveryConfigFroze(m);
-    // The rewind path is a small share of calls but a whole state machine —
-    // assert it ran rather than assuming the weight kept it alive.
-    expect(m.rewinds, 'non-append rewinds').toBeGreaterThan(0);
-  });
+  expect(m.frozeWithoutDefinitionList).toBeGreaterThanOrEqual(min(rule.pluginOff));
+  expect(m.seamSamples.mathFlow).toBeGreaterThanOrEqual(min(rule.mathFlow));
+  expect(m.seamSamples.disqualified).toBeGreaterThanOrEqual(min(rule.disqualified));
+  expect(m.rewinds).toBeGreaterThanOrEqual(min(rule.rewinds));
+}
 
-  test('composed seam: freeze, whitespace seam, whole-string tail', { timeout: TIMEOUT_MS }, () => {
-    const m = newMeters();
-    const beat = soakBeat('seam', RUNS);
-    fc.assert(
-      fc.property(seamDocArb, (sample) => {
-        beat.tick();
-        drive(sample, 'seam', m);
-      }),
-      FC_PARAMS
-    );
-    beat.finish();
-    assertEveryConfigFroze(m);
-    // THE anti-vacuity assertion of this file. Both sides of `opensMathFlow`
-    // must be reached BY A SAMPLE THAT HAS ALREADY FROZEN. That pairing is
-    // the observable the `1e0af4e` divergence needed, and a generator edit
-    // that quietly stopped producing it would leave this suite green and
-    // blind — which is the state the five-leg gate was in.
-    //
-    // The two floors differ because the two rates differ BY CONSTRUCTION:
-    // `INDENTS` holds four indents that open a math flow and seven that do
-    // not, and the hazard side is the one worth over-sampling. Measured
-    // 2026-09-03 over 60 seeds x 400 runs: disqualified mean 36.8 min 20
-    // against a floor of 8; mathFlow mean 19.1 min 9 against a floor of 4.
-    // A single shared divisor was tried first and set at RUNS/20 — which
-    // 52% of fresh seeds fail on the mathFlow side, the exact defect
-    // `coverageFloor.evidence.ts` exists to record.
-    expect(m.seamSamples.disqualified, 'frozen samples whose seam $$ cannot open').toBeGreaterThanOrEqual(
-      Math.max(1, Math.floor(RUNS / 50))
-    );
-    expect(m.seamSamples.mathFlow, 'frozen samples whose seam $$ opens').toBeGreaterThanOrEqual(
-      Math.max(1, Math.floor(RUNS / 100))
-    );
-  });
+function exercise(group: 'soup' | 'seam' | 'short', arb: fc.Arbitrary<Sample>): void {
+  const m = newMeters();
+  // A segment can legitimately miss a cell. Preserve that zero separately
+  // from a lost counter when verifying the reassembled stream.
+  for (const { label } of CATALOG) m.frozeSamples[label] = 0;
+  const budget = group === 'short' ? SHORT_RUNS : RUNS;
+  const seed = group === 'short' ? SHORT_SEED : SEED;
+  const start = Math.floor((PART * budget) / PARTS);
+  const length = Math.floor(((PART + 1) * budget) / PARTS) - start;
+  const beat = soakBeat(group, length);
+  fc.assert(
+    fc.property(arb, (sample) => {
+      beat.tick();
+      drive(sample, group, m);
+    }),
+    soakParams(group, { numRuns: length, seed, path: String(start) }, () => m)
+  );
+  beat.finish();
+  expect(m.samples).toBe(length);
+  expect(m.frames).toBeGreaterThan(0);
+  // No per-segment ratios. The verifier reassembles each group's original
+  // logical stream and applies its floor when all four intervals are present.
+  if (PARTS !== 1) return;
+  if (group === 'short') return assertShort(m);
+  assertEveryConfigFroze(m);
+  if (group === 'soup') {
+    expect(m.rewinds, 'non-append rewinds').toBeGreaterThan(0);
+    return;
+  }
+  // Both sides of opensMathFlow must have been reached by samples that
+  // already froze. Separate marginal counts would miss the 1e0af4e defect.
+  expect(m.seamSamples.disqualified, 'frozen samples whose seam $$ cannot open').toBeGreaterThanOrEqual(frozeFloor());
+  expect(m.seamSamples.mathFlow, 'frozen samples whose seam $$ opens').toBeGreaterThanOrEqual(
+    Math.max(1, Math.floor(RUNS / 100))
+  );
+}
+
+describe('latex entry-point equivalence fuzz (runs=' + RUNS + ' seed=' + SEED + ')', () => {
+  test('line soup: incremental equals stateless at every append', { timeout: TIMEOUT_MS }, () =>
+    exercise('soup', soupDocArb)
+  );
+  test('composed seam: freeze, whitespace seam, whole-string tail', { timeout: TIMEOUT_MS }, () =>
+    exercise('seam', seamDocArb)
+  );
+  test(
+    'short seam: independent one-to-three-line prefixes (runs=' + SHORT_RUNS + ' seed=' + SHORT_SEED + ')',
+    { timeout: TIMEOUT_MS },
+    () => exercise('short', shortSeamDocArb)
+  );
 });

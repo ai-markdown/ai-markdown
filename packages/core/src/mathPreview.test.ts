@@ -81,7 +81,10 @@ test('display is a read-only projection across containers, frozen prefixes and r
       ['1. ', '   '],
       ['- one\n- two\n- ', '  '],
       ['| A | B |\n|---|---|\n| [left](/test) | ', ''],
-      ['**解释** $a$ 与 ', '']
+      ['**解释** $a$ 与 ', ''],
+      ['**解释** $a$ 与:\n', ''],
+      ['- 解释 $a$:\n  ', '  '],
+      ['> 解释 $a$ <span>x</span>:\n> ', '> ']
     ),
     opener: fc.constantFrom('$', '$$', '\\(', '\\[', '$$\n', '\\[\n', '```math\n'),
     formula: fc.constantFrom(
@@ -97,8 +100,10 @@ test('display is a read-only projection across containers, frozen prefixes and r
   fc.assert(
     fc.property(generated, ({ container: [start, indent], opener, formula: [tex, complete], cross, plugins, mode }) => {
       const block = opener.endsWith('\n');
-      fc.pre(!(block && (start.includes('|') || start.includes('解释'))));
+      fc.pre(!(block && (start.includes('|') || start.endsWith('与 '))));
       fc.pre(!(opener.startsWith('`') && tex.includes('|')));
+      // The open formula is a display there, the closed one is not.
+      fc.pre(!(opener === '$$' && start.endsWith('\n> ')));
       const configHere = config(cross, plugins);
       const prefix = cross
         ? '[ext][EXT] [^y] [^n]\n\n[^n]: note\n\n'
@@ -128,7 +133,7 @@ test('display is a read-only projection across containers, frozen prefixes and r
       const closed = preprocessAIMDFrame(source + complete + (block ? '\n' + indent : '') + close).text;
       const expected = createPipelineSession().parse({ ...options, content: closed, incrementalParse: false });
       expect(shape(view)).toBe(shape(expected.hast));
-      expect(find(view, 'katex-html').length).toBe(start.includes('解释') ? 2 : 1);
+      expect(find(view, 'katex-html').length).toBe(start.includes('$a$') ? 2 : 1);
       expect(view.children[0]).toBe(formal.hast.children[0]);
       expect(JSON.stringify(formal)).toBe(before);
       expect(display.project(options, formal, undefined)).toBe(formal.hast);
@@ -136,6 +141,167 @@ test('display is a read-only projection across containers, frozen prefixes and r
     { seed: 121847, numRuns: 128 }
   );
 }, 15000);
+
+test.each([
+  // The formula is a display while it is open and inline once it is closed.
+  ['- 说明\n    $$x_i', '说明\nx_i', 0],
+  ['说明\\\n$$x_i', '说明', 1],
+  ['说明 ![图](/i)\\\n$$x_i', '说明', 1],
+  ['- **说明**\n  \\[\n  x_i', '说明', 1],
+  ['说明\n$$x_i', '说明', 1],
+])('a formula on the line below text is shown once: %j', (content, text, formulas) => {
+  const frame = preprocessAIMDFrame(content, { streaming: true });
+  const options = { ...config(false, false), content: frame.text, incrementalParse: false };
+  const formal = createPipelineSession().parse(options);
+  const view = createMathPreviewSession(sanitizeSchema, 'test-').project(options, formal, frame.tail, frame.tail);
+  expect(find(view, 'katex-html')).toHaveLength(formulas);
+  const shown = textContent(view).trim();
+  if (formulas === 0) expect(shown).toBe(text);
+  else expect(shown.startsWith(text) && !shown.includes('\\')).toBe(true);
+});
+
+// Core session seed 989847455. The list owns the opener even when HTML
+// repair has put the list in a formatting element with a stale range.
+test('a moved list does not show both the open display and its inline preview', () => {
+  const raw = '[^a]: note\n\n<b> [a]\n\n- [a]\n    $$x_i';
+  const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+  expect(tail?.kind).toBe('inline');
+  const options = { ...config(true), content: text };
+  const formal = createPipelineSession().parse(options);
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  for (const ready of [undefined, tail]) {
+    const view = preview.project(options, formal, tail, ready);
+    expect(find(view, 'katex-html')).toHaveLength(0);
+    expect(textContent(view)).toContain('[a]\nx_i\n');
+  }
+});
+
+// Core session seed 448605551. HTML repair splits the formatting element
+// across blocks. An anchor in the second copy cannot trim the first one.
+test.each(['b', 'i', 'em'])('a split <%s> cannot duplicate raw display text', (tag) => {
+  const raw = '[^a]: note\n\n[^a] <' + tag + '> [link](/u)\\\n\\[\nx_i + y\n\\';
+  const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+  expect(tail?.kind).toBe('display');
+  const options = { ...config(), content: text };
+  const formal = createPipelineSession().parse(options);
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  expect(preview.project(options, formal, tail, tail)).toBe(formal.hast);
+});
+
+test.each([
+  ['说明 [a](/u):\n\\[\nx + y', '说明 a:'],
+  ['说明 <span>\n\\[\nx + y', '说明'],
+  ['<span>说明\n\\[\nx + y', '说明'],
+  // Core session seed 645811235. HTML repair moves list text into the paragraph.
+  ['<select> w\n\n- [a] </select>\n    \\[\n    x', 'w\n\n[a]'],
+])('a display ends the paragraph above it while it is open: %j', (content, above) => {
+  const frame = preprocessAIMDFrame(content, { streaming: true });
+  const options = { ...config(false, false), content: frame.text, incrementalParse: false };
+  const formal = createPipelineSession().parse(options);
+  const view = createMathPreviewSession(sanitizeSchema, 'test-').project(options, formal, frame.tail, frame.tail);
+  expect(textContent(view.children[0] as Element).trim()).toBe(above);
+  expect(find(view, 'katex-html')).toHaveLength(1);
+});
+
+test.each(['<a href="/h">\n\n```math\nx', '- [a](/h)\n- b $x_i', '> [a](/h)\n> \\[\n> x'])(
+  'a copied element shares no properties with the page: %j',
+  (content) => {
+    const frame = preprocessAIMDFrame(content, { streaming: true });
+    const options = { ...config(false, false), content: frame.text, incrementalParse: false };
+    const formal = createPipelineSession().parse(options);
+    const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+    const page = new Map<unknown, Element>();
+    visit(formal.hast, 'element', (node) => void page.set(node.properties, node));
+    for (const ready of [undefined, frame.tail]) {
+      const view = preview.project(options, formal, frame.tail, ready);
+      if (ready) expect(view).not.toBe(formal.hast);
+      visit(view, 'element', (node) => void expect(page.get(node.properties) ?? node).toBe(node));
+    }
+  }
+);
+
+// Core session seed 1085638449. Editing the body invalidates the previous
+// preview. Even an invisible fallback must preserve the exact source text.
+test.each(['\n\n ', '\n\n y'])('an edited math fence keeps its literal %j', (literal) => {
+  const base = config(false, false);
+  const parser = createPipelineSession();
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  const frame = (body: string) => {
+    const { text, tail } = preprocessAIMDFrame('```math\n' + body, { streaming: true });
+    if (!tail?.marker) throw new Error('Expected an open math fence');
+    const options = { ...base, content: text };
+    return { options, formal: parser.parse(options), tail };
+  };
+  const previous = frame('x ');
+  preview.project(previous.options, previous.formal, previous.tail, previous.tail);
+  const { options, formal, tail } = frame(literal);
+  const view = preview.project(options, formal, tail, previous.tail);
+  expect(view.children).toEqual([{ type: 'text', value: literal }]);
+});
+
+// Core session seed 274342646. The literal belongs to an open HTML pre.
+test.each(['x + y\n`', '\n\n '])('a math fallback in pre keeps the exact literal %j', (literal) => {
+  const prefix = 'x    >\n    ```\t<pre>\n\n```m\n```\n';
+  const { text, tail } = preprocessAIMDFrame(prefix + '```math\n' + literal, { streaming: true });
+  expect(tail?.kind).toBe('fence');
+  const options = { ...config(), content: text };
+  const formal = createPipelineSession().parse(options);
+  const view = createMathPreviewSession(sanitizeSchema, 'test-').project(options, formal, tail);
+  const pre = view.children.at(-1);
+  if (pre?.type !== 'element' || pre.tagName !== 'pre') throw new Error('Expected an open pre');
+  expect(pre.children.at(-1)).toEqual({ type: 'text', value: literal });
+});
+
+// Core session seed 296898075. A note may render in a footer or not at all.
+// Its unfinished formula must never displace the last display in the body.
+test.each([false, true])('an open display in a note preserves the body (referenced=%s)', (referenced) => {
+  const prefix = (referenced ? 'See [^a].\n\n' : '') + '$$\ne = mc^2\n$$\n\n[^a]: note\n\n';
+  const { text, tail } = preprocessAIMDFrame(prefix + '\t$$\r\n  ', { streaming: true });
+  if (!tail?.marker) throw new Error('Expected an open display');
+  const options = { ...config(false, false), content: text };
+  const formal = createPipelineSession().parse(options);
+  expect(formal.mdast.children.at(-1)?.type).toBe('footnoteDefinition');
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  for (const ready of [undefined, tail]) {
+    const view = preview.project(options, formal, tail, ready);
+    expect(view).toBe(formal.hast);
+  }
+});
+
+// Core session seed 2142035543. Repairing the table moves both the fence
+// and the footer into a list whose source ends before the fence.
+test.each([false, true])('a relocated math fence keeps its own preview and footer (referenced=%s)', (referenced) => {
+  const prefix = '- w' + (referenced ? ' [^a]' : '') + '\n- <table> w\n\n> </table>\n\n[^a]: note\n\n';
+  const { text, tail } = preprocessAIMDFrame(prefix + '```math\nx + ', { streaming: true });
+  if (!tail?.marker) throw new Error('Expected an open fence');
+  const options = { ...config(), content: text };
+  const formal = createPipelineSession().parse(options);
+  const before = JSON.stringify(formal.hast);
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  const waiting = preview.project(options, formal, tail);
+  expect(find(waiting, 'katex')).toHaveLength(0);
+  expect(textContent(waiting)).toContain('x + ');
+  const drawn = preview.project(options, formal, tail, tail);
+  expect(find(drawn, 'katex-html')).toHaveLength(1);
+  expect(find(drawn, 'katex-mathml')).toHaveLength(0);
+  for (const view of [waiting, drawn]) expect(find(view, 'footnotes')).toEqual(find(formal.hast, 'footnotes'));
+  expect(JSON.stringify(formal.hast)).toBe(before);
+});
+
+test.each(['details', 'select', 'table'])('a fence moved past </%s> stays protected before a trailing gap', (tag) => {
+  const raw = 'Before <' + tag + '> w\n\n- [a] </' + tag + '>\n    ```math\n    x';
+  const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+  expect(tail?.kind).toBe('fence');
+  const options = { ...config(), content: text };
+  const formal = createPipelineSession().parse(options);
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  const waiting = preview.project(options, formal, tail);
+  expect(find(waiting, 'katex')).toHaveLength(0);
+  expect(textContent(waiting).trim().endsWith('x')).toBe(true);
+  const drawn = preview.project(options, formal, tail, tail);
+  expect(find(drawn, 'katex-mathml')).toHaveLength(0);
+  expect(find(drawn, 'katex-html')).toHaveLength(1);
+});
 
 test('opening a display after blank lines keeps the settled prefix and rebuilds the formal tail', () => {
   const prefix = 'Keep $z_i$.\n\n' + 'A **stable** [link](/doc).\n\n'.repeat(24);

@@ -1,8 +1,6 @@
-# React TypeScript 泛型
+# React 类型
 
-下面的示例使用 React。两端都导出 `AIMarkdownProps<TMetadata>`、`AIMarkdownMetadata`、`AIMarkdownCustomComponents` 和相同的配置函数。在 Vue 中，映射组件声明所用的 prop，作用域插槽接收 `MarkdownElementContext`。参见 [Vue 迁移示例](framework-transition.md#vue-adapter-migration)。
-
-React 适配器仅包含一个组件泛型：`TMetadata`。它描述通过 `metadata` prop 传入的数据类型，而普通 props 则描述主题、生命周期、流水线选项以及渲染插槽。在 v2 中不再存在配置相关的泛型。
+`AIMarkdown` 和 `AIMarkdownSmoothStream` 只有一个类型参数 `TMetadata`，即 `metadata` prop 的类型。其他 props 的类型是固定的。Vue 请查看 [Vue 参考](../reference/vue.md)。
 
 ```ts
 function AIMarkdown<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>(
@@ -10,253 +8,106 @@ function AIMarkdown<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>(
 ): ReactElement;
 ```
 
-`AIMarkdownMetadata` 继承自 `Record<string, any>`，不强加任何必需的业务字段。常规接口（如 `{ messageId: string }`）可直接使用。组件能够从传入的 `metadata` prop 中自动推导该接口；当你希望传入的对象严格符合共享契约时，显式指定类型参数会非常有用。
-
-使用端 Hook 的类型参数是相互独立的。`useAIMarkdownMetadata<ChatMeta>()` 告知 TypeScript 如何对待最近的 Context 值，但它无法证明外层 Provider 确实提供了符合该结构的数据。建议在应用级 Hook 中集中管理该断言，并保持显式的运行时缺失值处理逻辑。
-
-对于 1.x 代码，请移除第一个泛型参数：`AIMarkdownProps<MyConfig, MyMeta>` 变更为 `AIMarkdownProps<MyMeta>`。行为扩展现在使用封装层 props 与 Provider 分组，如下文以及[迁移指南](migrating-to-v2.md)所示。
-
+<span id="metadata-types"></span>
+<span id="derive-metadata-from-a-message-type"></span>
 <span id="extending-metadata"></span>
+<span id="从消息类型推导元数据"></span>
+<span id="扩展元数据"></span>
 
-## 扩展元数据
+## 元数据类型
+
+从自己的消息类型中选取自定义组件需要的字段：
 
 ```tsx
-import { useRef } from 'react';
-import AIMarkdown, { useAIMarkdownMetadata, type AIMarkdownMetadata } from '@ai-markdown/react';
+import AIMarkdown, { useAIMarkdownMetadata } from '@ai-markdown/react';
 
-interface ChatMeta extends AIMarkdownMetadata {
-  messageId: string;
-  onCopyCode: (code: string) => void;
+interface Message {
+  id: string;
+  text: string;
+  sourceName: string;
 }
 
-function MyCodeBlock({ children }: { children?: React.ReactNode }) {
-  const pre = useRef<HTMLPreElement>(null);
-  const meta = useAIMarkdownMetadata<ChatMeta>();
-  //                                  ^^^^^^^^ 调用方断言
+// Reuse the field types of the message, then add the callback.
+type MessageMeta = Pick<Message, 'id' | 'sourceName'> & {
+  onOpenSource: (id: string) => void;
+};
+
+export const useMessageMeta = () => useAIMarkdownMetadata<MessageMeta>();
+
+export function ChatMessage({ message, onOpenSource }: { message: Message; onOpenSource: (id: string) => void }) {
+  // Compiles: every field of MessageMeta is present.
   return (
-    <div>
-      <button type="button" onClick={() => meta?.onCopyCode(pre.current?.textContent ?? '')}>
-        Copy
-      </button>
-      <pre ref={pre}>{children}</pre>
-    </div>
+    <AIMarkdown<MessageMeta>
+      content={message.text}
+      metadata={{ id: message.id, sourceName: message.sourceName, onOpenSource }}
+    />
   );
 }
 
-function App({ msg, onCopy }: { msg: { id: string; content: string }; onCopy: (c: string) => void }) {
+export function BrokenMessage({ message }: { message: Message }) {
   return (
-    <AIMarkdown<ChatMeta>
-      content={msg.content}
-      metadata={{ messageId: msg.id, onCopyCode: onCopy }}
-      customComponents={{ pre: MyCodeBlock }}
+    <AIMarkdown<MessageMeta>
+      content={message.text}
+      // @ts-expect-error onOpenSource is missing.
+      metadata={{ id: message.id, sourceName: message.sourceName }}
     />
   );
 }
 ```
 
-TypeScript 在大多数场景下能够从 `metadata` 的结构中自动推导 `ChatMeta`；出于下文所述原因，显式声明类型更为稳妥。
+- 写成带类型参数的 `<AIMarkdown<MessageMeta>`。省略时，类型由传入的对象推导，缺少字段不会报错。
+- 使用普通的 `type` 或 `interface`。`AIMarkdownMetadata` 是 `Record<string, any>`，继承它的类型不会检查拼写错误的字段。
 
-> 元数据没有默认回退值。若 Provider 未传入 `metadata`，无论断言为何种类型，Hook 均返回 `undefined`。请始终使用可选链操作符进行访问。
-
----
-
+<span id="typed-hook"></span>
+<span id="read-it-through-one-hook"></span>
 <span id="the-assertion-problem-and-where-it-lives-now"></span>
+<span id="asserting-a-wider-tmetadata-than-the-provider-supplies"></span>
+<span id="通过一个-hook-读取"></span>
+<span id="断言问题及其当前的归属位置"></span>
+<span id="断言的-tmetadata-范围大于-provider-提供的实际数据"></span>
 
-## 断言问题及其当前的归属位置
+## 封装 Hook
 
-`useAIMarkdownMetadata<T>()` 属于**调用方断言**，而非推导类型。TypeScript 无法自动验证上层的 `<AIMarkdown>` Provider 是否确实接收到了符合 `ChatMeta` 形状的值——如果断言有误，`meta.messageId` 在编译时看似正常，但在运行时求值结果为 `undefined`。
+通过上面导出的 Hook 读取数据：
 
-解决方案是沿用一贯的**封装层 Hook 模式**：将断言在提供该数值的代码旁边集中固定一次，并导出一个收窄的专属 Hook：
-
-```ts
-// my-app/markdown/meta.ts
-import { useAIMarkdownMetadata } from '@ai-markdown/react';
-import type { ChatMeta } from './types';
-
-export const useChatMeta = () => useAIMarkdownMetadata<ChatMeta>();
-```
-
-每个自定义组件均引入 `useChatMeta()`；类型断言仅存在于单一文件中。
-
-对于**行为分组（behavior groups）**——即 v2 中替代扩展配置的机制——这一模式是唯一的通道，并且已内置在 API 设计之中。`useAIMarkdownBehaviors()` 是非泛型的：它返回核心行为开关加上一个不透明的扩展记录，唯独一次类型断言发生在封装层的窄粒度 Hook 内部。`@ai-markdown/react-mantine` 的 `codeBlock` 分组就采用这一模式：
-
-```ts
-// 由包内 Hook 简化而来；应用代码中请直接使用 `useMantineCodeBlockOptions`。
-export function useMantineCodeBlockOptions(): ResolvedMantineCodeBlockOptions {
-  const behaviors = useAIMarkdownBehaviors();
-  // 唯一的一次断言：`codeBlock` 分组键归本包所有，
-  // 由 `MantineAIMarkdown` 通过其 behaviors Provider 提供。
-  const group = behaviors.codeBlock as OptionalInput<MantineCodeBlockOptions> | undefined;
-  return useMemo(() => {
-    // 逐字段处理而非展开：显式传入的 `undefined` 必须保留默认值。
-    const resolved = { ...defaultMantineCodeBlockOptions } as ResolvedMantineCodeBlockOptions;
-    for (const key of Object.keys(defaultMantineCodeBlockOptions) as Array<keyof MantineCodeBlockOptions>) {
-      const value = group?.[key];
-      if (value !== undefined) (resolved as Record<string, unknown>)[key] = value;
-    }
-    // 没有默认值的选项原样传递。
-    resolved.highlighter = group?.highlighter;
-    resolved.mermaidEngine = group?.mermaidEngine;
-    resolved.mermaidTheme = group?.mermaidTheme;
-    resolved.mermaidLook = group?.mermaidLook;
-    resolved.labels = group?.labels;
-    resolved.mermaidLabels = group?.mermaidLabels;
-    return resolved;
-  }, [group]);
+```tsx
+function SourceLabel() {
+  const meta = useMessageMeta(); // MessageMeta | undefined
+  if (!meta) return null;
+  return <cite>{meta.sourceName}</cite>; // sourceName is a string here
 }
 ```
 
-分组默认值也在此处应用——该 Hook 是类型断言与默认值逻辑唯一共存的场所。包内的 Hook 还接受单个代码块的覆盖选项，并把无效的间隔值或未知的 `languageFormat` 替换为默认值。有关封装层完整实现配方，请参阅[通过子包进行扩展](extending-via-subpackage.md)。
+- `useAIMarkdownMetadata` 的类型参数是断言。TypeScript 不知道组件位于哪个 `<AIMarkdown>` 中。
+- 把断言集中在一个 Hook 里，并与传入数据的组件放在一起。
+- 需要处理 `undefined`，渲染器可能没有收到元数据。
 
----
+作用域和更新规则参见[元数据](metadata-context.md)。
 
-<span id="available-type-imports"></span>
+<span id="type-of-one-element-component"></span>
 
-## 可用的类型导入
+## 单个元素组件的类型
 
-```ts
-import type {
-  // 组件 props
-  AIMarkdownProps,
-  AIMarkdownDocumentsProps,
-
-  // 元数据
-  AIMarkdownMetadata,
-
-  // Context 载荷（窄粒度 Hook 的返回结构）
-  AIMarkdownDocumentInfo,
-  AIMarkdownThemeInfo,
-  AIMarkdownStateCore,
-  AIMarkdownBehaviorsCore,
-  AIMarkdownStateGroups,
-  AIMarkdownBehaviorGroups,
-  AIMarkdownExtensionGroups,
-  AIMarkdownAggregate,
-
-  // engine 插件（值位于 '@ai-markdown/react/plugins'）
-  AIMarkdownEnginePlugin,
-  AIMarkdownEnginePluginName,
-
-  // define* 工厂函数的配置片段
-  AIMarkdownThemeProps,
-  AIMarkdownBehaviorProps,
-  AIMarkdownPipelineProps,
-
-  // 稳定性防火墙（供封装层复用）
-  AIMarkdownStabilityTable,
-
-  // 自定义
-  AIMarkdownCustomComponents,
-  AIMarkdownTypographyProps,
-  AIMarkdownTypographyComponent,
-  AIMarkdownExtraStylesProps,
-  AIMarkdownExtraStylesComponent,
-  AIMarkdownVariant,
-  AIMarkdownColorScheme,
-
-  // 流式光标
-  AIMarkdownStreamingCursorProps,
-  AIMarkdownStreamingIndicatorProps,
-  AIMarkdownStreamingIndicatorComponent,
-
-  // 流水线
-  AIMDContentPreprocessor,
-
-  // 清洗
-  UrlTransform, // 跟随 react-markdown
-  SanitizeSchema, // 跟随 rehype-sanitize
-
-  // 跨 chunk 注册表（只读）
-  Registry,
-  ChunkData,
-  FootnoteDef,
-  LinkDef,
-  RefRecord,
-  RefKind,
-} from '@ai-markdown/react';
-```
-
-Mantine 相关包额外导出了以下类型：
-
-```ts
-import type {
-  MantineAIMarkdownProps, // 在 AIMarkdownProps<TMetadata> 基础上增加 `codeBlock`
-  MantineAIMarkdownMetadata,
-  MantineCodeBlockOptions,
-  ResolvedMantineCodeBlockOptions, // useMantineCodeBlockOptions() 的返回值
-  MantineCodeBlockLabels,
-  MantineMermaidLabels,
-  MantineBehaviorProps, // 放宽后的 defineMantineBehaviors 输入
-
-  // `codeBlock.mermaidTheme` 与 `codeBlock.mermaidLook` 的类型
-  MermaidTheme,
-  MermaidThemeName,
-  MermaidThemeSide,
-  MermaidLook,
-} from '@ai-markdown/react-mantine';
-
-// 值导出（一个枚举）。`codeBlock.languageFormat` 接受它的成员，或一个 `(language) => string` 函数：
-import { MantineLanguageFormat } from '@ai-markdown/react-mantine';
-```
-
----
-
-<span id="api-stability-of-urltransform-and-sanitizeschema"></span>
-
-## `UrlTransform` 与 `SanitizeSchema` 的 API 稳定性
-
-这两种类型均属于跟踪其上游相关包形态的**别名**：
-
-- `UrlTransform` —— 跟踪 `react-markdown` 的类型形态。
-- `SanitizeSchema` —— 跟踪 `rehype-sanitize` 的类型形态（具体为 `typeof defaultSchema`）。
-
-这些类型**可能会随上游相关包的主版本升级而调整**。本库重新导出它们是为了让使用者无需直接依赖上游包进行类型导入；其权衡在于，若 `rehype-sanitize` 发布了变更 schema 形态的主版本，此处的 `SanitizeSchema` 也会同步变更。
-
-请通过 [`extendSanitizeSchema`](url-sanitization.md#sanitizeschema-gate-1-via-extendsanitizeschema) 构建你的安全清洗 schema，而不要手写字面量类型——该辅助函数能使你免受大多数上游结构变动的影响。
-
----
-
-<span id="footguns"></span>
-
-## 避坑指南
-
-<span id="asserting-a-wider-tmetadata-than-the-provider-supplies"></span>
-
-### 断言的 `TMetadata` 范围大于 Provider 提供的实际数据
+用标签名从组件映射表中取出类型，元素的 props 和 `node` 就都有类型：
 
 ```tsx
-// Provider 端：
-<AIMarkdown content={c} metadata={{ messageId: '1' }} />; // ← 没有 onCopyCode
+import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
 
-// 使用端：
-const meta = useAIMarkdownMetadata<ChatMeta>();
-meta?.onCopyCode; // 运行时为 undefined，但 TS 显示的是函数类型
+export const ExternalLink: NonNullable<AIMarkdownCustomComponents['a']> = ({ node, ...props }) => {
+  const newTab = /^https?:\/\//i.test(props.href ?? '');
+  return <a {...props} {...(newTab && { target: '_blank', rel: 'noopener noreferrer' })} />;
+};
 ```
 
-TypeScript 无法在编译期捕获此类问题。封装层 Hook 模式并不能使类型断言在本质上绝对安全，但能使不匹配问题更容易被定位排查，因为 Provider 与断言集中在同一个文件中维护。
+映射表的每个条目都允许 `undefined`，`NonNullable` 用于去掉它。参见[自定义组件](custom-components.md)。
 
-<span id="passing-v1x-style-generic-arguments"></span>
-
-### 传入 1.x 风格的泛型参数
-
-```tsx
-<AIMarkdown<MyConfig, ChatMeta> … /> // ✗ v2 中编译报错——只接受一个参数
-<AIMarkdown<ChatMeta> … />           // ✓
-```
-
-对于 `MantineAIMarkdownProps<MyMantineConfig, MyMeta>` → `MantineAIMarkdownProps<MyMeta>` 同样如此。如果你正处于迁移过渡期，[迁移指南](migrating-to-v2.md#generic-signature-mapping-ts-users)提供了完整的签名对照表（包含已移除的 `PartialDeep` 导出）。
-
-<span id="scattering-as-assertions-at-read-sites"></span>
-
-### 在读取处到处分散 `as` 断言
-
-若你发现在多个文件中重复编写 `behaviors.myGroup as MyGroupOptions`，说明你遗漏了窄粒度 Hook 的封装。请进行集中管理：一个 Hook、一次断言、在内部应用默认值（在多处读取位置随意使用 `??` 回退会导致逻辑发散——详见[通过子包进行扩展](extending-via-subpackage.md#footguns)）。
-
+<span id="generic-wrapper-components"></span>
 <span id="preserve-inference-in-wrappers"></span>
+<span id="在封装层中保留类型推导"></span>
 
-## 在封装层中保留类型推导
+## 泛型封装组件
 
-封装层可以扩展 `AIMarkdownProps<TMetadata>` 并将元数据参数原样向下透传。若对泛型组件进行记忆化封装（memoize），在暴露该组件时请保留其可调用的函数签名；否则使用端可能会失去显式提供元数据类型参数的能力。
+向下传递类型参数。`memo` 会丢掉它，因此要在导出时恢复：
 
 ```tsx
 import { memo } from 'react';
@@ -280,13 +131,75 @@ function MessageMarkdownImpl<T extends AIMarkdownMetadata = AIMarkdownMetadata>(
 export const MessageMarkdown = memo(MessageMarkdownImpl) as typeof MessageMarkdownImpl;
 ```
 
-最后的类型断言还原了封装层自身的泛型函数签名。它不会在运行时校验元数据，也不应被滥用于声称无关 props 互相兼容。
+`<MessageMarkdown<MessageMeta> … />` 会像原组件一样检查 `metadata`。
+
+<span id="behavior-groups"></span>
+<span id="scattering-as-assertions-at-read-sites"></span>
+<span id="为行为分组声明类型"></span>
+<span id="在读取处到处分散-as-断言"></span>
+
+## 行为分组类型
+
+`useAIMarkdownBehaviors()` 返回的[附加 Provider](api/react-hooks.md#additive-providers) 分组，类型为 `object | undefined`。请在一个 Hook 中断言类型并填入默认值：
+
+```ts
+import { useMemo } from 'react';
+import { useAIMarkdownBehaviors } from '@ai-markdown/react';
+
+interface PanelGroup {
+  compact?: boolean | undefined;
+  title?: string | undefined;
+}
+
+interface ResolvedPanelGroup {
+  compact: boolean;
+  title: string | undefined;
+}
+
+export function usePanelGroup(): ResolvedPanelGroup {
+  // The only assertion for this group.
+  const group = useAIMarkdownBehaviors().panel as PanelGroup | undefined;
+  return useMemo(() => ({ compact: group?.compact ?? false, title: group?.title }), [group]);
+}
+```
+
+- 像上面那样逐个列出结果字段。`{ ...defaults, ...group }` 会让显式的 `undefined` 覆盖默认值。
+- 完整的封装示例参见[开发 React 集成](extending-via-subpackage.md)。
+
+<span id="available-type-imports"></span>
+<span id="other-typed-streaming-surfaces"></span>
+<span id="其他带类型的流式-api-层面"></span>
+
+## 可用的类型导入
+
+从 `@ai-markdown/react` 导入：
+
+| 用途                                               | 类型                                                                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 组件 props                                         | `AIMarkdownProps<T>`、`AIMarkdownSmoothStreamProps<T>`、`AIMarkdownDocumentsProps`                                          |
+| `defineTheme`、`defineBehaviors`、`definePipeline` | `AIMarkdownThemeProps`、`AIMarkdownBehaviorProps`、`AIMarkdownPipelineProps`                                                |
+| 组件映射表                                         | `AIMarkdownCustomComponents`                                                                                                |
+| 排版与附加样式                                     | `AIMarkdownTypographyComponent`、`AIMarkdownExtraStylesComponent`                                                           |
+| 光标指示符                                         | `AIMarkdownStreamingIndicatorComponent`、`AIMarkdownStreamingIndicatorProps`                                                |
+| 预处理器                                           | `AIMDContentPreprocessor`                                                                                                   |
+| URL 与 HTML 规则                                   | `UrlTransform`、`SanitizeSchema`                                                                                            |
+| 插件                                               | `AIMarkdownEnginePlugin`、`AIMarkdownEnginePluginName`                                                                      |
+| 无障碍名称                                         | `AIMarkdownAccessibilityLabels`                                                                                             |
+| Context Hook                                       | `AIMarkdownThemeInfo`、`AIMarkdownDocumentInfo`、`AIMarkdownStateCore`、`AIMarkdownBehaviorsCore`、`AIMarkdownAggregate<T>` |
+| 附加 Provider                                      | `AIMarkdownBehaviorGroups`、`AIMarkdownStateGroups`                                                                         |
+| 平滑输出 Hook                                      | `UseSmoothStreamOptions`、`UseDocumentSmoothStreamOptions`、`UseSmoothStreamResult`                                         |
+
+完整列表见[导出的 API](../reference/react.md#types)。代码、表格、图片和图表的类型从[各自的入口](../reference/react.md#the-nine-import-paths)导入。Mantine 有自己的 [props 和选项类型](../reference/react-mantine.md)：
+
+```ts
+import type { MantineAIMarkdownProps, MantineCodeBlockOptions } from '@ai-markdown/react-mantine';
+```
 
 <span id="optional-inputs-and-exactoptionalpropertytypes"></span>
 
 ## 可选输入与 `exactOptionalPropertyTypes`
 
-对于传给本库的数据和配置，`undefined` 与不传的含义相同，类型也如实声明：这类 prop 和选项写作 `foo?: T | undefined`。因此，即使项目开启了 `exactOptionalPropertyTypes`，封装层也可以直接转发可能缺失的值，无需条件展开：
+`undefined` 与省略 prop 的含义相同，类型也允许传入：
 
 ```tsx
 function Message({ text, documentId }: { text: string; documentId?: string | undefined }) {
@@ -294,31 +207,74 @@ function Message({ text, documentId }: { text: string; documentId?: string | und
 }
 ```
 
-映射表和选项组内部也是如此：`customComponents={{ pre: enabled ? MyPre : undefined }}` 保留默认的 `pre`；渲染器设为 `undefined` 时保留内置渲染器（`false` 才是关闭）；文案设为 `undefined` 时保留默认文案。
+映射表中同样如此。下面的写法在 `enabled` 为 `false` 时保留默认的 `pre`：
 
-与不带 `| undefined` 的声明相比，有两种写法在项目开启该编译选项时表现不同：
+```tsx
+<AIMarkdown content={content} customComponents={{ pre: enabled ? MyPre : undefined }} />
+```
 
-- `Required<Pick<AIMarkdownProps, 'variant'>>` 会保留 `undefined`。需要显式去掉：`{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`。
-- `if ('documentId' in props)` 不再能证明该值已定义。请改为判断值本身：`if (props.documentId !== undefined)`。
+- 对于代码块的 `renderers`，`undefined` 保留内置渲染器，`false` 表示关闭。
+- 按值收窄类型：`props.documentId !== undefined`。`'documentId' in props` 不能说明有值。
+- `Required<Pick<AIMarkdownProps, 'variant'>>` 仍包含 `undefined`，请使用 `{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`。
 
-还有一种情况与该选项是否开启无关：从按本库选项类型标注的 `renderers` 映射中读回的条目可能是 `undefined`，使用前请先判断。
-
-本库返回给你的类型（例如 `useMantineCodeBlockOptions()` 的结果）中，保证存在的成员不带 `undefined`。
-
+<span id="check-configuration-with-satisfies"></span>
 <span id="check-fragments-without-widening-away-useful-types"></span>
+<span id="在不放宽有用类型的前提下检查配置片段"></span>
 
-## 在不放宽有用类型的前提下检查配置片段
+## 使用 `satisfies` 检查配置
 
-对于自定义组件映射表，使用 `satisfies AIMarkdownCustomComponents` 既能校验元素标签键与 props，又能保留对象的精确推导类型。对于回调函数，显式标注 `UrlTransform`，而不要写成 `node: unknown` 随后传给 `defaultUrlTransform`。导出的类型包含了该回调函数所期望的只读 HAST 元素。
+组件映射表使用 `satisfies`，URL 回调标注为 `UrlTransform`：
 
-`defineTheme`、`defineBehaviors` 与 `definePipeline` 在浅层 `Object.freeze` 后返回相同的对象。它们会检查配置片段声明的字段；它们不会合并默认值、深度冻结嵌套数值或验证从 JSON 读取的外部配置。请在应用边界解码持久化配置，并在传给组件之前将插件名称映射到导出的清单对象。
+```tsx
+import {
+  defaultUrlTransform,
+  definePipeline,
+  type AIMarkdownCustomComponents,
+  type UrlTransform,
+} from '@ai-markdown/react';
 
-可选字段在分组 Hook 中需要格外细致处理。`{ ...defaults, ...group }` 会允许显式传入的 `undefined` 覆盖默认值。请逐个解析受支持的字段或跳过 undefined 项，正如 Mantine Hook 所做的那样。请为 Hook 的结果单独声明一个类型，列出它保证提供的内容。`Required<Group>` 只是把输入类型复述一遍，在开启 `exactOptionalPropertyTypes` 时，输入允许的 `undefined` 也会被它保留下来。
+const components = {
+  img: ({ src, alt }) => <img src={src} alt={alt} loading="lazy" />,
+} satisfies AIMarkdownCustomComponents;
 
-<span id="other-typed-streaming-surfaces"></span>
+const urlTransform: UrlTransform = (url, key, node) =>
+  key === 'src' && url.startsWith('http:') ? '' : defaultUrlTransform(url, key, node);
 
-## 其他带类型的流式 API 层面
+export const pipeline = definePipeline({ customComponents: components, urlTransform });
+// Use it as <AIMarkdown content={text} {...pipeline} />.
+```
 
-React 适配器还导出了 `AIMarkdownSmoothStreamProps<TMetadata>`、`UseSmoothStreamOptions`、`UseSmoothStreamResult` 与 `UseDocumentSmoothStreamOptions`。平滑流式外壳保留了相同的元数据泛型；Hook 专注于处理字符串与生命周期状态，无需该泛型。控制器类型（`SmoothStreamController`、`SmoothStreamOptions`、`SmoothStreamPacing`、`SmoothStreamPacingParams`）描述了与框架无关的节奏控制层。
+每个 define 函数只接受一组 props，传入其他组的 prop 会产生类型错误：
 
-权威的导出名称位于 [`react/src/index.tsx`](../../../../packages/react/src/index.tsx)，载荷类型位于 [`context.tsx`](../../../../packages/react/src/context.tsx)。[子包扩展指南](extending-via-subpackage.md)展示了封装层的 props、分组 Hook 与扩展工厂函数如何协同工作。
+| 函数              | Props                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `defineTheme`     | `fontSize`、`variant`、`colorScheme`、`Typography`、`ExtraStyles`                                                    |
+| `defineBehaviors` | `math`、`blockMemo`、`incrementalParse`、`preserveOrphanReferences`                                                  |
+| `definePipeline`  | `contentPreprocessors`、`accessibilityLabels`、`urlTransform`、`sanitizeSchema`、`customComponents`、`enginePlugins` |
+
+这些函数检查名称并冻结对象，不会合并默认值，也不会校验 JSON。
+
+<span id="api-stability-of-urltransform-and-sanitizeschema"></span>
+
+## `UrlTransform` 与 `SanitizeSchema` 的 API 稳定性
+
+`UrlTransform` 跟随 `react-markdown`，`SanitizeSchema` 跟随 `rehype-sanitize`。这些包的主版本更新可能改变它们。用 [`extendSanitizeSchema`](url-sanitization.md#extend-the-html-allowlist) 创建规则，可以避开大部分变化。
+
+<span id="migrate-from-two-type-arguments"></span>
+<span id="footguns"></span>
+<span id="passing-v1x-style-generic-arguments"></span>
+<span id="upgrade-from-two-type-arguments"></span>
+<span id="避坑指南"></span>
+<span id="传入-1x-风格的泛型参数"></span>
+<span id="从两个类型参数升级"></span>
+
+## 从旧版类型参数迁移
+
+1.x 的第一个类型参数是配置类型，请删除它：
+
+```tsx
+<AIMarkdown<MyConfig, ChatMeta> … /> // ✗ compile error since v2 — one parameter only
+<AIMarkdown<ChatMeta> … />           // ✓
+```
+
+`AIMarkdownProps` 和 `MantineAIMarkdownProps` 同样如此。参见[从 1.x 升级](migrating-to-v2.md#generic-signature-mapping-ts-users)。

@@ -221,6 +221,17 @@ export interface MathHold {
   fnDefAtOpen: boolean;
 }
 
+/** See `FreezeScanCheckpointInternal.container`. Replaced, never changed. */
+export interface OpenContainer {
+  depth: number;
+  column: number;
+  /** Content column of the innermost item, 0 where not known. */
+  inner: number;
+  quote: boolean;
+  left: boolean;
+  outer: OpenContainer | null;
+}
+
 /** Mutable resume state — the real shape behind `FreezeScanCheckpoint`.
  *  Intra-package only (the scanner and its tests); not reachable from the
  *  public entry, so the shape stays out of `dist/index.d.ts`. All fields
@@ -317,6 +328,24 @@ export interface FreezeScanCheckpointInternal extends FreezeScanCheckpoint {
    *  at the usual reset points. Consumed only by the type-7 residual
    *  poison — over-claiming it only widens the poison (safe). */
   tableMaybeOpen: boolean;
+  /** An html block may have opened above and lasts until the next blank line. */
+  htmlMaybeOpen: boolean;
+  /** Whether the last line leaves a paragraph open depends on the container
+   *  around it: it is indented like code, or it looks like an underline. */
+  contentUnsure: boolean;
+  /** How many cells the last content line has if it is a table's head, or -1
+   *  in a container, where it is unknown. */
+  prevLineCells: number;
+  /** A delimiter row below a content line opened a table, so the lines below
+   *  are rows. May be too often true. Reset with `tableMaybeOpen`. */
+  tableRows: boolean;
+  /** Start of the last line if an end tag on it closed an element from an
+   *  earlier line, else -1. Read when the next line makes it a table's head. */
+  outerClosedAt: number;
+  /** Depth on `openStack` of the first element opened on a line outside a
+   *  container that is indented like code, else Infinity. If the line is code,
+   *  a closing tag on another kind of line is stray. */
+  indentedTagsFrom: number;
   /** A CONTAINER may be open: a blockquote / list-item / footnote-def
    *  marker line was seen and every line since has been container-
    *  continuable. micromark's `tagName` carries a `!self.parser.lazy`
@@ -331,6 +360,39 @@ export interface FreezeScanCheckpointInternal extends FreezeScanCheckpoint {
    *  Sticky and reset exactly like `tableMaybeOpen`, and consumed by the
    *  same residual poison: over-claiming it only widens the poison. */
   containerMaybeOpen: boolean;
+  /** `codeRuns` and `hiddenVerbatim` are the two ways a line can be code that
+   *  `mdBlock` does not hold. In both,
+   *  `depth` is `openStack.length` at the start: a closing tag may not close
+   *  those elements, because as code it closes nothing (`<div>` + blank +
+   *  `    </div>` leaves the div open over the rest of the document). An
+   *  opening tag is counted either way (over-block).
+   *
+   *  `codeRuns`: lines indented four or more columns, which are indented code
+   *  at one container depth and markup at another. One entry per indent, the
+   *  deepest last; a line indented less ends it. Lines of one entry are all
+   *  code or all markup, so a tag may close what the same entry opened. */
+  codeRuns: readonly { indent: number; depth: number }[];
+  /** The list item, blockquote or description that lines since its marker may
+   *  sit in, until a column-0 line without a marker. `depth` is
+   *  `openStack.length` at the marker: whether a closing tag further down is
+   *  markup, code or outside is not known, so it closes none of those.
+   *  `column` is the least indent of its content below a blank line; `left` is set
+   *  once a line indented less may have ended the container, and the next
+   *  marker then starts a new one. `outer` is the item around a quote, back in
+   *  force below the quote. */
+  container: OpenContainer | null;
+  /** Column where the content of the last container marker line starts, while
+   *  no blank line has followed: Infinity in a blockquote or before indented
+   *  code, 0 for none. A line indented less may have left that container. */
+  containerColumn: number;
+  /** `hiddenVerbatim`: a fence or `$$` block opened four or more columns deep
+   *  or on a container marker line (`- ```` / `> ````). `run` is its opener,
+   *  empty on a marker line other than a quote's. `quoted` holds while every
+   *  line since `> ```` was a quote line, so that all of them are code.
+   *  Its closer is known only at the opener's own `indent`; null once a line
+   *  indented less may have ended it, or when the indent was never known. A
+   *  column-0 line that is not a blockquote line ends it in any case. */
+  hiddenVerbatim: { run: string; indent: number | null; quoted: boolean; depth: number } | null;
   /** An earlier line of the current paragraph left an unpaired backtick
    *  run — masking is disabled until the paragraph ends (safety gate). */
   /** A `[` left unclosed at the end of a paragraph line (code spans
@@ -341,6 +403,9 @@ export interface FreezeScanCheckpointInternal extends FreezeScanCheckpoint {
    *  paragraph ends. */
   openBracket: { offset: number; text: string } | null;
   paragraphHasUnpairedRun: boolean;
+  /** An earlier line of this paragraph may have left an inline construct open
+   *  that hides closing tags: a link title, an image description, math. */
+  inlineMaybeOpen: boolean;
   /** Blocker-6 pending flag: a confirmed html-flow line left balanced
    *  floating raw remnant, and no later content line has pinned the seam
    *  yet. Persists across blank lines (every candidate emitted while set
@@ -393,6 +458,12 @@ export interface FreezeScanCheckpointInternal extends FreezeScanCheckpoint {
    *  phase-corruption backstop (the old rolling hazard poison for
    *  "ambiguous tag names" retired with exact type 7). */
   phasePoisonedAt: number;
+  /** Start of the first line after which the elements parse5 has open are
+   *  unknown: an end tag there may close an element markdown generated, or
+   *  may close nothing, or the line may open an html block. Nothing freezes
+   *  past it and no definition there counts, like past `phasePoisonedAt`, but
+   *  the fence and math phase stays good enough for the phantom suffix. */
+  openElementsUnknownAt: number;
   /** Tag names of line-truncated opens (`<div` at EOL) counted into
    *  tagBalance but not yet confirmed by a later `>` — reverted at the next
    *  blank line (a tag cannot span one). See TRUNCATED_TAG_RE. */
@@ -521,13 +592,25 @@ export function freshCheckpoint(profile: CheckpointProfile): FreezeScanCheckpoin
     prevLineWasValidDef: false,
     prevLineOpenContent: false,
     tableMaybeOpen: false,
+    prevLineCells: 0,
+    htmlMaybeOpen: false,
+    contentUnsure: false,
+    tableRows: false,
+    outerClosedAt: -1,
+    indentedTagsFrom: Infinity,
     containerMaybeOpen: false,
+    codeRuns: [],
+    container: null,
+    containerColumn: 0,
+    hiddenVerbatim: null,
     paragraphHasUnpairedRun: false,
+    inlineMaybeOpen: false,
     openBracket: null,
     p5SealPending: false,
     defBlockMaybeOpen: false,
     fnDefResumable: false,
     phasePoisonedAt: Infinity,
+    openElementsUnknownAt: Infinity,
     pendingTruncatedTags: [],
     pendingTruncatedCloses: [],
     pendingTag: null,

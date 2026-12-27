@@ -9,6 +9,7 @@ import {
 } from '@ai-markdown/engine';
 import type { Element, ElementContent, Root, RootContent } from 'hast';
 import type { Nodes as MdNode, Root as MdRoot } from 'mdast';
+import { copyNodeForRender } from './cloneHastForRender';
 import { createPipelineSession, type PipelineFrameOptions, type PipelineTrees } from './pipelineSession';
 
 /** Per-renderer display state. It never owns a registration, a block plan or
@@ -28,20 +29,23 @@ function classIs(node: Element, name: string) {
   return Array.isArray(classes) && classes.includes(name);
 }
 
-function atOffset(node: MdNode, at: number): MdNode | undefined {
+function bodyAtOffset(node: MdNode, at: number): MdNode | undefined {
+  // A definition has no corresponding body node. Its formula cannot own
+  // the last positionless KaTeX span before the footer.
+  if (node.type === 'footnoteDefinition') return;
   if ('children' in node) {
     for (let i = node.children.length - 1; i >= 0; --i) {
       const child = node.children[i];
       if ((child.position?.start.offset ?? Infinity) > at) continue;
       if ((child.position?.end.offset ?? -1) <= at) break;
-      return atOffset(child, at);
+      return bodyAtOffset(child, at);
     }
   }
   return node;
 }
 
 function autoClosed(tree: MdRoot, at: number) {
-  const node = atOffset(tree, at);
+  const node = bodyAtOffset(tree, at);
   // The optional remark-math type augmentation is private to Engine.
   return node?.position?.start.offset === at &&
     'value' in node &&
@@ -51,7 +55,7 @@ function autoClosed(tree: MdRoot, at: number) {
 }
 
 function validAnchor(tree: MdRoot, tail: MathPreviewTail) {
-  const node = atOffset(tree, tail.at);
+  const node = bodyAtOffset(tree, tail.at);
   if (node?.position?.start.offset !== tail.at || node.position.end.offset !== tail.projection.length) return false;
   const expected = tail.kind === 'fence' ? 'code' : tail.kind === 'display' ? 'math' : 'inlineMath';
   return (
@@ -141,13 +145,14 @@ function crossesBoundary(
 // Locate an actual math code node *after* the configured sanitizer and
 // before KaTeX discards source positions. A sanitization policy removing
 // the code element or its math class must disable this preview too.
-function anchorPath(tree: Root, tail: MathPreviewTail): number[] | null {
+function anchorPath(tree: Root, tail: MathPreviewTail, allowRelocation: boolean): number[] | null {
   const path: number[] = [];
   function find(parent: Root | Element): boolean {
     for (let i = parent.children.length - 1; i >= 0; --i) {
       const node = parent.children[i];
       if (node.type !== 'element' || isFootnoteSection(node)) continue;
-      if ((node.position?.end.offset ?? Infinity) <= tail.at) break;
+      const finished = (node.position?.end.offset ?? Infinity) <= tail.at;
+      if (finished && !allowRelocation) break;
       path.push(i);
       if (node.position?.start.offset === tail.at && node.position.end.offset === tail.projection.length) {
         const code = tail.kind === 'inline' ? node : node.tagName === 'pre' ? node.children[0] : undefined;
@@ -163,6 +168,9 @@ function anchorPath(tree: Root, tail: MathPreviewTail): number[] | null {
       }
       if (node.tagName !== 'a' && node.tagName !== 'code' && node.tagName !== 'pre' && find(node)) return true;
       path.pop();
+      // Raw HTML repair may have moved the marker under an earlier block.
+      // Inspect that last branch before pruning its finished siblings.
+      if (finished) break;
     }
     return false;
   }
@@ -172,7 +180,7 @@ function anchorPath(tree: Root, tail: MathPreviewTail): number[] | null {
 function bodyEnd(tree: Root | Element): number {
   const last = tree.children.at(-1);
   let end = tree.children.length;
-  if (tree.type === 'root' && last?.type === 'element' && isFootnoteSection(last)) {
+  if (last?.type === 'element' && isFootnoteSection(last)) {
     --end;
     const gap = tree.children[end - 1];
     if (gap?.type === 'text' && !gap.value.trim()) --end;
@@ -180,8 +188,24 @@ function bodyEnd(tree: Root | Element): number {
   return end;
 }
 
+// The page and the preview are drawn from the same nodes. A copy needs its own
+// properties, or a `urlTransform` that runs on it rewrites the page's URLs too.
+function withChildren(node: Element, children: ElementContent[]): Element {
+  return { ...copyNodeForRender(node), children };
+}
+
+const isBreak = (node: RootContent | undefined): boolean => node?.type === 'element' && node.tagName === 'br';
+
 function isGap(node: RootContent | undefined) {
   return node?.type === 'text' && !node.value.trim();
+}
+
+// HTML repair can leave structural whitespace after the last block even
+// at the root. Skip it when locating the flow, but retain it in the tree.
+function lastBodyChild(node: Root | Element) {
+  let index = bodyEnd(node) - 1;
+  while (index >= 0 && isGap(node.children[index])) --index;
+  return index;
 }
 
 function isPadding(node: RootContent) {
@@ -218,7 +242,49 @@ function loosenItem(item: Element, template: Element): Element {
     if (last.type !== 'text' || expected.type !== 'text' || last.value !== expected.value + '\n') return item;
     children[count - 1] = expected;
   }
-  return { ...item, children: [gap, { ...paragraph, children }, after, ...rest] };
+  return withChildren(item, [gap, withChildren(paragraph, children), after, ...rest]);
+}
+
+// An element whose end tag is missing has no end behind its start.
+function reaches({ position }: RootContent, at: number): boolean {
+  if (!position) return false;
+  const { start, end } = position;
+  return (end.offset ?? 0) > at || (end.offset ?? 0) <= (start.offset ?? 0);
+}
+
+// `[x]` is a task only once something follows it.
+function isSameElement(a: Element, b: Element): boolean {
+  return (
+    a.tagName === b.tagName &&
+    a.position?.start.offset === b.position?.start.offset &&
+    classIs(a, 'task-list-item') === classIs(b, 'task-list-item')
+  );
+}
+
+// A display formula ends the paragraph above it. While it is open, a `\\[` is
+// text of that paragraph. Cut the block there: its last text comes from the
+// template, everything before it stays.
+function endAbove(node: RootContent, template: RootContent | undefined, at: number): RootContent | null {
+  // A backslash at the end of a paragraph makes no break.
+  if (template?.type === 'text' && (node.type === 'text' || isBreak(node))) return template;
+  // Html left open can put text where the closed page has a paragraph.
+  if (node.type === 'text' && template?.type === 'element' && template.tagName === 'p') return null;
+  // HTML repair can move the raw opener into a paragraph whose recorded
+  // end precedes it. The closed projection also witnesses that boundary.
+  const abutsDisplay = template?.type === 'element' && template.tagName === 'p' && template.position?.end.offset === at;
+  if (!reaches(node, at) && !abutsDisplay) return node;
+  if (node.type !== 'element' || template?.type !== 'element' || !isSameElement(node, template)) return null;
+  let index = template.children.length - 1;
+  while (index > 0 && isGap(template.children[index])) --index;
+  if (index < 0) return withChildren(node, []);
+  if (index >= node.children.length) return null;
+  const last = endAbove(node.children[index], template.children[index], at);
+  if (!last) return null;
+  return withChildren(node, [
+    ...node.children.slice(0, index),
+    last as ElementContent,
+    ...template.children.slice(index + 1),
+  ]);
 }
 
 // Graft only the spine down to the verified target. The template has no
@@ -231,7 +297,8 @@ function graft(
   template: Root | Element,
   path: readonly number[],
   depth: number,
-  value: ElementContent
+  value: ElementContent,
+  opened: Element | undefined
 ): RootContent[] | null {
   const index = path[depth];
   const target = template.children[index];
@@ -243,14 +310,38 @@ function graft(
   const before = template.children[index - 1];
   const gap = index === end + 1 && isGap(before);
   const cut = (final || gap) && before?.type === 'text' ? index - 1 : index;
-  if (cut > end) return null;
-  const out: RootContent[] = current.children.slice(0, cut);
+  const out: RootContent[] = current.children.slice(0, Math.min(cut, end));
+  if (cut > end) {
+    // A line that starts with the opener is cut off with the break above it.
+    const missing = template.children.slice(end, cut);
+    if (
+      !final ||
+      current.children[end - 1]?.type !== template.children[end - 1]?.type ||
+      !missing.every((node) => isGap(node) || isBreak(node))
+    )
+      return null;
+    // A backslash that makes the break is still text.
+    const last = template.children[end - 1];
+    if (last?.type === 'text') out[end - 1] = last;
+    out.push(...missing);
+  } else if (final && isBreak(template.children[cut - 1]) && out[cut - 1]?.type === 'text') {
+    out[cut - 1] = template.children[cut - 1];
+  }
   if (cut < index && before.type === 'text') {
     const existing = current.children[cut];
-    if (cut < end && existing.type !== 'text' && before.value.trim()) return null;
+    if (cut < end && existing.type !== 'text' && !isBreak(existing) && before.value.trim()) return null;
     out.push(before);
   }
   if (final) {
+    let above = cut - 1;
+    while (above >= 0 && isGap(out[above])) --above;
+    if (above >= 0) {
+      const ended = endAbove(out[above], template.children[above], target.position?.start.offset ?? Infinity);
+      if (!ended) return null;
+      out[above] = ended;
+    }
+    // The parser may have read the open formula as another kind.
+    if (opened && out.includes(opened)) return null;
     out.push(value);
   } else {
     // At every ancestor the target must be terminal in the *real* tree
@@ -272,14 +363,9 @@ function graft(
       !old.position &&
       (classIs(old, 'katex-display') || classIs(old, 'katex-error'));
     if ((index >= end || flow) && target.tagName === 'p' && path[depth + 1] === 0 && depth + 2 === path.length) {
-      out.push({ ...target, children: [value] });
+      out.push(withChildren(target, [value]));
     } else {
-      if (
-        old?.type !== 'element' ||
-        old.tagName !== target.tagName ||
-        old.position?.start.offset !== target.position?.start.offset
-      )
-        return null;
+      if (old?.type !== 'element' || !isSameElement(old, target)) return null;
       const aligned = old.tagName === 'li' ? loosenItem(old, target) : old;
       if (aligned !== old) {
         // Only a tight-to-loose transition affects the earlier items.
@@ -289,9 +375,9 @@ function graft(
           if (item.type === 'element' && next.type === 'element') out[i] = loosenItem(item, next);
         }
       }
-      const children = graft(aligned, target, path, depth + 1, value);
+      const children = graft(aligned, target, path, depth + 1, value, opened);
       if (!children) return null;
-      out.push({ ...old, children: children as ElementContent[] });
+      out.push(withChildren(old, children as ElementContent[]));
     }
   }
   // A list or table has structural whitespace or empty padding cells
@@ -307,33 +393,48 @@ function graft(
 // A real flow node can be accepted at EOF even when its delimiter is
 // missing. Anchor its terminal rendered element separately so a failed
 // trial (or a failed marker lookup) cannot reveal the premature output.
-function protectFlow(tree: Root, at: number, literal: string): Root {
-  const replace = (node: RootContent): RootContent | undefined => {
-    if (node.type !== 'element' || isFootnoteSection(node) || (node.position?.end.offset ?? Infinity) <= at) return;
+function protectFlow(
+  tree: Root,
+  at: number,
+  literal: string,
+  locate: () => readonly number[] | undefined
+): { tree: Root; flow?: Element } {
+  let flow: Element | undefined;
+  const replace = (node: RootContent, displaced = false): RootContent | undefined => {
+    if (node.type !== 'element' || isFootnoteSection(node)) return;
     if (node.tagName === 'span' && !node.position && (classIs(node, 'katex-display') || classIs(node, 'katex-error'))) {
+      if (displaced) {
+        // A source range mismatch needs independent proof that the marker
+        // would occupy precisely this span in the repaired HTML tree.
+        const path = locate();
+        if (!path) return;
+        let candidate: Root | RootContent = tree;
+        for (const index of path) {
+          if (candidate?.type !== 'root' && candidate?.type !== 'element') return;
+          candidate = candidate.children[index];
+        }
+        if (candidate !== node) return;
+      }
+      flow = node;
       return { type: 'text', value: literal };
     }
-    let index = node.children.length - 1;
-    while (index >= 0) {
-      const child = node.children[index];
-      if (child.type === 'text' && !child.value.trim()) {
-        --index;
-        continue;
-      }
-      const next = replace(child);
-      if (!next) return;
-      const children = node.children.slice();
-      children[index] = next as ElementContent;
-      return { ...node, children };
-    }
+    const index = lastBodyChild(node);
+    if (index < 0) return;
+    // A repaired outer wrapper can end early while a nested list item
+    // still has the exact source range. Use the nearest positioned owner.
+    const next = replace(node.children[index], node.position ? !reaches(node, at) : displaced);
+    if (!next) return;
+    const children = node.children.slice();
+    children[index] = next as ElementContent;
+    return withChildren(node, children);
   };
-  const index = bodyEnd(tree) - 1;
-  if (index < 0) return tree;
+  const index = lastBodyChild(tree);
+  if (index < 0) return { tree };
   const node = replace(tree.children[index]);
-  if (!node) return tree;
+  if (!node || !flow) return { tree };
   const children = tree.children.slice();
   children[index] = node;
-  return { ...tree, children };
+  return { tree: { ...tree, children }, flow };
 }
 
 // Retain proven siblings before the first changed dollar, including
@@ -354,7 +455,7 @@ function restorePrefix(original: Element, guarded: Element, boundary: number): E
     if ((next.position?.start.offset ?? -1) >= boundary) break;
     if (prev?.type === 'element' && next.type === 'element') children[i] = restorePrefix(prev, next, boundary);
   }
-  return { ...guarded, children };
+  return withChildren(guarded, children);
 }
 
 // The forms of one footnote reference the formal chain emits: the
@@ -402,7 +503,7 @@ function reconcileReferences(formal: Element, block: Element, mdast: MdRoot, sou
     const { label } = node.properties;
     if (typeof label === 'string') return `[^${label}]`;
     const start = node.position?.start.offset;
-    const ref = start === undefined ? undefined : atOffset(mdast, start);
+    const ref = start === undefined ? undefined : bodyAtOffset(mdast, start);
     const at = ref?.type === 'footnoteReference' ? ref.position : undefined;
     const end = at && at.start.offset === start ? at.end.offset : undefined;
     if (end !== undefined) return source.slice(start, end);
@@ -426,7 +527,7 @@ function reconcileReferences(formal: Element, block: Element, mdast: MdRoot, sou
         children[index] = next;
       }
     }
-    return children === node.children ? node : { ...node, children };
+    return children === node.children ? node : withChildren(node, children);
   };
   const result = visit(block);
   for (const [key, list] of pool) if ((used.get(key) ?? 0) < list.length) return null;
@@ -502,6 +603,7 @@ export function createMathPreviewSession(
       }
       let base = formal;
       let fallback = formal.hast;
+      let flow: Element | undefined;
       try {
         if (tail.guarded !== undefined && tail.guarded !== options.content) {
           if (guard?.formal !== formal || guard.content !== tail.guarded) {
@@ -523,9 +625,41 @@ export function createMathPreviewSession(
           }
           base = guard.trees;
           fallback = base.hast;
+          // The page could not take the corrected dollars, so nor the formula
+          // read with them.
+          if (fallback === formal.hast) return fallback;
         }
         if (!tail.marker) return fallback;
         const auto = autoClosed(base.mdast, tail.at);
+        // Only an existing display can prove its new location. Raw text
+        // can remain in a different block when HTML splits a wrapper.
+        const allowRelocation = !!auto && tail.kind !== 'inline';
+        const locate = () => {
+          const key = [
+            allowRelocation,
+            tail.projection,
+            tail.marker,
+            tail.kind,
+            tail.at,
+            options.remarkPlugins,
+            options.targetPhantoms,
+            options.handlers,
+            options.preserveForBodyHarvest,
+            options.documentId,
+            options.provenance,
+            options.defListEnabled,
+          ];
+          if (!template || !key.every((part, i) => template?.key[i] === part)) {
+            const probe = shadow(options, false).parse(options, tail.projection);
+            const path = validAnchor(probe.mdast, tail) ? anchorPath(probe.hast, tail, allowRelocation) : null;
+            // Custom rules can be stateful (e.g. a global RegExp's lastIndex).
+            if (!path && (schema !== sanitizeSchema || isDepthFallback(probe))) return null;
+            // Cache only the anchor decision. Protection and the fallback
+            // tree belong to this frame even when the template is unchanged.
+            template = { key, anchor: path ? { path, tree: probe.hast } : null };
+          }
+          return template.anchor;
+        };
         const source = tail.guarded ?? options.content ?? '';
         // A container can have ended the flow *before* EOF. In that case
         // it is a real completed element, not a candidate for protection.
@@ -533,7 +667,10 @@ export function createMathPreviewSession(
           const rest = source.slice(auto.position?.end.offset).trim();
           // The final, empty quote marker may be outside the math node.
           if (rest && !(tail.continuation?.includes('>') && /^[>\s]+$/.test(rest))) return fallback;
-          fallback = protectFlow(base.hast, tail.at, auto.value || tail.source);
+          ({ tree: fallback, flow } = protectFlow(base.hast, tail.at, auto.value || tail.source, () => locate()?.path));
+          // A closed inline projection can have a different path from the
+          // open display. Never append it beside an unidentified flow.
+          if (!flow) return fallback;
         }
         if (
           !ready ||
@@ -548,36 +685,15 @@ export function createMathPreviewSession(
         )
           return fallback;
 
-        const key = [
-          tail.projection,
-          tail.marker,
-          tail.kind,
-          tail.at,
-          options.remarkPlugins,
-          options.targetPhantoms,
-          options.handlers,
-          options.preserveForBodyHarvest,
-          options.documentId,
-          options.provenance,
-          options.defListEnabled,
-        ];
-        if (!template || !key.every((part, i) => template?.key[i] === part)) {
-          const probe = shadow(options, false).parse(options, tail.projection);
-          const path = validAnchor(probe.mdast, tail) ? anchorPath(probe.hast, tail) : null;
-          // Custom rules can be stateful (e.g. a global RegExp's lastIndex).
-          if (!path && (schema !== sanitizeSchema || isDepthFallback(probe))) return fallback;
-          // Cache only the anchor decision. Protection and the fallback
-          // tree belong to this frame even when the template is unchanged.
-          template = { key, anchor: path ? { path, tree: probe.hast } : null };
-        }
-        if (!template.anchor) return fallback;
+        const anchor = locate();
+        if (!anchor) return fallback;
         const display = tail.kind !== 'inline';
         if (trial?.tex !== ready.tex || trial.display !== display) {
           const result = renderMathPreview(ready.tex, display)?.children[0];
           trial = { tex: ready.tex, display, value: result?.type === 'element' ? result : null };
         }
         if (!trial.value) return fallback;
-        const children = graft(base.hast, template.anchor.tree, template.anchor.path, 0, trial.value);
+        const children = graft(base.hast, anchor.tree, anchor.path, 0, trial.value, flow);
         return children ? { ...base.hast, children } : fallback;
       } catch {
         // Never expose a partial display edit. Exceptions during formal

@@ -37,11 +37,17 @@
  * evidence.
  */
 
-import type { Root as HastRoot } from 'hast';
+import type { Root as HastRoot, RootContent as HastContent } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
 
 import { isFootnoteSection } from '../hastPredicates';
 import { isWrapInvisible } from './prefixAlignment';
+
+/** A Markdown line break, which ends on the next line if it has a position. */
+const isBreak = (node: HastContent): boolean =>
+  node.type === 'element' &&
+  node.tagName === 'br' &&
+  (!node.position || node.position.end.line > node.position.start.line);
 
 /** Walk state captured by `attributeHastChildrenResumable` so the next
  *  splice frame can continue the walk instead of restarting it at index 0
@@ -131,12 +137,18 @@ export function attributeHastChildrenResumable(
       mdastIdx += 1;
     }
     if (forward === undefined) return cursor;
+    // Right after an element, with no wrap separator between them: the
+    // same block's output (wrap() separates every two blocks' outputs).
+    // Covers a next block whose own output is position-less too (KaTeX
+    // display math after `b</p>`), which the look-ahead cannot decide, and
+    // a formula that a stray `</p>` leaves at the root.
+    if (child.type === 'element' && i > 0 && hast.children[i - 1].type === 'element') return out[i - 1];
+    // A line break puts a line feed without a position behind its `<br>`.
+    // It separates no blocks, so what follows it is the same block's too.
+    if (i > 0 && child.type === 'text' && !child.position && isBreak(hast.children[i - 1])) return out[i - 1];
+    if (i > 1 && child.type === 'element' && hast.children[i - 1].type === 'text' && isBreak(hast.children[i - 2]))
+      return out[i - 1];
     if (child.type === 'element' && child.children.length === 0 && i > 0) {
-      // Right after an element, with no wrap separator between them: the
-      // same block's output (wrap() separates every two blocks' outputs).
-      // Covers a next block whose own output is position-less too (KaTeX
-      // display math after `b</p>`), which the look-ahead cannot decide.
-      if (hast.children[i - 1].type === 'element') return out[i - 1];
       if (positionedIdx <= i) positionedIdx = i + 1;
       while (positionedIdx < hast.children.length && hast.children[positionedIdx].position?.start?.offset == null)
         positionedIdx += 1;

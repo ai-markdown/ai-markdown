@@ -14,7 +14,7 @@
  * @module components/rehypeUnwrapCrossChunkImages
  */
 import type { Element, ElementContent, Root } from 'hast';
-import { SKIP, visit } from 'unist-util-visit';
+import { SKIP, visitTree } from './visitTree';
 
 const IMAGE_TAGS = new Set(['img', 'cross-chunk-image']);
 const LINK_TAGS = new Set(['a', 'cross-chunk-link']);
@@ -49,7 +49,7 @@ function applicable(node: Element, inLink: boolean, seen: { placeholder: boolean
 
 export function rehypeUnwrapCrossChunkImages() {
   return function transform(tree: Root): void {
-    visit(tree, 'element', (node, index, parent) => {
+    visitTree(tree, 'element', (node, index, parent) => {
       if (node.tagName !== 'p' || !parent || typeof index !== 'number') return;
       // Only paragraphs where a placeholder took part — an image placeholder
       // OR a link placeholder around a plain `<img>` (`[![pic](url)][ref]`,

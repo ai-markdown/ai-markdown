@@ -3,8 +3,8 @@ import { URL } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { classify, dependencyGraph, forRelease } from './impact.mjs';
-import { TASK_FILES } from './soak-contract.mjs';
+import { classify, dependencyGraph, forRelease, legModules } from './impact.mjs';
+import { LEGS, SUITES, TASK_FILES, legSuite } from './soak-contract.mjs';
 import ts from 'typescript';
 import { parse } from 'yaml';
 const assess = (file, a, b) =>
@@ -21,14 +21,17 @@ const changed = (oldFiles, newFiles) =>
     (file) => oldFiles[file] ?? '',
     (file) => newFiles[file] ?? ''
   );
-test('adapter, core, documentation, version and type-only changes do not require engine soak', () => {
-  for (const p of [
-    'packages/vue/src/render.ts',
-    'packages/core/src/contribution.ts',
-    'apps/docs/content/guides/architecture.md',
-    'packages/react/src/index.ts',
+test('documentation, version and type-only changes do not require soak, and no adapter change the engine legs', () => {
+  assert.equal(check('apps/docs/content/guides/architecture.md', 'a', 'b'), false);
+  for (const [file, suites] of [
+    ['packages/core/src/contribution.ts', ['core', 'react', 'vue']],
+    ['tests/sessions/sessions.ts', ['core', 'react', 'vue']],
+    ['packages/react/src/index.ts', ['react']],
+    ['packages/vue/src/render.ts', ['vue']],
+    ['packages/react-mantine/src/index.ts', []],
+    ['packages/styles/src/index.ts', []],
   ])
-    assert.equal(check(p, 'a', 'b'), false);
+    assert.deepEqual(assess(file, 'a', 'b').suites, suites, file);
   assert.equal(check('packages/engine/package.json', '{"version":"1"}', '{"version":"2"}'), false);
   assert.equal(
     check('packages/engine/src/index.ts', 'export type { A } from "./x";', 'export type { B } from "./x";'),
@@ -42,6 +45,13 @@ test('adapter, core, documentation, version and type-only changes do not require
     ),
     false
   );
+});
+test('root build and install commands affect all packages, runtime and CLI changes require smoke', () => {
+  for (const script of ['build', 'preinstall', 'postbuild', 'install', 'prebuild', 'postinstall'])
+    assert.deepEqual(assess('package.json', '{}', JSON.stringify({ scripts: { [script]: 'changed' } })).suites, SUITES);
+  for (const script of ['soak', 'test:soak-smoke'])
+    assert.equal(level(assess('package.json', '{}', JSON.stringify({ scripts: { [script]: 'changed' } }))), 'smoke');
+  assert.equal(level(assess('.nvmrc', '24.11.0', '24.22.3')), 'smoke');
 });
 test('algorithm, plugin, build and verification changes require soak', () => {
   for (const p of [
@@ -62,7 +72,7 @@ const lock = (engineVersion = '1', unrelated = '1', transitive = '1') =>
   JSON.stringify({
     importers: {
       'packages/engine': { dependencies: { a: { specifier: engineVersion, version: engineVersion } } },
-      'packages/core': { devDependencies: { unused: { version: unrelated } } },
+      'apps/docs': { devDependencies: { unused: { version: unrelated } } },
     },
     snapshots: { [`a@${engineVersion}`]: { dependencies: { child: transitive } }, [`child@${transitive}`]: {} },
     packages: {
@@ -126,7 +136,7 @@ test('type declaration packages do not require soak, in the lockfile or an engin
   }
 });
 
-test('unit tests outside the soak legs are CI gates; legs and fuzz suites still require soak', () => {
+test('unit tests outside the soak legs are CI gates; legs still require soak', () => {
   for (const file of [
     'packages/engine/src/preprocessors/latex.test.ts',
     'packages/engine/src/components/rehypeRebaseHashLinks.test.tsx',
@@ -134,8 +144,7 @@ test('unit tests outside the soak legs are CI gates; legs and fuzz suites still 
     'packages/rehype-katex/src/index.test.ts',
   ])
     assert.equal(check(file, 'const a=1;', 'const a=2;'), false, file);
-  for (const leg of Object.values(TASK_FILES))
-    assert.equal(check(`packages/engine/src/${leg}`, 'const a=1;', 'const a=2;'), true, leg);
+  for (const leg of Object.values(TASK_FILES)) assert.equal(check(leg, 'const a=1;', 'const a=2;'), true, leg);
   for (const file of [
     'packages/engine/src/components/incrementalParse/someOther.fuzz.test.ts',
     'packages/engine/src/components/incrementalParse/testPluginCatalog.ts',
@@ -154,7 +163,7 @@ test('engine and plugin modules never import the excluded test/benchmark/evidenc
           /\.[cm]?[jt]sx?$/.test(file) &&
           (!/\.(test|spec|bench|evidence)\.[cm]?[jt]sx?$/.test(file) ||
             /\.fuzz\.(test|spec)\./.test(file) ||
-            (directory === 'engine' && Object.values(TASK_FILES).includes(file.replaceAll('\\', '/'))))
+            Object.values(TASK_FILES).includes(`packages/${directory}/src/${file.replaceAll('\\', '/')}`))
       )
       .flatMap((file) =>
         ts
@@ -170,8 +179,212 @@ test('engine and plugin modules never import the excluded test/benchmark/evidenc
   }
 });
 
-test('runtime exports require full soak; verification Node upgrades require smoke', () => {
-  assert.equal(check('packages/engine/src/index.ts', 'export * from "./x";', 'export * from "./y";'), true);
+const ENGINE = 'packages/engine/src/';
+/** A tree in which every engine leg file is the given module text. */
+const legTree = (text, files = {}) => ({
+  ...Object.fromEntries(LEGS.map((leg) => [TASK_FILES[leg], legSuite(leg) === 'engine' ? text : 'export {};'])),
+  ...Object.fromEntries(Object.entries(files).map(([file, text]) => [ENGINE + file, text])),
+});
+test('an engine source change requires a full soak exactly when a leg loads the file', () => {
+  const leg = `import '../used'; import './used'; import type { T } from '../typesOnly'; await import('../lazy.js');`;
+  const files = legTree(leg, {
+    'used.ts': `export * from './nested'; export const used = 1;`,
+    'preprocessors/used.ts': 'export {};',
+    'components/used.ts': 'export {};',
+    'components/incrementalParse/used.ts': 'export {};',
+    'components/lazy.ts': 'export {};',
+    'lazy.ts': 'export {};',
+    'nested/index.ts': `import { type T } from '../typesOnly'; export const nested = 1;`,
+    'typesOnly.ts': 'export type T = 1; export const value = 1;',
+    'unused.ts': 'export const unused = 1;',
+    'other.fuzz.test.ts': `import './unused';`,
+  });
+  const edit = (name, text) => level(changed(files, { ...files, [ENGINE + name]: text }));
+  for (const name of ['used.ts', 'lazy.ts', 'nested/index.ts'])
+    assert.equal(edit(name, files[ENGINE + name] + 'export const next = 2;'), 'full', name);
+  for (const name of ['typesOnly.ts', 'unused.ts', 'other.fuzz.test.ts', 'new.ts'])
+    assert.equal(edit(name, 'export const next = 2;'), 'none', name);
+  assert.equal(edit('used.ts', `export * from './nested'; export const used = 1; // note`), 'none');
+  // A new file another resolver order would prefer to the one loaded now.
+  assert.equal(edit('used.mjs', 'export const used = 3;'), 'full');
+
+  // Forms a compiler may drop, and modules named to the test runner.
+  const text = legTree(
+    `import x = require('../a'); import { b } from '../b'; await vi.importActual('../actual');`,
+    Object.fromEntries(
+      ['a.ts', 'b.ts', 'actual.ts'].flatMap((name) => [name, `components/${name}`].map((path) => [path, '1;']))
+    )
+  );
+  for (const name of ['a.ts', 'b.ts', 'actual.ts'])
+    assert.equal(level(changed(text, { ...text, [ENGINE + name]: '2;' })), 'full', name);
+
+  // Either side of the change counts: a leg that drops or gains the file.
+  const gains = { ...files, [ENGINE + 'nested/index.ts']: `import '../unused';` };
+  const result = changed(files, { ...gains, [ENGINE + 'unused.ts']: 'export const unused = 2;' });
+  assert(result.reasons.some((reason) => reason.includes('unused.ts')));
+  const dropped = changed(gains, { ...files, [ENGINE + 'unused.ts']: 'export const unused = 2;' });
+  assert(dropped.reasons.some((reason) => reason.includes('unused.ts')));
+});
+test('an incomplete leg graph keeps every engine source file significant', () => {
+  for (const leg of [
+    `import './missing';`,
+    `await import(name);`,
+    'await import(`./${name}`);',
+    `require(name);`,
+    `import.meta.glob('./*.ts');`,
+    `readFileSync(new URL('./unused.ts', import.meta.url));`,
+    `import doc from './doc.md?raw';`,
+    `import '#generators/unused';`,
+    `import '@/unused';`,
+    `import 'undeclared-package';`,
+  ]) {
+    const files = legTree(leg, { 'unused.ts': 'export const unused = 1;' });
+    assert.equal(
+      legModules((file) => files[file] ?? ''),
+      null,
+      leg
+    );
+    assert.equal(level(changed(files, { ...files, [ENGINE + 'unused.ts']: 'export const unused = 2;' })), 'full', leg);
+  }
+  const setup = {
+    ...legTree('export {};', { 'setup.ts': 'export {};' }),
+    'packages/engine/vitest.config.ts': `export default { test: { setupFiles: ['./src/setup.ts'], include: ['src/**/*.test.ts'] } };`,
+  };
+  assert.equal(
+    legModules((file) => setup[file] ?? ''),
+    null,
+    'engine source named by the test configuration'
+  );
+  const { [TASK_FILES.dir]: _, ...incomplete } = legTree('export {};');
+  assert.equal(
+    legModules((file) => incomplete[file] ?? ''),
+    null,
+    'a missing leg file'
+  );
+});
+test('the leg graph of the repository resolves and separates the modules no leg loads', () => {
+  const root = new URL('../../', import.meta.url);
+  const read = (file) => {
+    try {
+      return readFileSync(new URL(file, root), 'utf8');
+    } catch {
+      return '';
+    }
+  };
+  const suites = Object.fromEntries(SUITES.map((suite) => [suite, legModules(read, suite)]));
+  for (const suite of SUITES) assert.notEqual(suites[suite], null, suite);
+  for (const [file, ...users] of [
+    [ENGINE + 'components/documentRegistry.ts', 'core', 'react', 'vue'],
+    [ENGINE + 'components/incrementalParse/advanceIncrementalParse.ts', ...SUITES],
+    ['packages/core/src/blockReuse.ts', 'core', 'react', 'vue'],
+    ['packages/core/src/components/codeHighlight.ts', 'react', 'vue'],
+    ['packages/core/src/components/mermaid.ts', 'react', 'vue'],
+    ['packages/react/src/components/MarkdownContent.tsx', 'react'],
+    ['packages/react/src/rich/code.ts'],
+    ['packages/vue/src/useMarkdownBlocks.ts', 'vue'],
+    ['packages/vue/src/rich/code.ts'],
+    ['tests/sessions/sessions.ts', 'core', 'react', 'vue'],
+    ['tests/sessions/renderSessions.ts', 'react', 'vue'],
+  ]) {
+    assert(read(file), file);
+    assert.deepEqual(
+      SUITES.filter((suite) => suites[suite].files.has(file)),
+      users,
+      file
+    );
+  }
+  for (const [suite, dependency] of [
+    ['react', 'packages/react react'],
+    ['vue', 'packages/vue vue'],
+    ['core', 'packages/engine micromark'],
+  ])
+    assert(suites[suite].dependencies.has(dependency), dependency);
+  const modules = suites.engine.files;
+  for (const file of [
+    'components/incrementalParse/advanceIncrementalParse.ts',
+    'components/incrementalParse/freezeLineTransition.ts',
+    'components/incrementalParse/fuzzGenerators.ts',
+    'components/collectDefLabels.ts',
+    'components/remarkInjectPhantomDefs.ts',
+    'preprocessors/latex.ts',
+    'preprocessors/mathTail.ts',
+  ])
+    assert(modules.has(ENGINE + file), file);
+  for (const file of ['components/smoothStream/controller.ts', 'components/documentRegistry.ts'])
+    assert(readFileSync(new URL(ENGINE + file, root)) && !modules.has(ENGINE + file), file);
+});
+
+test('an adapter suite follows package entry points to everything they load', () => {
+  const files = {
+    ...legTree('export {};'),
+    'packages/core/package.json': '{}',
+    'packages/core/src/index.ts': `export { used } from './used'; export { other as unused } from './unused';`,
+    'packages/core/src/used.ts': 'export const used = 1;',
+    'packages/core/src/unused.ts': 'export const other = 1;',
+    'packages/react/package.json': '{"dependencies":{"@ai-markdown/core":"*","dom":"1"}}',
+    'packages/vue/package.json': '{"dependencies":{"@ai-markdown/core":"*"}}',
+    [TASK_FILES.react]: `import { used } from '@ai-markdown/core'; import { View } from '../view'; import 'dom';`,
+    'packages/react/src/view.tsx':
+      'import { Card, OldCard } from "./cards"; export const View = () => <><Card /><OldCard /></>;',
+    'packages/react/src/cards.tsx': 'export const Card = () => null; export const OldCard = () => null;',
+    'packages/react/src/alone.tsx': 'export const Alone = () => null;',
+    [TASK_FILES.vue]: `import * as core from '@ai-markdown/core';`,
+  };
+  const edit = (file, text = 'export const next = 2;') => changed(files, { ...files, [file]: text });
+  assert.deepEqual(edit('packages/core/src/used.ts').suites, ['react', 'vue']);
+  // The built package runs a module's side effects whatever names are used.
+  assert.deepEqual(edit('packages/core/src/unused.ts').suites, ['react', 'vue']);
+  const view = files['packages/react/src/view.tsx'];
+  assert.deepEqual(edit('packages/react/src/view.tsx', view.replace('<Card />', '<OldCard />')).suites, ['react']);
+  assert.equal(level(edit('packages/react/src/view.tsx', view + ' // note')), 'none');
+  assert.equal(level(edit('packages/react/src/alone.tsx')), 'none');
+  // A pragma changes the compiled element calls.
+  assert.deepEqual(edit('packages/react/src/view.tsx', `/** @jsxRuntime classic */ ${view}`).suites, ['react']);
+  assert.deepEqual(edit(TASK_FILES.react).suites, ['react']);
+  assert.equal(edit(TASK_FILES.react).smokeRequired, true);
+  assert.equal(level(edit('packages/core/src/used.ts', files['packages/core/src/used.ts'] + ' // note')), 'none');
+  assert.deepEqual(edit('packages/core/tsdown.config.ts').suites, ['core', 'react', 'vue']);
+  assert.deepEqual(edit('packages/react/vitest.config.ts').suites, ['react']);
+  assert.deepEqual(edit('packages/engine/vitest.config.ts').suites, ['engine']);
+
+  const lockfile = (dom) =>
+    JSON.stringify({
+      importers: {
+        'packages/engine': {},
+        'packages/react': {
+          dependencies: { dom: { version: dom } },
+          devDependencies: { storybook: { version: dom } },
+        },
+      },
+      snapshots: { [`dom@${dom}`]: {}, [`storybook@${dom}`]: {} },
+    });
+  const upgrade = (from, to) => changed({ ...files, 'pnpm-lock.yaml': from }, { ...files, 'pnpm-lock.yaml': to });
+  assert.deepEqual(upgrade(lockfile('1'), lockfile('2')).suites, ['react']);
+  const tooling = JSON.parse(lockfile('1'));
+  tooling.importers['packages/react'].devDependencies.storybook.version = '2';
+  assert.equal(level(upgrade(lockfile('1'), JSON.stringify(tooling))), 'none');
+  const manifest = (fields) => JSON.stringify({ dependencies: { '@ai-markdown/core': '*', dom: '1' }, ...fields });
+  assert.equal(
+    level(edit('packages/react/package.json', manifest({ version: '2', devDependencies: { storybook: '2' } }))),
+    'none'
+  );
+  assert.deepEqual(edit('packages/react/package.json', manifest({ sideEffects: false })).suites, ['react']);
+  const peer = (range) => manifest({ dependencies: { '@ai-markdown/core': range, dom: '1' } });
+  assert.equal(level(edit('packages/react/package.json', peer('^2'))), 'none');
+
+  const cases = 'corpus/src/math/cases.ts';
+  const shared = { ...files, [cases]: 'export const a = 1;', [TASK_FILES.vue]: `import '../../../${cases}';` };
+  assert.deepEqual(changed(shared, { ...shared, [cases]: 'export const a = 2;' }).suites, ['engine', 'vue']);
+  const other = 'corpus/src/markdown/cases.ts';
+  const markdown = { ...files, [other]: 'export const a = 1;', [TASK_FILES.vue]: `import '../../../${other}';` };
+  assert.deepEqual(changed(markdown, { ...markdown, [other]: 'export const a = 2;' }).suites, ['vue']);
+  // Text imported raw leaves the graph open, so the file counts.
+  const text = ENGINE + 'example.txt';
+  const raw = { ...files, [text]: 'a', [TASK_FILES.fuzz]: `import '../../example.txt?raw';` };
+  assert(changed(raw, { ...raw, [text]: 'b' }).suites.includes('engine'));
+});
+
+test('verification Node upgrades require smoke', () => {
   assert.equal(
     level(
       assess(
@@ -317,7 +530,7 @@ test('policy/control tests use CI, execution tools use smoke, sampling contracts
     'impact.test.mjs',
     'soak-control.test.mjs',
     'check-release.mjs',
-    'soak-watch.sh',
+    'eligibility.mjs',
     'optimization-evidence.mjs',
     'coverage-map.json',
     'README.md',
@@ -325,24 +538,24 @@ test('policy/control tests use CI, execution tools use smoke, sampling contracts
     assert.equal(level(assess(`scripts/soak/${file}`, 'const a=1;', 'const a=2;')), 'none', file);
   for (const file of [
     'smoke.mjs',
-    'soak-runner.mjs',
-    'soak-metadata.mjs',
-    'soak-aggregate.mjs',
+    'controller.mjs',
+    'ledger.mjs',
+    'evidence.mjs',
     'task-setup.mjs',
     'profiles/smoke.json',
   ])
     assert.equal(level(assess(`scripts/soak/${file}`, 'const a=1;', 'const a=2;')), 'smoke', file);
-  for (const file of ['soak.sh', 'soak-contract.mjs', 'profiles/release.json', 'unknown-new-runner.mjs'])
+  for (const file of ['coverage.mjs', 'soak-contract.mjs', 'profiles/release.json', 'unknown-new-runner.mjs'])
     assert.equal(level(assess(`scripts/soak/${file}`, 'const a=1;', 'const a=2;')), 'full', file);
 });
 
 test('only executable leg and shared task contract changes require both smoke and full soak', () => {
-  const entries = Object.values(TASK_FILES).map((file) => 'packages/engine/src/' + file);
+  const entries = Object.values(TASK_FILES);
   for (const file of [
     ...entries,
     'scripts/soak/test-inventory.json',
     'scripts/soak/soak-contract.mjs',
-    'scripts/soak/soak.sh',
+    'scripts/soak/coverage.mjs',
   ]) {
     const impact = assess(file, 'const a = 1;', 'const a = 2;');
     assert.equal(impact.required, true, file);
@@ -354,12 +567,7 @@ test('only executable leg and shared task contract changes require both smoke an
     assert.equal(impact.required, true, file);
     assert.equal(impact.smokeRequired, false, file);
   }
-  for (const file of [
-    'packages/react/src/index.tsx',
-    'packages/vue/src/AIMarkdown.ts',
-    'packages/react-mantine/src/MantineAIMarkdown.tsx',
-  ])
-    assert.equal(level(assess(file, 'a', 'b')), 'none', file);
+  assert.equal(level(assess('packages/react-mantine/src/MantineAIMarkdown.tsx', 'a', 'b')), 'none');
 });
 
 test('CI and release verification always check the soak coverage map on their test path', () => {
@@ -628,10 +836,22 @@ test('CI and release both enforce requested smoke, and policy commands cannot si
       file === 'release.yml' ? 'pnpm check:soak-impact --release-tag "$RELEASE_TAG"' : 'pnpm check:soak-impact';
     assert.equal(steps.find((step) => step.id === stepId).run, command);
     const smoke = steps.find((step) => step.run === 'pnpm test:soak-smoke');
-    assert.equal(smoke.if, `steps.${stepId}.outputs.smoke_required == 'true'`);
+    assert.equal(
+      smoke.if,
+      `steps.${stepId}.outputs.smoke_required == 'true'` +
+        (file === 'release.yml' ? " || steps.tag_soak.outputs.smoke_required == 'true'" : '')
+    );
     assert(!smoke['continue-on-error']);
     assert.equal(steps.find((step) => step.uses === 'actions/upload-artifact@v7').with['include-hidden-files'], true);
-    const build = steps.findIndex((step) => /(?:engine\.\.\.'|pnpm) build/.test(step.run ?? ''));
+    const build = steps.findIndex((step) =>
+      /pnpm (?:--filter '@ai-markdown\/react\.\.\.' --filter '@ai-markdown\/vue\.\.\.' )?build$/.test(step.run ?? '')
+    );
     assert(build >= 0 && build < steps.indexOf(smoke));
   }
+});
+test('a directive in a comment is not a comment-only change', () => {
+  const file = Object.values(TASK_FILES)[0];
+  assert.equal(level(assess(file, 'run();', '// a note\nrun();')), 'none');
+  for (const comment of ['// @vitest-environment jsdom', '// @module-tag soak', '/* @__PURE__ */'])
+    assert.notEqual(level(assess(file, 'run();', comment + '\nrun();')), 'none', comment);
 });

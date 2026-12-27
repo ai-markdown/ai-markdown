@@ -79,6 +79,8 @@ export interface IndentCache {
   /** A speculative parse must not evict the last committed restart point. */
   paragraphEnd?: number;
   probedParagraphEnd?: number;
+  /** Offsets within the most recent protected-region scan, before line endings. */
+  probedBlockEnds?: Set<number>;
   /** Scheduling hint only. A completed cut must pass the same grammar checks. */
   expensiveRegions?: boolean;
   /** The last protected-region scan used a reversible display pairing. */
@@ -106,6 +108,7 @@ function createScanner(withDefinitions: boolean) {
   let preview: typeof doc | undefined;
   let delivered: ReturnType<typeof doc.now> | undefined;
   let position = 0;
+  let lineStart = 0;
   let columns = 0;
 
   function write(source: string, end: number, next: number) {
@@ -114,14 +117,22 @@ function createScanner(withDefinitions: boolean) {
     // the last text chunk, but never send EOF to the live document.
     const text = source.slice(position, next);
     const padding = ' '.repeat(columns % 4 || (text.startsWith('\uFEFF') ? 4 : 0));
-    const chunks = preprocess()(padding + text, undefined, true);
+    let chunks = preprocess()(padding + text, undefined, true);
     chunks.pop();
     if (padding) {
       chunks[0] = String(chunks[0]).slice(padding.length);
       if (!chunks[0]) chunks.shift();
     }
+    // A token that starts where one string ends and the next begins cannot be
+    // read back: `[^`, then `a]:` in a later write. Single codes have no such
+    // seam.
+    if (!complete || position > lineStart)
+      chunks = chunks.flatMap((chunk) =>
+        typeof chunk === 'string' ? Array.from({ length: chunk.length }, (_, i) => chunk.charCodeAt(i)) : [chunk]
+      );
     doc.write(chunks);
     position = next;
+    if (complete) lineStart = next;
     if (!complete) {
       for (const c of text) columns += c === '\t' ? 4 - (columns % 4) : c.length;
     } else {
@@ -269,7 +280,7 @@ export function indentedCodeRanges(slice: string, preceding: string, cache?: Ind
 
 // A soft-wrapped link can cross a line, but not a blank paragraph.
 // Skip inline parsing unless a destination itself could contain math.
-function possibleDestination(slice: string): boolean {
+export function possibleDestination(slice: string): boolean {
   if (!/[$\\]/.test(slice)) return false;
   // Let the grammar handle angle destinations (spaces), container
   // continuations and email autolinks. Consume whole URL candidates once
@@ -305,30 +316,69 @@ function destinationContext(preceding: string, slice: string, cache: IndentCache
   return preceding.slice(scan.boundary);
 }
 
+// A heading or table can matter before the first link arrives. Only pay for a
+// separate parse when a freeze candidate actually needs a block boundary
+// and its protected-region scan skipped destination tokenization.
+export function confirmedBlockEnd(
+  end: number,
+  slice: string,
+  preceding: string,
+  projectDisplays: (text: string) => string,
+  state: IndentCache
+) {
+  if (!state.probedBlockEnds) {
+    state.probedBlockEnds = new Set();
+    scanDestinations(slice, preceding, projectDisplays, state);
+  }
+  return state.probedBlockEnds.has(end);
+}
+
 export function destinationRanges(
   slice: string,
   preceding: string,
   projectDisplays: (text: string) => string,
   cache?: IndentCache
 ): Range[] {
+  if (cache) delete cache.probedBlockEnds;
   if (!possibleDestination(slice)) return [];
   const state = cache ?? createIndentCache();
+  if (cache) cache.probedBlockEnds = new Set();
+  const ranges: Range[] = [];
+  scanDestinations(slice, preceding, projectDisplays, state, ranges);
+  return ranges;
+}
+
+// GFM adds token names beyond micromark's built-in TokenTypeMap.
+const blockEnds = new Set(['tableDelimiterRow', 'atxHeading', 'setextHeading', 'thematicBreak']);
+
+function scanDestinations(
+  slice: string,
+  preceding: string,
+  projectDisplays: (text: string) => string,
+  state: IndentCache,
+  ranges?: Range[]
+) {
   const context = destinationContext(preceding, slice, state);
   // Match the block boundaries used for indented code. An unprojected
   // closer can otherwise keep the tokenizer inside a display and hide
   // every link after it. The projection preserves UTF-16 offsets.
-  const source = projectDisplays(context + slice);
+  const text = projectDisplays(context + slice);
+  // The tokenizer drops one leading U+FEFF as a byte order mark. When the
+  // context starts inside the document that character is text and decides
+  // what its line is (no fence, no definition), so give it one to drop.
+  const midDocument = preceding.length > context.length && text.startsWith('\uFEFF');
+  const source = midDocument ? '\uFEFF' + text : text;
   const syntax = state.definitions ? definitions : plain;
   const extensions = syntax.freeze().data('micromarkExtensions');
   const events = parse({ extensions })
     .document()
     .write(preprocess()(source, undefined, true));
-  const ranges: Range[] = [];
-  const shift = Number(source.startsWith('\uFEFF')) - context.length;
+  const shift = Number(!midDocument && source.startsWith('\uFEFF')) - context.length;
   const tokens = postprocess(events);
   // Only a root paragraph immediately followed by a final line ending
   // certifies a restart. A list or quote has additional closing events.
   if (
+    ranges &&
     slice.endsWith('\n') &&
     tokens.at(-1)?.[1].type === 'lineEnding' &&
     tokens.at(-3)?.[1].type === 'content' &&
@@ -336,11 +386,12 @@ export function destinationRanges(
   )
     state.probedParagraphEnd = preceding.length + slice.length;
   for (const [action, token] of tokens) {
-    if (action !== 'enter' || !destinations.has(token.type)) continue;
+    if (action !== 'enter') continue;
+    if (blockEnds.has(token.type)) state.probedBlockEnds?.add(token.end.offset + shift);
+    if (!ranges || !destinations.has(token.type)) continue;
     const end = token.end.offset + shift;
     if (end <= 0) continue;
     const start = Math.max(0, token.start.offset + shift);
     if (/[$\\]/.test(slice.slice(start, end))) ranges.push({ start, end });
   }
-  return ranges;
 }

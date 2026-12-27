@@ -36,7 +36,7 @@ import {
   cursorIndicatorState,
   scheduleCursorStall,
 } from '@ai-markdown/core/components';
-import { detectAnchorTextNode } from './detectAnchor';
+import { detectAnchorTextNode } from '@ai-markdown/core';
 
 /** Props the shell injects into the indicator (the actual visual layer). */
 export interface AIMarkdownStreamingIndicatorProps {
@@ -229,7 +229,7 @@ export const AIMarkdownStreamingCursor = ({
     const measure = (isMutation: boolean) => {
       const holder = holderRef.current;
       if (!holder) return;
-      const anchor = detectAnchorTextNode(root, wrapper);
+      const anchor = detectAnchorTextNode(root, wrapper) as Text | null;
       const measured = anchor && measureAnchor(anchor);
       if (!measured) {
         hide();

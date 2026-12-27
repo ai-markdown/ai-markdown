@@ -1,58 +1,309 @@
-# Markdown features
+# Markdown and math
 
-React and Vue share the parsing engine. Their component, styling and diagram integrations differ; choose a [framework quick start](getting-started.md) before configuring presentation.
+The React, Vue and Mantine components share one parser and render the same syntax.
 
-## Built-in syntax and normalization
+- **GitHub Flavored Markdown** - tables, task lists, strikethrough, autolinks and footnotes.
+- **Math** - KaTeX formulas and chemical equations.
+- **Optional plugins** - highlighted text, definition lists, comment removal, typographic punctuation and CJK spacing.
+- **HTML** - rendered after [sanitization](url-sanitization.md).
 
-| Feature                               | Behavior                                                                                            |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Markdown blocks and inline formatting | Headings, paragraphs, lists, quotes, links, images, emphasis and code                               |
-| GFM                                   | Tables, task lists, strikethrough, autolinks and footnotes                                          |
-| Math                                  | LaTeX normalization followed by KaTeX rendering; import KaTeX CSS in the application                |
-| Emoji                                 | Shortcodes such as `:smile:` are converted by the emoji transform                                   |
-| Paragraph line breaks                 | Source line breaks become hard breaks; this differs from renderers that join soft lines             |
-| CJK delimiters                        | CJK-aware emphasis and strikethrough parsing; typography still belongs to the framework/application |
-| CJK autolinks                         | A bare URL ends at fullwidth punctuation; see [CJK typography](cjk-typography.md)                   |
-| Raw HTML                              | Parsed through the guarded HTML path, then sanitized before framework rendering                     |
+Everything on this page is on by default. `enginePlugins` controls only the five [optional plugins](#optional-plugins).
 
-These stages remain active when `enginePlugins` is an empty array. That prop selects the optional catalog below; it does not disable the base pipeline or sanitization.
+<span id="built-in-syntax-and-normalization"></span>
 
-## Selectable engine plugins
+## GitHub Flavored Markdown
 
-All five shipped plugins are enabled by default. Passing an array replaces the enabled set. The engine keeps its canonical execution order regardless of the order in your array.
+### Tables
 
-| Export           | Purpose                                                                      |
-| ---------------- | ---------------------------------------------------------------------------- |
-| `highlight`      | `==marked text==` syntax; this is text marking, not code syntax highlighting |
-| `definitionList` | Definition-list syntax                                                       |
-| `removeComments` | Removes HTML comments through the comment-stripping transform                |
-| `smartypants`    | Typographic quotes and punctuation, with a CJK-aware quote pass              |
-| `pangu`          | Spacing between CJK and half-width characters                                |
+```markdown
+| Route | Minutes |
+| :---- | ------: |
+| A     |      15 |
+| B     |      24 |
+```
 
-Import the plugin catalog from `@ai-markdown/react/plugins` or `@ai-markdown/vue/plugins`. If you use `@ai-markdown/vue@3.10.0`, check the [version-specific imports](framework-transition.md#vue-adapter-migration). For example, select `defaultEnginePlugins.filter((plugin) => plugin !== pangu)` to keep the other default plugins. Keep that array stable until configuration changes.
+Renders as:
 
-Only shipped catalog objects are accepted. `enginePlugins` is not an arbitrary remark/rehype plugin extension point. See the [React plugin reference](../reference/react.md#engine-plugins) and [preprocessing guide](content-preprocessors.md) for supported application-level configuration.
+| Route | Minutes |
+| :---- | ------: |
+| A     |      15 |
+| B     |      24 |
 
-## Code blocks and diagrams
+Colons in the second row align a column to the left, center or right. For copy and CSV buttons, see [Tables](tables.md).
 
-The React and Vue adapters render code text. Fences do not execute JavaScript, compile Vue templates or evaluate MDX. Custom renderers are application code and define their own behavior.
+### Task lists
 
-Mantine adds code highlighting, JSON display formatting, copy controls and Mermaid diagrams to React. Complete its provider/CSS setup and read [Code blocks and diagrams](mantine-code-blocks.md). Without Mantine, the optional [rich components](rich-components.md) for React and Vue add a code block with copy controls, optional highlighting and Mermaid diagrams. Mantine is React-only.
+```markdown
+- [x] Install
+- [ ] Deploy
+```
 
-## Math and incomplete input
+Renders as:
 
-Math is enabled by default. Install the required `katex` peer in the application and load `import 'katex/dist/katex.min.css'`. Use `$x_i$` or `\(x_i\)` in prose. For displays, put `$$` or `\[` and `\]` on separate lines, or use a fenced code block labeled `math`. Formula text written right after an opening `$$` (`$$\frac{a}{b}` followed by more lines) stays part of the formula; plain words there are metadata. The same renderer understands mhchem, including `$\ce{2H2 + O2 -> 2H2O}$` and `$\pu{285.8 kJ//mol}$`. Math can stand inside a text or chemistry argument, as in `$\text{if $x > 0$}$` and `$\ce{Fe_{$x$}O}$`; keep such an argument on one line.
+- [x] Install
+- [ ] Deploy
 
-Keep passing the accumulated source to one component with `streaming` enabled. As `$\frac{a` grows to `$\frac{a+b}{c`, the numerator appears first, followed by the denominator. Preview starts after mount. Ambiguous prices and partial command names can wait for the next token. Receiving the closing delimiter restores the complete formula and its accessible MathML. Stopping the stream early restores static rendering, which can hide an unclosed display. Smooth streaming continues to preview until the visible text catches up.
+The checkboxes are disabled. To make them clickable, see [Interactive task lists](custom-components.md#interactive-task-lists).
 
-Use `const plain = defineBehaviors({ math: false })` with the React or Vue adapter. Spread `{...plain}` in React or use `v-bind="plain"` in Vue. Mantine accepts `defineMantineBehaviors({ math: false })`. This switches off math normalization, parsing, preview and typesetting together. Ordinary Markdown still applies to escapes and emphasis. A `math` fence becomes a regular code block. Setting `enginePlugins` to `[]` leaves the math setting unchanged.
+### Strikethrough
 
-**Upgrading existing applications.** Remove any workaround that doubles the backslash before `\ce` or `\pu` after an opening dollar. Keep normal JavaScript escaping or use `String.raw`. The engine loads mhchem once per shared KaTeX module instance, so check any custom `\ce`, `\pu` or `\tripledash` definitions. Disabling math for one component leaves those registrations and the bundle size unchanged. The independent `@ai-markdown/rehype-katex` plugin keeps its own registration policy.
+```markdown
+~~old price~~
+```
 
-Do not split formulas, fences or table rows into separate renderers as network data arrives. Accumulate the source and let one renderer process it. Optional content repair can change what is displayed; configure it deliberately through [content preprocessors](content-preprocessors.md).
+Renders as: ~~old price~~
 
-## Output policy and references
+### Autolinks
 
-Sanitization and final URL transformation are separate stages. Custom components are responsible for their own output. Read [URLs and raw HTML](url-sanitization.md) before broadening either policy.
+```markdown
+https://example.com, www.example.com and me@example.com
+```
 
-For one logical document spread across independently mounted sections, use [document coordination](documents-and-references.md). It shares definitions and footnote numbering; it does not concatenate syntax across renderer boundaries.
+Web addresses starting with `http://`, `https://` or `www.` and email addresses become links. An address ends before Chinese, Japanese or Korean [punctuation](cjk-typography.md#url-boundaries).
+
+### Footnotes
+
+```markdown
+Rain today.[^1]
+
+[^1]: Weather station.
+```
+
+The reference becomes a numbered link, and the note appears in a list at the end of the content. To share footnotes between components, see [Split rendering](documents-and-references.md).
+
+## Line breaks
+
+A line break inside a paragraph is kept:
+
+```markdown
+Line one
+Line two
+```
+
+Renders as:
+
+Line one<br>Line two
+
+Many Markdown renderers join these lines instead.
+
+## Emoji
+
+```markdown
+:tada: Released
+```
+
+Renders as: 🎉 Released
+
+## HTML
+
+```markdown
+Press <kbd>Ctrl</kbd> + <kbd>C</kbd>. H<sub>2</sub>O, <ruby>漢<rt>kan</rt></ruby>字
+```
+
+Renders as: Press <kbd>Ctrl</kbd> + <kbd>C</kbd>. H<sub>2</sub>O, <ruby>漢<rt>kan</rt></ruby>字
+
+Scripts, event handlers, inline styles and `<iframe>` are removed. See [Links and HTML safety](url-sanitization.md).
+
+<span id="code-blocks-and-diagrams"></span>
+
+## Code
+
+A code fence shows its text and never runs it. Without further setup, the text has no colors.
+
+| Feature                                   | Page                          | Included in Mantine |
+| ----------------------------------------- | ----------------------------- | ------------------- |
+| Highlighting, copy button, formatted JSON | [Code blocks](code-blocks.md) | Yes                 |
+| Mermaid diagrams                          | [Diagrams](diagrams.md)       | Yes                 |
+
+<span id="math-and-incomplete-input"></span>
+
+## Math
+
+Install `katex` and import its stylesheet:
+
+```ts
+import 'katex/dist/katex.min.css';
+```
+
+<span id="write-inline-and-display-formulas"></span>
+
+### Inline and display formulas
+
+```markdown
+The mass is $m$ and the energy is \(E\):
+
+$$
+E = mc^2
+$$
+```
+
+Renders as:
+
+The mass is <math><mi>m</mi></math> and the energy is <math><mi>E</mi></math>:
+
+<math display="block"><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math>
+
+- **Inline** - `$x$` or `\(x\)`.
+- **Display** - use `$$` at both ends, or open with `\[` and close with `\]`. Put each delimiter on its own line. A `math` code fence also works.
+- **Prices** - `It costs $5 and $10` stays text.
+- **JavaScript strings** - write `\\frac` or use `String.raw`, because JavaScript consumes a single backslash.
+
+### Chemistry
+
+The mhchem extension is included:
+
+```markdown
+$\ce{2H2 + O2 -> 2H2O}$ releases $\pu{285.8 kJ//mol}$.
+```
+
+Formulas may stand inside a text or chemistry argument, such as `$\text{if $x > 0$}$` and `$\ce{Fe_{$x$}O}$`. Keep the argument on one line. Versions up to 3.13.2 show an error for these two.
+
+<span id="keep-one-renderer-for-incomplete-input"></span>
+<span id="what-appears-before-a-formula-closes"></span>
+
+### Streaming preview
+
+Pass all text received so far to one component with `streaming` set to `true`. Once mounted, the component previews an unfinished formula as soon as it has enough input.
+
+When `streaming` becomes `false`, unfinished inline `$` formulas revert to text. An unclosed block disappears if it starts with `$$` on its own line at the top level. See [Incomplete Markdown](incomplete-markdown.md#formulas) for `math` fences, lists and block quotes.
+
+### Turn math off
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={content} math={false} />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="content" :math="false" />
+```
+
+**React + Mantine**
+
+```tsx
+<MantineAIMarkdown content={content} math={false} />
+```
+
+<!-- /framework-tabs -->
+
+Dollar signs then stay as typed, and a `math` fence becomes an ordinary code block. Markdown escapes still apply, so `\(x\)` appears as `(x)`.
+
+### Formula normalization
+
+Before parsing, formulas are rewritten to one form, such as `$x$` to `$$x$$`:
+
+- **Delimiters** - `$$x$$` and `\[x\]` render inline when written on one line, even if the line contains only the formula.
+- **Protected** - code, HTML tags, and the content of `<code>`, `<pre>`, `<kbd>`, `<samp>`, `<math>` and `<svg>`. An unclosed tag of this kind protects everything after it. Write it as inline code to mention it in text.
+- **Currency** - a single `$` without a partner on the same line stays text, as in `US$ per unit`.
+- **Tables** - `|` inside a formula does not split the cell.
+- **Unclosed `$$`** - when `$$` opens a top-level block on its own line, parsing skips that block until the closing `$$` arrives. In prose, a mid-line `$$` can only pair within the same paragraph.
+- **Misplaced closers** - `$$` at the end of the last formula line, or with extra indentation, is corrected. This does not cover block quotes, deeply indented lists, formulas that start on a list marker line, or a closing `$$` followed by text.
+- **Punctuation** - a period after the closing `$$` or `\]` stays outside the formula.
+- **First line** - TeX after the opening `$$`, such as `$$\frac{a}{b}`, belongs to the formula. Plain words there are metadata.
+
+For reliable streaming, put each display delimiter on its own line. In block quotes and lists, keep the prefix on both lines.
+
+Normalization runs before your own functions. See [Execution order](content-preprocessors.md#execution-order).
+
+<span id="selectable-engine-plugins"></span>
+
+## Optional plugins
+
+| Plugin           | Source                                           | Result                     |
+| ---------------- | ------------------------------------------------ | -------------------------- |
+| `highlight`      | `==key point==`                                  | <mark>key point</mark>     |
+| `definitionList` | `Token` and `: A unit of text.` on the next line | A term with its definition |
+| `removeComments` | `<!-- hidden -->`                                | Nothing                    |
+| `smartypants`    | `It's "fine" -- ok...`                           | It’s “fine” — ok…          |
+| `pangu`          | `用React19重构`                                  | 用 React19 重构            |
+
+### Select plugins
+
+`enginePlugins` replaces the default list. Filter the list to turn one off:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { defaultEnginePlugins, smartypants } from '@ai-markdown/react/plugins';
+
+const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
+
+export function Answer({ content }: { content: string }) {
+  return <AIMarkdown content={content} enginePlugins={plugins} />;
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import { defaultEnginePlugins, smartypants } from '@ai-markdown/vue/plugins';
+
+defineProps<{ content: string }>();
+const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
+</script>
+
+<template>
+  <AIMarkdown :content="content" :engine-plugins="plugins" />
+</template>
+```
+
+**React + Mantine**
+
+```tsx
+import { defaultEnginePlugins, smartypants } from '@ai-markdown/react/plugins';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+
+const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
+
+export function Answer({ content }: { content: string }) {
+  return <MantineAIMarkdown content={content} enginePlugins={plugins} />;
+}
+```
+
+<!-- /framework-tabs -->
+
+- An empty array turns off the five plugins only. All other syntax and the sanitizer stay on.
+- Only these five plugins are accepted. Other remark and rehype plugins cannot be passed.
+- The order of the array has no effect.
+
+### Definition lists
+
+```markdown
+Token
+: A unit of text.
+```
+
+Renders as:
+
+<dl><dt>Token</dt><dd>A unit of text.</dd></dl>
+
+<span id="marks-code-and-formulas-side-by-side"></span>
+
+## Highlighted text, code and formulas
+
+"Highlighting" can mean two things, and each has its own switch:
+
+| Source                 | Controlled by                                |
+| ---------------------- | -------------------------------------------- |
+| `==key point==`        | The `highlight` plugin                       |
+| Colors in a code block | A [highlighter](code-blocks.md#highlighters) |
+| `$x^2$`                | The `math` prop                              |
+
+<span id="output-policy-and-references"></span>
+<span id="safety-and-references"></span>
+
+## Related pages
+
+- [Links and HTML safety](url-sanitization.md) - the allowed HTML and URLs.
+- [Split rendering](documents-and-references.md) - footnotes and link definitions shared between components.
+- [Content preprocessing](content-preprocessors.md) - changes to the text before parsing.

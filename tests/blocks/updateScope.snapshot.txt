@@ -1,0 +1,548 @@
+append to the last block
+1 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>. more</p></div>
+
+---
+
+append a block
+1 rendered, 1 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>New.</p></div>
+
+---
+
+edit a block in place
+1 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>PARA 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+edit a block and move the rest
+7 rendered, 6 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 now is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+remove the last block
+0 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p></div>
+
+---
+
+a paragraph becomes a heading
+1 rendered, 1 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>Title</p></div>
+
+---
+
+define a cited link
+1 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 cites [k0].</p>
+<p>Para 1.</p>
+<p>Para 2.</p>
+<p>Para 3.</p>
+<p>Para 4.</p>
+<p>Para 5.</p>
+<p>Para 6 cites <a href="/k">k6</a>.</p>
+<p>Para 7.</p>
+<p>Para 8.</p>
+<p>Para 9.</p>
+<p>Para 10.</p>
+<p>Para 11.</p><span data-aimd-tail-kind="invisible-def"></span></div>
+
+---
+
+define an uncited link
+0 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 cites [k0].</p>
+<p>Para 1.</p>
+<p>Para 2.</p>
+<p>Para 3.</p>
+<p>Para 4.</p>
+<p>Para 5.</p>
+<p>Para 6 cites [k6].</p>
+<p>Para 7.</p>
+<p>Para 8.</p>
+<p>Para 9.</p>
+<p>Para 10.</p>
+<p>Para 11.</p><span data-aimd-tail-kind="invisible-def"></span></div>
+
+---
+
+extend a cited url
+1 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 cites [k0].</p>
+<p>Para 1.</p>
+<p>Para 2.</p>
+<p>Para 3.</p>
+<p>Para 4.</p>
+<p>Para 5.</p>
+<p>Para 6 cites <a href="/kk">k6</a>.</p>
+<p>Para 7.</p>
+<p>Para 8.</p>
+<p>Para 9.</p>
+<p>Para 10.</p>
+<p>Para 11.</p><span data-aimd-tail-kind="invisible-def"></span></div>
+
+---
+
+add a footnote
+3 rendered, 3 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>note<sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-1" id="doc-user-content-fnref-1">1</a></sup></p>
+<section aria-label="Footnotes" class="footnotes" data-footnotes=""><hr></hr>
+<ol>
+<li id="doc-user-content-fn-1">
+<p>body <a aria-label="Back to reference 1" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-1">↩</a></p>
+</li>
+</ol>
+</section><span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="1"></span></div>
+
+---
+
+append with a url transform
+1 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 has <a href="https://a.test/u0">a link</a>.</p>
+<p>Para 1 has <a href="https://a.test/u1">a link</a>.</p>
+<p>Para 2 has <a href="https://a.test/u2">a link</a>.</p>
+<p>Para 3 has <a href="https://a.test/u3">a link</a>.</p>
+<p>Para 4 has <a href="https://a.test/u4">a link</a>.</p>
+<p>Para 5 has <a href="https://a.test/u5">a link</a>.</p>
+<p>Para 6 has <a href="https://a.test/u6">a link</a>.</p>
+<p>Para 7 has <a href="https://a.test/u7">a link</a>.</p>
+<p>Para 8 has <a href="https://a.test/u8">a link</a>.</p>
+<p>Para 9 has <a href="https://a.test/u9">a link</a>.</p>
+<p>Para 10 has <a href="https://a.test/u10">a link</a>.</p>
+<p>Para 11 has <a href="https://a.test/u11">a link</a>. more</p></div>
+
+---
+
+edit with a url transform
+1 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 has <a href="https://a.test/u0">a link</a>.</p>
+<p>Para 1 has <a href="https://a.test/u1">a link</a>.</p>
+<p>Para 2 has <a href="https://a.test/u2">a link</a>.</p>
+<p>Para 3 has <a href="https://a.test/u3">a link</a>.</p>
+<p>Para 4 has <a href="https://a.test/u4">a link</a>.</p>
+<p>PARA 5 has <a href="https://a.test/u5">a link</a>.</p>
+<p>Para 6 has <a href="https://a.test/u6">a link</a>.</p>
+<p>Para 7 has <a href="https://a.test/u7">a link</a>.</p>
+<p>Para 8 has <a href="https://a.test/u8">a link</a>.</p>
+<p>Para 9 has <a href="https://a.test/u9">a link</a>.</p>
+<p>Para 10 has <a href="https://a.test/u10">a link</a>.</p>
+<p>Para 11 has <a href="https://a.test/u11">a link</a>.</p></div>
+
+---
+
+replace the url transform
+12 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 has <a href="https://b.test/u0">a link</a>.</p>
+<p>Para 1 has <a href="https://b.test/u1">a link</a>.</p>
+<p>Para 2 has <a href="https://b.test/u2">a link</a>.</p>
+<p>Para 3 has <a href="https://b.test/u3">a link</a>.</p>
+<p>Para 4 has <a href="https://b.test/u4">a link</a>.</p>
+<p>Para 5 has <a href="https://b.test/u5">a link</a>.</p>
+<p>Para 6 has <a href="https://b.test/u6">a link</a>.</p>
+<p>Para 7 has <a href="https://b.test/u7">a link</a>.</p>
+<p>Para 8 has <a href="https://b.test/u8">a link</a>.</p>
+<p>Para 9 has <a href="https://b.test/u9">a link</a>.</p>
+<p>Para 10 has <a href="https://b.test/u10">a link</a>.</p>
+<p>Para 11 has <a href="https://b.test/u11">a link</a>.</p></div>
+
+---
+
+end the stream
+0 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+equal metadata
+0 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+new metadata
+0 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+equal components
+0 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+equal component definitions
+0 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+font size
+0 rendered, 0 mounted
+font size 20px
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+color scheme
+0 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="dark" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+accessibility labels
+12 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
+documents: another chunk defines an uncited link
+1 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x</p><span data-aimd-tail-kind="invisible-def"></span></div>
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>see [k] and <sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m">1</a></sup></p>
+<section aria-label="Footnotes" class="footnotes" data-footnotes="true"><hr></hr><ol><li id="doc-user-content-fn-m" value="1">
+<p>mine <a aria-label="Back to reference 1" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m">↩</a></p>
+</li></ol></section><span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="m"></span></div>
+
+---
+
+documents: an earlier chunk adds a footnote
+8 rendered, 2 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x<sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-q" id="doc-user-content-fnref-q">1</a></sup></p>
+<span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="q"></span></div>
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>see [k] and <sup><a aria-label="Footnote 2" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m">2</a></sup></p>
+<section aria-label="Footnotes" class="footnotes" data-footnotes="true"><hr></hr><ol><li id="doc-user-content-fn-q" value="1">
+<p>note <a aria-label="Back to reference 1" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-q">↩</a></p>
+</li><li id="doc-user-content-fn-m" value="2">
+<p>mine <a aria-label="Back to reference 2" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m">↩</a></p>
+</li></ol></section><span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="m"></span></div>
+
+---
+
+documents: an earlier chunk cites the same footnote
+6 rendered, 2 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x<sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m">1</a></sup></p></div>
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>see [k] and <sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m-2">1</a></sup></p>
+<section aria-label="Footnotes" class="footnotes" data-footnotes="true"><hr></hr><ol><li id="doc-user-content-fn-m" value="1">
+<p>mine <a aria-label="Back to reference 1" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m">↩</a> <a aria-label="Back to reference 1-2" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m-2">↩<sup>2</sup></a></p>
+</li></ol></section><span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="m"></span></div>
+
+---
+
+documents: a later chunk cites the same footnote
+5 rendered, 2 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>see [k] and <sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m">1</a></sup></p>
+<span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="m"></span></div>
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x<sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m-2">1</a></sup></p><section aria-label="Footnotes" class="footnotes" data-footnotes="true"><hr></hr><ol><li id="doc-user-content-fn-m" value="1">
+<p>mine <a aria-label="Back to reference 1" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m">↩</a> <a aria-label="Back to reference 1-2" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m-2">↩<sup>2</sup></a></p>
+</li></ol></section></div>
+
+---
+
+documents: another chunk defines a cited link
+4 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x</p><span data-aimd-tail-kind="invisible-def"></span></div>
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>see <a href="/k">k</a> and <sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m">1</a></sup></p>
+<section aria-label="Footnotes" class="footnotes" data-footnotes="true"><hr></hr><ol><li id="doc-user-content-fn-m" value="1">
+<p>mine <a aria-label="Back to reference 1" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m">↩</a></p>
+</li></ol></section><span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="m"></span></div>
+
+---
+
+documents: append
+1 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x</p></div>
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>see [k] and <sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m">1</a></sup></p>
+<section aria-label="Footnotes" class="footnotes" data-footnotes="true"><hr></hr><ol><li id="doc-user-content-fn-m" value="1">
+<p>mine too <a aria-label="Back to reference 1" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m">↩</a></p>
+</li></ol></section><span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="m"></span></div>
+
+---
+
+documents: another chunk appends prose
+1 rendered, 0 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x y z</p></div>
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>see [k] and <sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m">1</a></sup></p>
+<section aria-label="Footnotes" class="footnotes" data-footnotes="true"><hr></hr><ol><li id="doc-user-content-fn-m" value="1">
+<p>mine <a aria-label="Back to reference 1" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m">↩</a></p>
+</li></ol></section><span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="m"></span></div>

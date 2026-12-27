@@ -47,8 +47,7 @@
     "@ai-markdown/code-language-detector": "workspace:^",
     "@ai-markdown/engine": "workspace:*",
     "@types/hast": "^3.0.5",
-    "@types/mdast": "^4.0.4",
-    "unist-util-visit": "^5.2.0"
+    "@types/mdast": "^4.0.4"
   },
   "devDependencies": {
     "@types/node": "^25.9.13",
@@ -61,7 +60,8 @@
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "vfile": "^6.0.3",
-    "fast-check": "^4.11.1"
+    "fast-check": "^4.11.1",
+    "unist-util-visit": "^5.2.0"
   },
   "publishConfig": {
     "access": "public"

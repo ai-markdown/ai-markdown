@@ -1,5 +1,5 @@
 import type { Element, ElementContent, Root } from 'hast';
-import { SKIP, visit } from 'unist-util-visit';
+import { SKIP, visitTree } from './visitTree';
 import { isFootnoteSection } from './hastPredicates';
 
 // HTML parsing closes the enclosing link as soon as it sees another <a>.
@@ -11,7 +11,7 @@ export function protectFootnoteLinks(tree: Root) {
   const footer = tree.children.at(-1);
   if (footer?.type !== 'element' || !isFootnoteSection(footer)) return;
   const links = new Map<number, Element>();
-  visit(tree, 'element', (node) => {
+  visitTree(tree, 'element', (node) => {
     if (node.tagName !== 'sup') return;
     const link = node.children[0];
     const offset = node.position?.start?.offset;
@@ -32,7 +32,7 @@ export function protectFootnoteLinks(tree: Root) {
       for (const link of links.values()) link.tagName = 'a';
     },
     restore(tree: Root) {
-      visit(tree, 'element', (node) => {
+      visitTree(tree, 'element', (node) => {
         if (node.tagName !== 'span' || node.properties.dataFootnoteRef === undefined) return;
         // Before sanitization the raw HTML parser can supply just an end
         // point. Only a recorded start identifies a generated placeholder.
@@ -48,7 +48,7 @@ export function protectFootnoteLinks(tree: Root) {
 // either side. Push the link inside formatting that spans a mark instead of
 // duplicating that formatting (and its potentially unique ID).
 export function separateFootnoteLinks(tree: Root, marks: Set<Element>) {
-  visit(tree, 'element', (link, index, parent) => {
+  visitTree(tree, 'element', (link, index, parent) => {
     if (!parent || index === undefined || (link.tagName !== 'a' && link.tagName !== 'cross-chunk-link')) return;
     const paths = new Set<Element>();
     function findPaths(node: Element): boolean {

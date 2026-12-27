@@ -119,8 +119,8 @@ const checkAdapterContract = !releaseTag || Boolean(manifestFor('vue').exports['
 const chemistry = !releaseTag || Boolean(manifestFor('engine').exports['./plugins']);
 if (hostKatex && !browser) await checkPackedEngineMath(dependencies, chemistry);
 Object.assign(dependencies, {
-  vue: '^3.5.0',
-  '@vue/server-renderer': '^3.5.0',
+  vue: '^3.5.13',
+  '@vue/server-renderer': '^3.5.13',
   react: '^19.2.7',
   'react-dom': '^19.2.7',
   '@types/react': '^19.2.18',
@@ -578,7 +578,7 @@ for (const ext of ['mts', 'cts']) {
 // Exercise the documented lower bound with the actual packed adapter too.
 execFileSync(
   'npm',
-  ['install', '--ignore-scripts', '--no-audit', '--no-fund', 'vue@3.5.0', '@vue/server-renderer@3.5.0'],
+  ['install', '--ignore-scripts', '--no-audit', '--no-fund', 'vue@3.5.13', '@vue/server-renderer@3.5.13'],
   { cwd: out, stdio: 'pipe', encoding: 'utf8' }
 );
 for (const conditions of [[], ['--conditions=development']])
@@ -613,7 +613,7 @@ for (const dir of ['engine', 'core']) {
     );
   }
 }
-console.log(`Packed ESM/CJS, development, SSR, CSS, plugin, TypeScript and Vue 3.5.0 consumers passed: ${out}`);
+console.log(`Packed ESM/CJS, development, SSR, CSS, plugin, TypeScript and Vue 3.5.13 consumers passed: ${out}`);
 
 if (browser) {
   assert(hasComponents, 'Component browser verification requires component exports');

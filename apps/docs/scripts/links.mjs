@@ -8,7 +8,7 @@ export function normalizeBase(base = '/') {
   return `${base.replace(/\/+$/, '')}/`;
 }
 
-export function rewriteUrl(url, source, entries, base = '/', storybook = '', locale = '') {
+export function rewriteUrl(url, source, entries, base = '/', locale = '') {
   const localizedBase = `${normalizeBase(base)}${locale ? `${locale}/` : ''}`;
   if (url.startsWith('english:')) return `${normalizeBase(base)}${url.slice('english:'.length)}`;
   const publicSite = 'https://ai-markdown.github.io/';
@@ -16,14 +16,14 @@ export function rewriteUrl(url, source, entries, base = '/', storybook = '', loc
   // same page the unprefixed URL localizes to.
   const localizedSite = locale ? `${publicSite}${locale}/` : publicSite;
   const site = url.startsWith(localizedSite) ? localizedSite : publicSite;
-  if (url === site || url.startsWith(`${site}docs/`) || url.startsWith(`${site}examples/`))
+  if (
+    url === site ||
+    url.startsWith(`${site}docs/`) ||
+    url.startsWith(`${site}examples/`) ||
+    (url.startsWith(site) && /^llms(?:-(?:small|full)|\/[\w-]+)?\.txt$/.test(url.slice(site.length)))
+  )
     return `${localizedBase}${url.slice(site.length)}`;
   if (url === 'examples:') return `${localizedBase}examples/`;
-  if (url.startsWith('storybook:')) {
-    if (!storybook) return `${localizedBase}docs/guides/storybook/`;
-    const suffix = url.slice('storybook:'.length);
-    return `${storybook.replace(/\/$/, '')}/${suffix}`;
-  }
   const prefix = `${repo}/blob/main/`;
   const absoluteRepo = url.startsWith(prefix);
   if (!absoluteRepo && /^(?:[a-z][a-z\d+.-]*:|\/\/|#|\/)/i.test(url)) return url;
@@ -40,9 +40,17 @@ export function rewriteUrl(url, source, entries, base = '/', storybook = '', loc
   return `${repo}/blob/main/${target}${suffix}`;
 }
 
+// A link names the English source. In a translation it leads to the page in the same language.
+export function localizedEntries(entries, locale) {
+  if (!locale) return entries;
+  return entries
+    .map((entry) => ({ ...entry, source: entry.canonicalSource || entry.source }))
+    .sort((a, b) => Number(b.locale === locale) - Number(a.locale === locale));
+}
+
 // Transform rendered links, including raw HTML anchors and reference links;
 // fenced examples are text nodes and remain byte-for-byte untouched.
-export function repositoryLinks({ base = '/', storybook = '' } = {}) {
+export function repositoryLinks({ base = '/' } = {}) {
   return (tree, file) => {
     const entries = pages();
     const slug = relative(generated, file.path)
@@ -51,20 +59,15 @@ export function repositoryLinks({ base = '/', storybook = '' } = {}) {
       .replace(/^index$/, '');
     const page = entries.find((entry) => entry.slug === slug);
     if (!page) return;
+    const candidates = localizedEntries(entries, page.locale);
     visit(tree, 'element', (node) => {
       for (const key of ['href', 'src']) {
         if (typeof node.properties[key] === 'string') {
-          const localizedEntries = page.locale
-            ? entries
-                .map((entry) => ({ ...entry, source: entry.canonicalSource || entry.source }))
-                .sort((a, b) => Number(b.locale === page.locale) - Number(a.locale === page.locale))
-            : entries;
           node.properties[key] = rewriteUrl(
             node.properties[key],
             page.canonicalSource || page.source,
-            localizedEntries,
+            candidates,
             base,
-            storybook,
             page.locale || ''
           );
         }

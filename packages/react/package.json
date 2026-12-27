@@ -195,7 +195,6 @@
     "@ai-markdown/engine": "workspace:*",
     "@types/hast": "^3.0.5",
     "hast-util-to-jsx-runtime": "^2.3.7",
-    "unist-util-visit": "^5.2.0",
     "@ai-markdown/core": "workspace:*"
   },
   "devDependencies": {
@@ -230,6 +229,7 @@
     "vfile": "^6.0.3",
     "@ai-markdown/storybook-kit": "workspace:*",
     "mermaid": "^12.4.1",
-    "@ai-markdown/styles": "workspace:*"
+    "@ai-markdown/styles": "workspace:*",
+    "unist-util-visit": "^5.2.0"
   }
 }

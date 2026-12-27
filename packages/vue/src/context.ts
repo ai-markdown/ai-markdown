@@ -1,11 +1,10 @@
 import {
   computed,
   defineComponent,
-  Fragment,
-  h,
   hasInjectionContext,
   inject,
   provide,
+  renderSlot,
   shallowReactive,
   shallowReadonly,
   toRaw,
@@ -123,7 +122,8 @@ function createGroupProvider<T extends object>(name: string, key: InjectionKey<o
         });
       }
       provideLayer(key, () => props.value);
-      return () => h(Fragment, slots.default?.());
+      // As in AIMarkdownDocuments: keep the slots of the renderers inside.
+      return () => renderSlot(slots, 'default');
     },
     { name, props: { value: { type: Object as PropType<T>, required: true } } }
   );

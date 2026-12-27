@@ -1,117 +1,223 @@
-# 安装与选择框架
+# 包概览
 
-先选择适合应用的适配器，再按对应的快速开始完成接入。每篇快速开始都包含安装命令、所需样式和完整的首次渲染示例。
+AI Markdown 由九个包组成。大多数应用只需按[快速开始](quick-start.md)安装一个框架包、它的对等依赖和样式表。
 
-<span id="start-with-your-framework"></span>
+需要语法树、HTML、CSV 或自己的渲染器时，参见[独立使用 Engine 和 Core](engine-and-core.md)。
 
-## 从你的框架开始
-
-| 应用                     | 对应指南                                         |
-| ------------------------ | ------------------------------------------------ |
-| React 19，使用自己的 UI  | [React 快速开始](react-quick-start.md)           |
-| Vue 3.5，使用自己的 UI   | [Vue 快速开始](vue-quick-start.md)               |
-| React 19，使用 Mantine 9 | [Mantine 快速开始](react-mantine-quick-start.md) |
-
-通常只需安装一个框架适配器及其对等依赖，core 和 engine 会自动安装。如果 React 应用需要 Mantine 的排版、代码高亮和图表展示，再选择 Mantine 集成。
-
-首次渲染成功后，继续阅读 [React 流式聊天](streaming-chat-example.md)或 [Vue 流式输出](vue-streaming.md)。下面的内容用于查询包的职责、兼容范围和已有项目的安装要求。
-
-<span id="current-release"></span>
-
-## 确认版本
-
-本指南针对 `3.13.3` 版本系列。安装时省略版本号会使用 npm 的 `latest` 标签，它可能落后于文档。用 `pnpm view @ai-markdown/vue dist-tags.latest` 查询当前发布的稳定版，用 `pnpm list @ai-markdown/vue` 查看项目安装的版本。需要可复现的构建时，请固定版本并保留锁文件。
-
-**Vue 用户从 `3.10.0` 升级前**请先阅读 [Vue 适配器迁移](framework-transition.md#vue-adapter-migration)。`3.10.0` 从 `@ai-markdown/vue` 导入插件，排版属性为 `typography` 和 `extraStyles`。下文示例使用 `3.11.0` 的 API。
-
+<span id="package-list"></span>
 <span id="choose-a-package"></span>
+<span id="packages"></span>
+<span id="选择包"></span>
+<span id="find-a-package"></span>
 
-## 选择包
+## 包列表
 
-| 包                                    | 直接安装的场景                                                         | 公开入口                                                                                                                                                                                                          |
-| ------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ai-markdown/react`                  | 构建 React 应用                                                        | 根入口、`/plugins`、`/components` 及其子路径                                                                                                                                                                      |
-| `@ai-markdown/vue`                    | 构建 Vue 3.5 应用                                                      | 根入口、`/plugins`、`/components` 及其子路径                                                                                                                                                                      |
-| `@ai-markdown/react-mantine`          | 为 React 添加 Mantine 9 排版样式、代码高亮与 Mermaid 图表              | 根入口、`/styles.css`、`/components`、`/components/code/independent`、`/independent`                                                                                                                              |
-| `@ai-markdown/core`                   | 构建需要会话管理、执行规划与跨文档协调的框架适配器                     | 根入口、`/components`                                                                                                                                                                                             |
-| `@ai-markdown/engine`                 | 构建适配器或纯字符串 / AST 语法处理流水线                              | 根入口                                                                                                                                                                                                            |
-| `@ai-markdown/styles`                 | 导入默认排版或富组件样式表（无论使用哪个框架包），或构建适配器         | `/markdown.css`、`/tokens.css`、`/typography.css`、`/cursor.css`、`/image-generating.css`、`/components.css`、`/components/code.css`、`/components/table.css`、`/components/image.css`、`/components/diagram.css` |
-| `@ai-markdown/rehype-katex`           | 在独立的 unified 流水线中使用应用安装的 KaTeX 渲染公式                 | 根入口                                                                                                                                                                                                            |
-| `@ai-markdown/remark-mark-highlight`  | 为独立的 unified 处理流水线添加 `==mark==` 语法                        | 根入口                                                                                                                                                                                                            |
-| `@ai-markdown/code-language-detector` | 在内置代码块之外检测未标注语言的代码，或把围栏语言名映射为高亮器的写法 | 根入口                                                                                                                                                                                                            |
+| 包                                                                                             | 用途                                       | 版本     |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------ | -------- |
+| [`@ai-markdown/react`](../reference/react.md)                                                  | 在 React 中渲染 Markdown                   | 统一发布 |
+| [`@ai-markdown/vue`](../reference/vue.md)                                                      | 在 Vue 中渲染 Markdown                     | 统一发布 |
+| [`@ai-markdown/react-mantine`](../reference/react-mantine.md)                                  | 为 React 包添加 Mantine 排版、代码块和图表 | 统一发布 |
+| [`@ai-markdown/styles`](../../../../packages/styles/README.md)                                 | 加载默认排版和可选组件的样式               | 统一发布 |
+| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | 管理解析会话、按块规划渲染或复用组件工具   | 统一发布 |
+| [`@ai-markdown/engine`](../../../../packages/engine/README.md)                                 | 不借助框架处理 Markdown 和语法树           | 统一发布 |
+| [`@ai-markdown/rehype-katex`](../../../../packages/rehype-katex/README.md)                     | 在 unified 流水线中渲染公式                | 独立版本 |
+| [`@ai-markdown/remark-mark-highlight`](../../../../packages/remark-mark-highlight/README.md)   | 为 unified 流水线添加 `==mark==` 语法      | 独立版本 |
+| [`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) | 检测未标注语言的代码                       | 独立版本 |
 
-每个包均提供 `/package.json`。请使用文档列出的公开入口，避免直接导入 `src/` 或 `dist/` 内部路径。`@ai-markdown/react/plugins` 与 `@ai-markdown/vue/plugins` 随各自的适配器一起安装。
+- **依赖**：React 和 Vue 包会自动安装相同版本的 `core` 和 `engine`。只有代码直接导入它们时才需要自行安装。
+- **旧包**：`@ai-react-markdown/core` 已由 `@ai-markdown/react` 取代，参见[迁移](framework-transition.md)。
 
-React 和 Vue 会自动安装同版本的 core 与 engine。Mantine 集成要求使用同版本的 React 适配器，请参阅[对等依赖要求](../reference/react-mantine.md#peer-dependencies)并将两者一同升级。若使用样式表，请安装与适配器同版本的 `@ai-markdown/styles`。两个适配器都把它声明为可选对等依赖。
+<span id="features-by-framework"></span>
+<span id="start-with-your-framework"></span>
+<span id="从你的框架开始"></span>
 
-engine 依赖 `@ai-markdown/remark-mark-highlight` 和 `@ai-markdown/rehype-katex`。core、React、Vue 与 Mantine 均依赖 `@ai-markdown/code-language-detector`。这三个工具包各自独立管理版本。
+## 各框架支持的功能
 
-早期的旧包 `@ai-react-markdown/core` 是一个 React 渲染器；其替代者是 `@ai-markdown/react`。新的 `@ai-markdown/core` 中不包含任何 React 组件或 Vue 组件。在重命名现有导入语句前，请先参阅[包迁移指南](framework-transition.md)。
+| 功能                                                             | React                          | Vue                            | React + Mantine                 |
+| ---------------------------------------------------------------- | ------------------------------ | ------------------------------ | ------------------------------- |
+| GFM、公式、Emoji、清洗后的 HTML                                  | 自带                           | 自带                           | 自带                            |
+| [流式光标](streaming-cursor.md)、[平滑输出](smooth-streaming.md) | 自带                           | 自带                           | 来自 `@ai-markdown/react`       |
+| [分段渲染](documents-and-references.md)                          | 自带                           | 自带                           | 来自 `@ai-markdown/react`       |
+| 默认排版                                                         | `@ai-markdown/styles` 的样式表 | `@ai-markdown/styles` 的样式表 | 自带样式表                      |
+| [复制代码](code-blocks.md)                                       | 可选组件                       | 可选组件                       | 自带                            |
+| [代码高亮](code-blocks.md#highlighters)                          | 可选组件，加上自选的高亮器     | 可选组件，加上自选的高亮器     | 自带，需配置 Mantine 高亮适配器 |
+| [图表](diagrams.md)                                              | 可选组件                       | 可选组件                       | 自带                            |
+| [复制和下载表格](tables.md)                                      | 可选组件                       | 可选组件                       | 可选组件                        |
+| [图片预览](images.md)                                            | 可选组件                       | 可选组件                       | 可选组件                        |
+| [自定义组件](custom-components.md)                               | 组件                           | 组件或插槽                     | 组件                            |
+
+可选组件已包含在包中，按需导入并[注册](optional-components.md)。
+
+<span id="installation"></span>
+<span id="install-only-what-you-use"></span>
+<span id="只安装用得到的包"></span>
+
+## 安装
+
+<!-- framework-tabs -->
+
+**React**
+
+<span id="react-19"></span>
+
+```bash
+pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
+```
+
+`@ai-markdown/styles` 是可选的。自行提供全部样式时可以不安装。
+
+**Vue**
+
+<span id="vue-35"></span>
+
+```bash
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+```
+
+`@ai-markdown/styles` 是可选的。自行提供全部样式时可以不安装。
+
+**React + Mantine**
+
+<span id="react-with-mantine-9"></span>
+<span id="react-与-mantine-9"></span>
+
+```bash
+pnpm add @ai-markdown/react-mantine @ai-markdown/react \
+  react@^19.2.0 react-dom@^19.2.0 \
+  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
+  highlight.js@^11.11.2 katex mermaid@^12.4.1
+```
+
+- 所有 `@mantine/*` 包（包括 `@mantine/hooks`）使用同一版本。检查 React 和 React DOM 是否满足该版本的对等依赖要求。
+- Mantine 使用其他高亮器时，可以不安装 `highlight.js`。
+- 使用[独立入口](#default-and-independent-entries)时，可以不安装 `mermaid`。
+- 使用[表格](tables.md)、[图片](images.md)组件或[自定义语言预览](code-blocks.md?framework=mantine#custom-rendering-for-a-language)的工具栏时，另需安装 `@ai-markdown/styles`。
+
+<!-- /framework-tabs -->
+
+即使内容中没有公式，以上三种接入方式也都需要安装 KaTeX。
+
+<span id="standalone-packages"></span>
+<span id="standalone-plugins"></span>
+<span id="独立插件"></span>
+<span id="a-unified-pipeline"></span>
+<span id="unified-流水线"></span>
+
+### 独立包
+
+以下两个插件可单独用于 unified 流水线，不需要 React 或 Vue：
+
+```bash
+pnpm add @ai-markdown/rehype-katex katex@^0.19
+pnpm add @ai-markdown/remark-mark-highlight
+```
+
+[代码块组件](code-blocks.md)会自动检测未标注语言的代码。自行渲染代码时，可安装语言检测器并直接调用 [`detectLanguage(code)`](../../../../packages/code-language-detector/README.md#usage)。
+
+```bash
+pnpm add @ai-markdown/code-language-detector
+```
+
+<span id="peer-dependencies"></span>
+
+### 对等依赖
+
+| 对等依赖                                   | 声明者                                          | 版本范围                                         | 何时需要                                     |
+| ------------------------------------------ | ----------------------------------------------- | ------------------------------------------------ | -------------------------------------------- |
+| `react`、`react-dom`                       | React、Mantine                                  | `^19.0.0`                                        | 始终需要                                     |
+| `vue`                                      | Vue                                             | `^3.5.13`                                        | 始终需要                                     |
+| `katex`                                    | React、Vue、Mantine、core、engine、rehype-katex | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2 \|\| ^0.19.0` | 始终需要                                     |
+| `@ai-markdown/react`                       | Mantine                                         | 相同版本                                         | 始终需要                                     |
+| `@mantine/core`、`@mantine/code-highlight` | Mantine                                         | `^9.0.0`                                         | 始终需要                                     |
+| `@ai-markdown/styles`                      | React、Vue                                      | 相同版本                                         | 使用默认排版或可选组件时。Mantine 自带样式表 |
+| `mermaid`                                  | React、Vue、Mantine                             | `^12.4.1`                                        | 使用会加载 Mermaid 的入口时                  |
+| `highlight.js`                             | Mantine                                         | `^11.11.2`                                       | 使用 Mantine 的 highlight.js 适配器时        |
+
+<span id="optional-component-entries"></span>
+<span id="default-and-independent-entries"></span>
+<span id="默认入口与独立入口"></span>
+
+## 可选组件的导入路径
+
+| 导入路径                                                 | 内容                                | 需要 Mermaid   |
+| -------------------------------------------------------- | ----------------------------------- | -------------- |
+| `@ai-markdown/react/components/table`                    | 可复制和下载的表格                  | 否             |
+| `@ai-markdown/react/components/image`                    | 可预览的图片                        | 否             |
+| `@ai-markdown/react/components/code/plain`               | 不含图表的代码块                    | 否             |
+| `@ai-markdown/react/components/code/independent`         | 使用自选图表引擎的代码块            | 仅在自行传入时 |
+| `@ai-markdown/react/components/diagram`                  | 用于自定义图表视图的部件            | 仅在自行传入时 |
+| `@ai-markdown/react/components/code`                     | 支持 Mermaid 图表的代码块           | 是             |
+| `@ai-markdown/react/components`                          | 代码块、图片和表格                  | 是             |
+| `@ai-markdown/react-mantine`                             | Mantine 渲染组件                    | 是             |
+| `@ai-markdown/react-mantine/components`                  | Mantine 组件                        | 是             |
+| `@ai-markdown/react-mantine/independent`                 | 使用自选图表引擎的 Mantine 渲染组件 | 仅在自行传入时 |
+| `@ai-markdown/react-mantine/components/code/independent` | 使用自选图表引擎的 Mantine 代码块   | 仅在自行传入时 |
+
+- Vue 在 `@ai-markdown/vue` 下提供相同的路径。
+- “是”表示需要安装 `mermaid`。没有安装时，Vite 仍能完成构建，但显示图表时会提示“Diagram engine could not load.”；其他打包工具可能构建失败。
+- 这些入口不会自动加载样式。React 和 Vue 项目从 `@ai-markdown/styles` 导入所需的[样式表](../../../../packages/styles/README.md#css-entries)。
+- [Mantine](../../../../packages/styles/README.md#mantine-css) 使用 `@ai-markdown/react-mantine/styles.css`。使用表格、图片或自定义语言预览时，还需从 `@ai-markdown/styles` 导入对应的样式表。
+
+<span id="versions"></span>
+<span id="current-release"></span>
+<span id="check-your-version"></span>
+<span id="确认版本"></span>
+
+## 版本
+
+本指南针对 `3.13.3` 版本系列。该版本之后合并、尚未发布的改动见[未发布](release-highlights.md#unreleased)。
+
+省略版本号时，默认安装 npm 的 `latest` 版本。需要可复现的构建时，请固定版本并保留锁文件。对比已安装的版本与 npm 上的版本：
+
+```bash
+pnpm list "@ai-markdown/*"
+pnpm view @ai-markdown/vue dist-tags.latest peerDependencies
+```
+
+<span id="notes-for-vue"></span>
+<span id="published-release-and-main"></span>
+<span id="已发布版本与-main-分支"></span>
+<span id="已发布版本与主干"></span>
+
+### Vue 注意事项
+
+- **Vue 版本**：`3.13.2` 及更早版本也接受 Vue `^3.5.0`，但在 Vue 3.5.13 之前，卸载 `AIMarkdownSmoothStream` 可能抛出错误。请使用 3.5.13 或更高版本。
+- **包版本 `3.10.0`**：插件导入路径和主题 props 不同，参见[迁移](framework-transition.md#vue-adapter-migration)。
+
+<span id="upgrading"></span>
+<span id="upgrade-packages-together"></span>
+<span id="哪些包要一起升级"></span>
+
+### 升级
+
+```bash
+pnpm update --latest "@ai-markdown/*"
+```
+
+- **统一发布**：`styles`、`engine`、`core`、`react`、`vue` 和 `react-mantine` 使用同一版本号，已安装的包需要一起升级。
+- **独立版本**：`rehype-katex`、`remark-mark-highlight` 和 `code-language-detector` 可以单独升级。
+- 升级前请查看[版本更新](release-highlights.md)，次版本也可能需要调整代码。
 
 <span id="runtime-requirements"></span>
 
 ## 运行环境要求
 
-服务端与构建环境要求 Node `>=22.12.0`。CJS 产物通过 Node 的 `require(ESM)` 支持来加载 ESM 依赖；在更早的 Node 22 版本中可能会因 `ERR_REQUIRE_ESM` 报错失败。仓库贡献者请遵循 [`.nvmrc`](../../../../.nvmrc) 与 [`package.json`](../../../../package.json) 中指定的运行时版本。
+- **服务端与构建**：Node `>=22.12.0`。CommonJS 产物会加载 ESM 依赖，更早的版本可能报错 `ERR_REQUIRE_ESM`。
+- **浏览器**：参见 [React](../reference/react.md#compatibility) 和 [Vue](../reference/vue.md#compatibility)。
 
-React 适配器要求 React 与 React DOM 19。Vue 要求 `^3.5.0`；Mantine 集成基于 Mantine 9。下方的框架快速开始指南列出了各自所需的对等依赖与样式文件导入。KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。
-
-浏览器端 API 要求与水合边界请参阅 [React 兼容性](../reference/react.md#compatibility)与 [Vue 环境要求与依赖](../reference/vue.md#requirements-and-dependencies)。共享同一套解析逻辑并不意味着框架层面或浏览器行为完全一致。
-
-## React 19
-
-请遵循 [React 快速开始](react-quick-start.md)指南，获取安装步骤、所需样式文件以及一份完整的最小化示例。
-
-## Vue 3.5
-
-请遵循 [Vue 快速开始](vue-quick-start.md)指南，获取安装步骤、所需样式文件以及一份完整的最小化示例。
-
-<span id="react-with-mantine-9"></span>
-
-## React 与 Mantine 9
-
-请遵循 [Mantine 快速开始](react-mantine-quick-start.md)指南，获取安装步骤、所需样式文件以及一份完整的最小化示例。
-
+<span id="related-pages"></span>
+<span id="choose-your-next-task"></span>
 <span id="react-and-vue-api-differences"></span>
-
-## React 与 Vue 的 API 差异
-
-| 任务                       | React / React Mantine                                             | Vue                                                                    |
-| -------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 传入当前源文本             | `content={content}`                                               | `:content="content"`                                                   |
-| 声明生产端状态             | `streaming={streaming}`                                           | `:streaming="streaming"`                                               |
-| 选择引擎功能插件           | 从 `@ai-markdown/react/plugins` 导出的清单中选择                  | 从 `@ai-markdown/vue/plugins` 导出的清单中选择                         |
-| 替换 HTML 元素渲染         | `customComponents` 映射（React 组件）                             | `customComponents` 映射或具名元素插槽；插槽优先                        |
-| 读取元数据与流式状态       | `useAIMarkdownMetadata`、`useAIMarkdownState`                     | 同名组合式函数，也可使用元素 props 和插槽上下文                        |
-| 定制包装器样式             | `Typography`、`ExtraStyles`、`fontSize`、`variant`、`colorScheme` | `Typography`, `ExtraStyles`, `fontSize`, `variant`, `colorScheme`      |
-| 显示流式光标               | 通过 `streamingCursor={AIMarkdownStreamingCursor}` 显式启用       | 通过 `:streaming-cursor="AIMarkdownStreamingCursor"` 显式启用          |
-| 平滑流式展示               | `AIMarkdownSmoothStream`、接收当前配置对象的 Hooks                | `AIMarkdownSmoothStream`、接收实时 getter 的 setup 组合式函数          |
-| 平滑消息排队等待时显示界面 | 由应用自行渲染；`smoothWaiting` 只负责占位排队                    | 排队中的渲染器留空占位，等待提示由应用显示。                           |
-| 共享引用上下文             | 使用 React 的 `AIMarkdownDocuments` 并传入显式 `documentId`       | 使用 Vue 的 `AIMarkdownDocuments` 并传入显式 `document-id`             |
-| 保留孤立引用定义           | 渲染器 prop 与文档 Provider 策略                                  | 渲染器 prop（默认 `true`）与 `AIMarkdownDocuments` 策略（默认 `true`） |
-| 切换块级渲染缓存           | `blockMemo` prop                                                  | `blockMemo` prop                                                       |
-
-圆点和停顿圆环的动画由 `@ai-markdown/styles/cursor.css` 提供，未加载动画时两者仍然可见。`@ai-markdown/styles/markdown.css` 和 `@ai-markdown/react-mantine/styles.css` 都包含这些动画。
-
-两个适配器在客户端均默认启用增量解析，`enginePlugins`、`contentPreprocessors`、`sanitizeSchema` 和 `urlTransform` 的配置方式一致。配置未变化时，请保持数组和策略对象的引用稳定。传入 `enginePlugins` 会整体替换已启用的插件集合，请从插件清单中选择。
-
 <span id="streaming-input-and-document-boundaries"></span>
-
-## 流式输入与文档边界
-
-每次更新时，请向组件传入单个完整的当前累积字符串。由应用负责传输协议解码、数据分帧、取消以及重试；`streaming` 仅用于向渲染器通报生产端的运行状态，并不用于控制是否开启增量解析。
-
-关于生成完成检测与平滑文本呈现，请参阅[流式输入](streaming-input.md)；当单个逻辑文档需要有意跨多个渲染器共享引用时，请参阅[文档与引用](documents-and-references.md)。接下来可继续参考 [React 聊天示例](streaming-chat-example.md)或 [Vue 流式指南](vue-streaming.md)。
-
 <span id="run-the-examples-in-this-repository"></span>
+<span id="接下来做什么"></span>
+<span id="react-与-vue-的-api-差异"></span>
+<span id="流式输入与文档边界"></span>
+<span id="运行本仓库中的示例"></span>
 
-## 运行本仓库中的示例
+## 相关文档
 
-```bash
-pnpm install --frozen-lockfile
-pnpm storybook
-```
-
-Storybook 导航页运行在 6006 端口，React 示例运行在 6007 端口，Vue 示例运行在 6008 端口。本地开发时可直接解析工作区源码与样式，无需预先执行包构建。运行 `pnpm storybook:react` 或 `pnpm storybook:vue` 可单独启动对应的框架目录。静态构建则会使用公开包导出并优先构建依赖包。
-
-公开包位于 `packages/*` 目录下。`apps/storybook-*` 应用、`tooling/storybook-kit`、基准语料集、benchmarks 以及归档原型均属于私有工作区。相关构建与校验命令请参阅[交互式示例](storybook.md)与[开发命令](development-commands.md)。
+- [流式聊天](chat.md)与[流式输入](streaming-input.md)
+- [React 与 Vue 的差异](api-conventions.md#react-and-vue-differences)
+- [验证与实测](verification.md)
+- 本仓库的[开发命令](development-commands.md)

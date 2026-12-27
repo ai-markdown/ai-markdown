@@ -83,10 +83,25 @@ describe('splice equivalence — corpora × plugin catalog', () => {
 // mechanism notes.
 
 describe('splice equivalence — fuzz-found regressions', () => {
+  // State sessions, seed 390495917. The opener belongs to the quote. The
+  // stray closer outside it disappears, leaving a real newline after "body".
+  test.each(['', 'a'])('dropped HTML closer after a raw literal, initial tail %j', (tail) => {
+    const prefix = '><details>\n<summary>t</summary>\nbody\n</details>\n\n';
+    // Start either before the separator exists or after it has already
+    // merged into the text. Check the next boundary as well as this one.
+    const frames = [tail, 'ab', 'abc\n\nnext', 'abc\n\nnext line'].map((suffix) => prefix + suffix);
+    for (const config of CATALOG) {
+      const stats = assertStreamEquivalence('dropped closer after literal', frames, config);
+      if (config === CATALOG[0]) expect(stats.incrementalFrames).toBe(frames.length - 1);
+    }
+  });
+
   test.each([
     '<div>\n\n</div>',
     '<div>\n\n<!-- comment -->\n\n</div>',
     '<details><summary>text</summary>\n\n</details>',
+    // The wrapper is the SECOND output of its paragraph, after the `<p>`.
+    'text <details>\n</details>',
   ])('positionless math after an HTML container: %s', (prefix) => {
     for (const body of ['$$\na\n$$', '$$\na\n$$\n\n$$\nb\n$$', '```math\na\n```']) {
       const text = prefix + '\n\n' + body + '\n\nmore text';
@@ -399,6 +414,19 @@ describe('splice equivalence — fuzz-found regressions', () => {
     // again. Only html-block output can own a trailing literal.
     ['review-p3-stray-end-tag-remnant-dup', 'a\n\n</t>\na\n\n>', [1], 0],
     ['review-p3-stray-end-tag-remnant-dup-defaults', 'a\n\n</t>\na\n\n>', [1], 1],
+    // The remnant reads like the end of the frozen block's own `</div>`.
+    [
+      'stray-end-tag-remnant-reads-like-the-block-end-0',
+      'p\n\n<div>\nx\n</div>\n\n</div>div>\nw\n\nq\n',
+      [29, 5, 1],
+      0,
+    ],
+    [
+      'stray-end-tag-remnant-reads-like-the-block-end-1',
+      'p\n\n<div>\nx\n</div>\n\n</div>div>\nw\n\nq\n',
+      [29, 5, 1],
+      1,
+    ],
     // Join side of the same class: the tail STARTS with the dropped-tag
     // block, so its remnant must merge with the seam separator (fuzz, after
     // the `</t>\ntext` generator shape landed).
@@ -647,6 +675,22 @@ describe('splice equivalence — adversarial fixtures', () => {
     // A3's container-nested def degrades to full parses by design, so the
     // anti-vacuity floor is the corner family's aggregate.
     expect(incremental).toBeGreaterThan(0);
+  });
+
+  test('a stripped script is not the text of a dropped end tag below it', () => {
+    const start = '<div></div><script>\nabc\n</script>\n\n</div>abc';
+    for (const config of [BASELINE, ALL_ON])
+      assertStreamEquivalence('script', [start, `${start}\nw\n\nq`, `${start}\nw\n\nq\n\nr`], config, {
+        minIncrementalFrames: 0,
+      });
+  });
+
+  test('text behind a comment after an html block keeps splicing', () => {
+    for (const lead of ['<div>\nx\n</div><!-- c -->plain', '<div>\nx\n</div></b>plain', '<div>\nx\n</div>2 < 3 > 1']) {
+      const payload = `${lead}\n\n${'paragraph\n\n'.repeat(12)}`;
+      const stats = assertStreamEquivalence(lead, chunkSnapshots(payload, 11), BASELINE);
+      expect(stats.incrementalFrames).toBeGreaterThan(stats.frames / 2);
+    }
   });
 
   test('code-span masking corners: intra-line spans splice, cross-line spans over-block', () => {
@@ -977,6 +1021,27 @@ describe('splice equivalence — adversarial fixtures', () => {
       }
       expect(incremental, payload).toBeGreaterThan(0);
     }
+  });
+
+  test('a tag in indented code opens nothing that a later end tag could close', () => {
+    for (const payload of [
+      '\t<details>\n\n<div>t</div>\nbody\n</details>\n\n> quote\n\nlast para\n',
+      'w\n\n    <details>\n\n<div>t</div>\nbody\n</details>\n\n> quote\n\nlast para\n',
+    ])
+      for (const config of [BASELINE, ALL_ON])
+        assertStreamEquivalence(payload, chunkSnapshots(payload, 1), config, { minIncrementalFrames: 0 });
+  });
+
+  test('a formula that a stray `</p>` leaves at the root belongs to the block above it', () => {
+    // It has no position; read as output of the next block it was lost.
+    for (const payload of [
+      'w </p> `x`$$x_i$$\n\nw\n\nlast para\n',
+      'w </p> [l](/u)$$x_i$$\n\nw\n\nlast para\n',
+      'w </p> `c d`\n$$x_i$$\n\n# h\n\nlast para\n',
+      'w </p>\\\n$$x_i$$\n\n# h\n\nlast para\n',
+    ])
+      for (const config of [BASELINE, ALL_ON])
+        assertStreamEquivalence(payload, chunkSnapshots(payload, 1), config, { minIncrementalFrames: 0 });
   });
 
   test('2026-08-19 review r2 P1-3: parse5 bogus comments (`<!` / `</` + non-letter) eat to the next `>`', () => {
@@ -1694,5 +1759,36 @@ describe('splice equivalence — constructs that vanish at PARSE5 time (release-
       expect(isExactSanitizeStrippedConstruct('<!-- a --!> b -->')).toBe(false);
       expect(isExactSanitizeStrippedConstruct('<!-- a --> b --!>')).toBe(false);
     });
+  });
+});
+
+describe('blocks cut short by a line outside their container, and code that looks like markup', () => {
+  const TAIL = '\n\nend\n\n\nlast\n\nmore\n';
+  test.each([
+    // The last fence line leaves the item and opens a block to the end.
+    '- a\n  ```\n  x\n```',
+    '1. a\n\n   ```js\n   x\n```',
+    '- a\n  ```\nx\n  ```',
+    '- a\n  $$\n  x\n$$',
+    '- a\n\n\n   <script>\n <pre>\n</script>',
+    // The closing tag is code and closes nothing.
+    '<div>\n\n    <p>x</p>\n\n    </div>',
+    '<details>\n\n- ```\n   </details>',
+    '<div>\n\n> ```\n> </div>\n> ```',
+    '<div>\n\n- a\n  - b\n    ```\n    </div>\n    ```',
+    '<div>\n\n- a\n    ~~~\n  </div>\n    ~~~',
+    '<div>\n\n>     </div>',
+    // The quote's own end tag is the one parse5 drops.
+    '<div>\n\n> </div>',
+    // The definition's end depends on the container that closed it.
+    '[^a]: note\n\n      > ```\n> q',
+    '[^a]: note\n      > ```\n1. b\n      ```',
+  ])('%j', (block) => {
+    const doc = `intro\n\n${block}${TAIL}`;
+    const lines = [...doc.matchAll(/\n/g)].map((match) => doc.slice(0, match.index + 1));
+    for (const config of CATALOG) {
+      assertStreamEquivalence(block, lines, config, { minIncrementalFrames: 0 });
+      assertStreamEquivalence(block, chunkSnapshots(doc, 7), config, { minIncrementalFrames: 0 });
+    }
   });
 });

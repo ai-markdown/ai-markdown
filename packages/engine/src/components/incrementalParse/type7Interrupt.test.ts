@@ -227,22 +227,20 @@ describe('type-7 interrupt: prevLineOpenContent vs micromark', () => {
     expect(computeFreezeBoundary(doc, OPTS).boundary).toBe(0);
   });
 
-  test('the sticky marker survives a pipe-less row — DIRECT flip pin (the type-7 sticky-residue fix)', () => {
-    // The discriminating shape the soak counterexample above is NOT: that
-    // one poisons for several independent reasons (CR line endings, the
-    // quoted `>` on the tag line, math), so reverting the stickiness leaves
-    // its boundary at 0 and the pin never moves. Here the ONLY thing
-    // holding the boundary down is `tableMaybeOpen` surviving the pipe-less
-    // continuation row: `row continuation prose` is still a table ROW to
-    // micromark, so type 7 opens at `<br/>` while the content model reads
-    // an open paragraph and refuses. Under the per-line design that preceded
-    // the type-7 sticky-residue fix
-    // ("did THIS line hold a pipe") the marker cleared on the pipe-less row
-    // and the boundary rose to 88 — freezing across the undecidable line.
-    const doc =
-      '| a | b |\n| - | - |\n| 1 | 2 |\nrow continuation prose\n<br/>\ncontent\n\ntail one\n\ntail two\n\nend\n';
-    expect(computeFreezeBoundary(doc, OPTS).boundary).toBe(0);
-  });
+  test('nothing freezes past a tag line below the rows of a table', () => {
+    // `row continuation prose` is a table row, so an html block opens at
+    // `<br/>`, while the content model reads an open paragraph and refuses.
+    // The marker of the table survives a row without a pipe, and the delimiter
+    // row alone tells of a table that has none.
+    const tail = '<br/>\n~~~\n\ntail one\n\n~~~\n\ntail two\n\nend\n';
+    for (const start of ['| a | b |\n| - | - |\n| 1 | 2 |\nrow continuation prose\n', 'a\n:-\nrow\n', 'a\n:- | -\n']) {
+      const doc = start + tail;
+      expect(computeFreezeBoundary(doc, OPTS).boundary).toBe(0);
+      assertStreamEquivalence('type 7 below a table', scheduleSnapshots(doc, [1]), CATALOG[0], {
+        minIncrementalFrames: 0,
+      });
+    }
+  }, 30_000);
 
   test('a refused tag line after a pipe line poisons the phase (sticky over-block)', () => {
     // `| a | b |` may be a table row (type 7 would open) or a paragraph

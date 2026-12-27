@@ -7,47 +7,38 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/core)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-为 ai-markdown 适配器提供与框架无关的编排能力，与 React 和 Vue 适配器同属一个统一版本发布。它提供流水线会话、块规划、跨 chunk 贡献、聚合脚注树以及流式协调能力。应用程序安装 `@ai-markdown/react` 或 `@ai-markdown/vue`；适配器开发者可直接安装 `@ai-markdown/core` 与 `@ai-markdown/engine`。
+Core 提供解析会话、块规划和组件工具，不依赖 UI 框架。
 
-KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。
+- **会话**：解析持续增长的文本，保存单个分段的状态。
+- **块规划**：提供稳定的 key，复用没有变化的块。
+- **分段渲染**：多个分段共享脚注和引用，并按顺序显示。
+- **组件逻辑**：不依赖框架的代码块、表格、图片和图表逻辑。
 
-本包在旧版 v2.14.1 发布中为私有运行时。在当前版本中，它已成为两个框架适配器的实际外部依赖项，并具有显式的公开导出列表。旧版 `@ai-react-markdown/core` React 包对应于 `@ai-markdown/react`，而非本包。详情请参阅[迁移指南](https://ai-markdown.github.io/docs/guides/framework-transition/)。公开契约自 3.0.0 起遵循语义化版本规范；请保持共享包处于完全相同的统一版本号。
+`@ai-markdown/react` 和 `@ai-markdown/vue` 都已依赖本包。[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)或从 `@ai-markdown/core/components` 导入组件工具时，请将 `@ai-markdown/core` 加入项目的直接依赖。如果处理 Markdown 时不需要会话，使用 [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) 就够了。
 
-<span id="responsibility-and-dependency-direction"></span>
+<span id="install"></span>
+<span id="install-and-choose-an-entry"></span>
+<span id="安装与选择入口"></span>
 
-## 职责与依赖方向
+## 安装
 
-```text
-@ai-markdown/react-mantine → @ai-markdown/react (peer)
-@ai-markdown/react         → @ai-markdown/core + @ai-markdown/engine
-@ai-markdown/vue           → @ai-markdown/core + @ai-markdown/engine
-@ai-markdown/core          → @ai-markdown/engine
+只用 [CSV 导出等组件工具](https://ai-markdown.github.io/docs/guides/engine-and-core/#export-csv)时，安装 `@ai-markdown/core` 和 `katex` 即可。[流式示例](https://ai-markdown.github.io/docs/guides/engine-and-core/#stream-a-message)还直接导入了 Engine，需要安装下面三个包。
+
+```bash
+pnpm add @ai-markdown/core @ai-markdown/engine katex
 ```
 
-适配器也可以直接使用 engine 原语。共享 core 不会重复复制 engine 的公开 barrel 导出，也不会仅仅为了重命名而包装每个 engine 函数。它负责原本需要复制到另一个框架适配器中的可复用编排逻辑。
+- core 与 engine 的版本必须相同。
+- KaTeX 是必需的对等依赖，只在显示公式时才需要导入它的样式表。
+- `@ai-react-markdown/core` 是另一个旧包，由 `@ai-markdown/react` 取代。参见[迁移](https://ai-markdown.github.io/docs/guides/framework-transition/)。
 
-| 模块                         | 职责定位                                                                                                                                          | 状态归属                         |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `coordinationPreparation.ts` | 推导幻影目标，选取协调/孤立处理器与提取策略，构建贡献失效元组                                                                                     | 纯决策函数；先前快照归属于调用方 |
-| `pipelineSession.ts`         | 合并协调解析选项，追加受保护的幻影后缀，选择全量/增量解析，重置失效状态，在出错时回退到全量解析，或仅在遇到 engine 的原始深度错误时回退到纯文本帧 | 每个渲染的 chunk 对应一个会话    |
-| `blockPlan.ts`               | 将转换后的 HAST 与源码 MDAST 进行关联，生成稳定 key，分类引用依赖与被吞没的 HTML，计算注册表指纹                                                  | 基于传入的语法树与注册表的纯函数 |
-| `blockPlanner.ts`            | 复用符合条件的保留前缀规划，同时保留整篇文档的引用上下文                                                                                          | 每个渲染的 chunk 对应一个规划器  |
-| `contribution.ts`            | 比对源码与策略指纹，提取转换后的定义正文，发布发生变更的已提交贡献                                                                                | 每个挂载的 chunk 对应一个发布器  |
-| `aggregateFootnotes.ts`      | 将文档的有序脚注与引用反向链接组装为 HAST                                                                                                         | 返回的语法树归属于调用方         |
-| `documentRendering.ts`       | 按当前文档解析脚注标记、链接及图片引用                                                                                                            | URL 已处理，直接转换返回的元素   |
-| `cloneHastForRender.ts`      | 在渲染时发生修改之前，克隆 node/children/properties/data 与原始 URL 容器                                                                          | 返回的克隆对象归属于调用方       |
-| `smoothCoordinator.ts`       | 编排 chunk 展现顺序，维持完成状态粘滞性，延迟清理并合并通知                                                                                       | 每个逻辑文档对应一个协调器       |
-| `tailSignal.ts`              | 对渲染在脚注内部或作为不可见链接定义的源码尾部进行分类识别                                                                                        | 基于 MDAST 的纯函数              |
-
-engine 依然负责语法解析、预处理、插件链、扫描器、增量解析算法、注册表存储/索引、引用解析以及 URL 策略原语。共享 core 使用这些算法来实现可复用的渲染决策。
-
-框架适配器保留组件构建与生命周期集成职责。React 保留 `ReactNode` 缓存、Context、Effect、`useSyncExternalStore`、注册生命周期、溯源凭据分配、最终元素转换以及 DOM 光标测量。`@ai-markdown/core/components` 为两个适配器提供光标几何尺寸计算、停顿期限和状态判断。共享 core 的根模块不依赖 React、Vue、Svelte 或 DOM。其生产源码在不引入 DOM 类型库的环境下通过类型检查。Node 类型仅为跨宿主原语（如 `queueMicrotask`）提供类型声明，不会引入 Node 运行时依赖。
-
+<span id="usage"></span>
 <span id="a-pipeline-session-is-local-to-one-consumer"></span>
+<span id="每个渲染的-chunk-独立持有解析会话"></span>
 
-## 每个渲染的 chunk 独立持有解析会话
+## 用法
 
-为一个渲染的逻辑 chunk 创建一次会话。将预处理后的累积内容、稳定的插件数组以及当前的协调事实传入 `parse`。返回结果包含 MDAST 与 HAST，不包含任何框架特定的节点。
+每个分段创建一个会话和一个规划器。每次更新都传入目前收到的全文：
 
 ```ts
 import { createBlockPlanner, createPipelineSession } from '@ai-markdown/core';
@@ -55,16 +46,18 @@ import {
   buildCoreRemarkPlugins,
   buildCoreRehypePlugins,
   buildCoreRemarkRehypeOptions,
+  defaultEnginePlugins,
+  preprocessAIMDContent,
   sanitizeSchema,
 } from '@ai-markdown/engine';
 
 const pipeline = createPipelineSession();
 const planBlocks = createBlockPlanner();
-const remarkPlugins = buildCoreRemarkPlugins([]);
+const remarkPlugins = buildCoreRemarkPlugins(defaultEnginePlugins);
 const rehypePlugins = buildCoreRehypePlugins(sanitizeSchema, 'example-');
-const remarkRehypeOptions = buildCoreRemarkRehypeOptions(false);
+const remarkRehypeOptions = buildCoreRemarkRehypeOptions(true);
 const targetPhantoms = { missingFootnotes: new Set<string>(), missingLinks: new Set<string>() };
-const content = 'A **framework-neutral** frame.';
+const content = preprocessAIMDContent('A **framework-neutral** frame.');
 
 const trees = pipeline.parse({
   content,
@@ -75,92 +68,239 @@ const trees = pipeline.parse({
   preserveForBodyHarvest: false,
   documentId: 'example',
   provenance: 'standalone-example',
-  incrementalParse: false,
-  defListEnabled: false,
+  incrementalParse: true,
+  defListEnabled: true,
+  gfmTaskListItems: true,
+  mathFlow: true,
 });
 const blocks = planBlocks(trees.mdast, trees.hast, content);
-// 用宿主渲染器转换 blocks.plan；以 item.key 作为同级节点的身份标识。
+// blocks.plan lists the blocks to render. Use item.key as the sibling key.
 ```
 
-这是使用公开相关包入口的独立示例。一个参与跨 chunk 协调的适配器必须获取每实例独立的溯源凭据，将同一凭据传给 engine 的验证器和协调处理器，推导实际的幻影目标，并在注册期间保留定义正文。示例中的常量凭据不适用于协调路径。
+结果包含 MDAST、HAST 和块规划，不包含框架节点。
 
-宿主环境为单次服务端渲染选用 `incrementalParse: false`。共享 core 不会检查 `window` 对象来推断宿主环境。在非增量帧之后，后续的增量帧会从全新的初始状态开始。当宿主环境因渲染策略发生变更而使保留的解析状态失效时，调用 `reset()`。解析输入的同一性也会通过 engine 的依赖项 key 进行检查；幻影后缀的变更始终作为尾部输入处理，不会使所有已保留的源文本失效。
+- 共享文档中，每个分段要有自己的 `provenance` 值，并把同一个值传给 engine 的标签校验插件和处理函数。
+- 会话返回的语法树只供读取。需要修改 HAST 时，先用 `cloneHastForRender` 复制。
+- 语法树保持不变时，`createBlockPlanner` 可复用已有规划。如果要原地修改自己持有的树，每次更新都调用 `buildBlocks`。
+- 不要在分段或服务端请求之间共享会话或规划器。
 
-增量解析失败会在重试完整流水线之前清空已保留的状态。完整流水线只有一种降级输出：当 engine 的原生 HTML 处理步骤报告 `EngineRawHtmlDepthError`（元素嵌套深度超过 engine 的限制 `RAW_HTML_MAX_DEPTH`，数百个嵌套原生 `<div>` 标签即可触发）时，会话会在开发构建中记录该错误，并将该帧渲染为一个覆盖完整源码位置的转义纯文本段落，这样一条恶意消息就不会导致整个宿主界面崩溃；下一帧将正常解析。这种应急降级呈现的是转义文本，而不是陈旧的旧帧。完整流水线抛出的任何其他异常都会直接向上传递给宿主，包括非该溢出的 `RangeError` 以及由宿主传入的 remark/rehype 插件或处理器抛出的异常：这些属于应暴露的代码缺陷，不应降级为纯文本渲染，且该回退机制不能替代适配器代码外层的错误边界（Error Boundary）。每个会话与规划器都是可变且局部的计算状态：切勿跨独立的 chunk 或并发执行的使用方共享同一个实例。
+<span id="import-paths"></span>
 
-<span id="shared-preparation-decisions"></span>
+## 导入路径
 
-## 共享的准备决策
+| 导入路径                       | 内容                               |
+| ------------------------------ | ---------------------------------- |
+| `@ai-markdown/core`            | 会话、块规划和协调                 |
+| `@ai-markdown/core/components` | 代码块、表格、图片和图表组件的逻辑 |
 
-`coordinationPreparation.ts` 包含 React 适配器与 [Vue 适配器](../vue/README.md) 共同使用的规则：
+<span id="parse-options"></span>
 
-- `derivePhantomTargets({ content, ownLabels, labels }, previous?)` 排除本地拥有的定义，然后将规范化后的源码与外部标签进行比对。脚注与链接命名空间保持独立。如果不存在候选标签，则跳过源码规范化；如果结果集合与 `previous` 相同，则返回同一对象。比对逻辑保留了旧版的子串高估算法，并非新增的 Markdown 引用解析器。
-- `deriveCoordinationPolicy({ coordinated, registered, preserveOrphanReferences }, previous?)` 选取全部协调处理器、仅孤立脚注处理器，或常规的单机独立行为。只要完成注册，即使禁用了可见孤立项渲染，也会开启正文提取。仅变更提取策略会保持处理器引用同一性。宿主环境在调用此函数前应先解析容器的任何覆盖项。
-- `buildContributionChain(inputs)` 显式声明策略依赖项：remark/rehype 数组、remark-rehype 选项、处理器、正文提取策略、防污染前缀、文档 ID 与溯源标识。源码、幻影集合、注册表与符号仍属于发布器自身的指纹输入。
+## `parse` 选项
 
-这些函数不会执行注册、订阅、发布或修改传入的快照数据。请将标签集合与返回的对象视为不可变对象；仅在来自同一个逻辑使用方时才传入先前的结果。React 在 ref 中保留先前快照并配合记忆化；Vue 在计算属性中使用局部变量。当源内容被替换或保留的渲染被丢弃时，engine 与规划器仍能保证计算的正确性。
+| 选项                                                    | 类型                                                           | 说明                                                                                                                         |
+| ------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `content`                                               | `string`                                                       | 预处理后的完整文本                                                                                                           |
+| `targetPhantoms`                                        | `{ missingFootnotes: Set<string>; missingLinks: Set<string> }` | 本段可能用到、仅在其他分段中定义的标签                                                                                       |
+| `remarkPlugins`、`rehypePlugins`、`remarkRehypeOptions` | -                                                              | 处理流水线，各次更新之间保持同一对象                                                                                         |
+| `handlers`                                              | -                                                              | 跨分段引用的处理函数                                                                                                         |
+| `preserveForBodyHarvest`                                | `boolean`                                                      | 保留脚注定义，以便发布                                                                                                       |
+| `documentId`                                            | `string`                                                       | 文档 ID                                                                                                                      |
+| `provenance`                                            | `string`                                                       | 标记由此会话创建的占位元素                                                                                                   |
+| `incrementalParse`                                      | `boolean \| 'conservative'`                                    | 遇到尚无定义的引用时，`true` 可继续复用后面的文本，`'conservative'` 只复用到该引用之前。`false` 每次完整解析，适合一次性 SSR |
+| `defListEnabled`                                        | `boolean`                                                      | 是否启用定义列表插件                                                                                                         |
+| `gfmTaskListItems`、`mathFlow`                          | `boolean`                                                      | 流水线支持的语法，参见 [engine 选项](https://ai-markdown.github.io/docs/engine/#owning-incremental-state)                    |
+| `measure`                                               | `(stage, run) => result`                                       | 可选的计时函数。调用 `run()` 并返回其结果                                                                                    |
 
-已发布的 [Vue 适配器](../vue/README.md) 在其组件生命周期中采用了这些决策，同时避免将 AST/注册表对象放入深层响应式代理中。它提供 SSR、水合、插槽、共享排版以及光标支持，并在 Chromium、Firefox 与 WebKit 下通过了功能适配器检查，在 Chromium 下通过了强制 GC 生命周期检查。早期的私有原型已归档在 `prototypes/` 目录下，不再是应用入口。
+<span id="reset-and-errors"></span>
 
-<span id="preparation-and-commit-have-different-effects"></span>
+### 重置与错误
 
-## 准备阶段与提交阶段具有不同的作用
+插件或其他渲染设置变化时，调用 `pipeline.reset()`。
 
-解析、规划以及构建贡献会话的操作不会注册 chunk，也不会发布文档事实。宿主环境在其 commit/生命周期阶段注册 chunk，获得一个 Symbol 凭据，并且仅对已提交且其 Symbol 归属于当前注册表的渲染调用 `createContributionSession().commit(options)`。
+- **增量解析失败**：会话清空状态，重新解析完整文本。
+- **原始 HTML 嵌套过深**：本次更新显示为一个纯文本段落，下一次更新恢复正常解析。
+- **其他错误**：向调用方抛出，包括自定义插件的错误。
 
-在 React 中，`useRegistryContribution` 管理一个会话并在 Effect 中调用 `commit`。注册 Symbol 与其注册表成对绑定；切换文档不会短暂使用旧文档的 Symbol 发布新帧。SSR 不运行该 Effect，因此保留了局部脚注语义。其他适配器必须自行提供等价的生命周期保证。
-
-贡献指纹覆盖了有序引用、定义源、原始链接目标、拥有的标签集合、幻影目标集合以及解析策略的标识元组。源码相同但插件改变不属于等价贡献。源码相同但定义正文中的幻影得到解决同样不属于等价贡献。只有指纹或策略发生变化时，才会触发开销较大的流水线后 HAST 正文提取。
-
-发布器在贡献阶段不会对链接 URL 进行安全清洗：每个使用元素根据自身策略应用最终的 URL 策略。提取的脚注正文保留插件输出结果。`buildAggregateTree` 在追加反向链接前克隆结构容器，因此组装过程不会修改注册表拥有的正文。克隆操作会复制 `data` 及其 `originalUrls` 容器，同时共享 `position`、其他嵌套插件数据以及各个属性值；它不是供使用端随意修改的无限制深拷贝。
-
-清理工作同样属于宿主的职责。在 chunk 卸载时，释放其注册表注册信息与平滑协调器插槽。协调器将移除操作延迟到微任务中，以便连续的清理/重新注册操作能够恢复同一插槽而无需重新排序。在注册期间，完成状态具有粘滞性；进度心跳不会在每个展开帧上通知所有订阅者。
-
+<span id="reuse-rendered-blocks"></span>
 <span id="planning-and-rendering-contracts"></span>
+<span id="块规划与渲染契约"></span>
 
-## 块规划与渲染契约
+## 复用已渲染的块
 
-块规划基于 HAST 子节点进行，因为转换过程可能会丢弃或重新组合源码节点。每个规划项拥有一个中立的 `key` 以及类型标识：`block`、`inline` 或 `synthetic`。块包含源码范围、行列位置、依赖标签以及可选的被吞没 HTML 摘要。规划器的 key 代表同级节点的身份标识；它们本身不足以验证缓存输出的有效性。
+`reuseBlocks` 复用未变化的 `block` 项。空白等 `inline` 项每次更新都会渲染，本地脚注区（`synthetic`）单独缓存。
 
-渲染器还必须对比相同源码分桶内的出现序号、依赖指纹、位置、HTML 摘要、`foreignCtx`（由 `hastShape` 得出的块输出形状：包含每个节点及其位置和属性，不含 `data`，URL 取渲染器 URL 转换之前的原值；parse5 和 mdast 对一个块的处理结果还取决于前面的原始 HTML、从前面的块复制进来的格式元素，以及由方括号标签展平而来的图片 alt 文本）以及剥离被吞没的局部脚注小节的决策。依赖指纹在协调模式下是注册表指纹；单独渲染时，只依赖引用的块使用 `referenceCtx`（所引用链接定义的 url 与 title，取自规划结果的 `linkDefinitions`；以及块的 `footnotePrefix`，即它之前的脚注引用与脚注定义），其余块使用 `globalCtx`。指纹须每帧重新计算：增量规划器会沿用块信息，但定义可能已经改变。单独渲染时，合成的脚注小节以 `globalCtx` 加上它的 `hastShape` 作为键。`createBlockPlanner` 创建的规划器按元素缓存形状，因此传给它的树此后不得原地修改（渲染器的 URL 转换除外）；调用方自行持有并会修改的树请改用 `buildBlocks`。React 适配器将此缓存保留在 `packages/react/src/components/blockMemo.ts` 中。它会原子化替换上一帧的缓存，从而使被移除的块释放其对应的节点。如果将该缓存完整移入 core，会暴露 React 专属的数据，而无法建立有价值的跨框架契约。
-
-保留前缀规划器仅复用经过身份证明的符合条件的节点。它在原生 HTML 与定义周围保留全量规划，并在规划跟在带有引用的保留块之后的尾部内容时，保留整篇文档的引用上下文。这并不意味着每次追加内容的开销都严格等于追加的字符数量：顶层遍历与引用上下文处理仍然可能会随文档规模发生变化。
-
-<span id="footnotes-before-document-registration"></span>
-
-## 文档注册前的脚注
-
-多个分块共享文档前缀、仍分别渲染本地脚注区时，可调用 `scopeLocalFootnotes(tree, clobberPrefix, chunkId, accessibilityLabels?)`。服务端渲染和首次水合都属于这种情况。每个分块应使用独立且在水合前后保持一致的 ID，同一文档的分块传入相同的可选无障碍文案。
-
-用返回的 `prefix` 渲染返回的 `tree`。该函数会一起调整生成的脚注 ID、引用链接与返回链接。如果没有本地脚注目标，则返回原树和原前缀。保留原树用于注册。文档接管公共脚注区后，公共脚注区使用文档前缀。
-
-<span id="build-and-validation"></span>
-
-## 构建与验证
+接着[用法](#usage)中的示例，把渲染结果转换为 HTML。
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm build
-pnpm --filter @ai-markdown/core typecheck
-pnpm --filter @ai-markdown/core test
-pnpm test:core-contracts
-pnpm preflight
+pnpm add hast-util-to-html
 ```
 
-在运行分发测试之前必须先完成构建：测试会在独立的 Node 进程中加载真实的 ESM/CJS 生产与开发环境文件，禁止传递解析 UI 框架，并在无浏览器全局变量的环境下执行解析。其他测试将检查会话输出与独立的 engine 完整流水线的一致性，测试重置/回退分支，验证显式贡献时机，并检查聚合正文的不可变性。既有的 React 测试仍会验证适配器的委托、记忆化、逐字节等价性、协调机制及浏览器行为。
+3.13.2 及更早版本没有 `createBlockCache` 和 `reuseBlocks`。这些版本只需导入下例中的 `toHtml`，用 `blocks.plan.map(({ key, el }) => ({ key, node: toHtml(el) }))` 逐项渲染，不使用缓存。
 
-专用的 `test:core-contracts` 验证门禁会构建 core 及其工作区依赖项，检查其类型，并独立于 React/Vue 运行所有 core 测试。它在 preflight、专用 CI 任务以及发布工作流中均会执行。纯规划器、协调器、尾部信号与块规划测试与 core 存放在一起；React 保留渲染器/缓存集成测试。固定随机种子序列会将保留的流水线/规划与贡献状态与全量重建结果进行对比，并将协调器生命周期与独立的参考模型进行比对。有关模块映射表、固定预算、重放命令与局限性，请参阅 [core 测试](https://ai-markdown.github.io/docs/guides/core-testing/)。
+```ts
+import { createBlockCache, reuseBlocks } from '@ai-markdown/core';
+import { toHtml } from 'hast-util-to-html';
 
-`assert-boundary.mjs` 检查公开相关包标识、允许的生产依赖、源码导入方向以及折叠的环境门禁。React 分发防护要求引入外部 core 与 engine。core 的类型声明不得暴露 `RegistryInternal`、`SmoothCoordinatorInternal` 或私有的引用计数/订阅者容器。
+let cache = createBlockCache<string>();
 
-统一版本发布包含相同版本的 styles/engine/core/react/react-mantine/vue。Vue 使用相同的共享契约；有关稳定签名以及从 beta.1 迁移的说明，请参阅 [API 契约](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/)。core 通过 `workspace:*` 依赖 engine，在发布的包清单中该项会被替换为精确的统一版本号。ESM 与 CJS 均提供生产与开发入口；每次构建会单独折叠环境门禁。core 不包含 `use client` 指令，也不内联第二份 engine 实现。
+const result = reuseBlocks(cache, blocks, null, (node) => toHtml(node));
+cache = result.cache;
+// result.rendered → [{ key, node: '<p>A <strong>framework-neutral</strong> frame.</p>' }]
+```
+
+- 共享文档挂载后，第三个参数传 `{ registry, sym, clobberPrefix }`。独立渲染、SSR 和首次水合时传 `null`。
+- 用返回的缓存替换原来的缓存，以便释放已移除的块。
+- 插件、注册表、分段的 symbol、孤立引用策略或 URL 策略等渲染选项变化时，改用新的缓存。
+- key 只用于区分同级节点，key 相同不代表输出相同。
+- 内容含有 URL 时，先[在副本上应用 `buildTransform`](https://ai-markdown.github.io/docs/guides/building-an-adapter/#begin-with-a-standalone-parse-session)，再转换为 HTML。
+
+原始 HTML 和定义会重新完整规划，因此单次更新的开销仍可能随文档增长。参见[增量渲染](https://ai-markdown.github.io/docs/guides/incremental-rendering/#what-invalidates-a-block)。
+
+<span id="shared-documents"></span>
+<span id="preparation-and-commit-have-different-effects"></span>
+<span id="准备阶段与提交阶段具有不同的作用"></span>
+
+## 共享文档
+
+每次渲染时，预处理文本，确定缺少的标签和策略，然后解析、规划并转换为框架节点。这些操作不改变共享状态。服务端渲染或宿主放弃本次渲染时，到此结束。
+
+1. **挂载**：调用一次 `registerChunk`，保存返回的 `sym`，订阅注册表，再用 `createContributionSession()` 创建发布会话 `publisher`。
+2. **提交**：每次提交渲染结果时，用同一个 `sym` 调用 `publisher.commit`。如果标签有变化，先调用 `registry.contributeLabels`。
+3. **卸载或切换文档**：取消订阅，调用 `releaseSymbol(chunkId)`，并释放占用的队列位置。
+
+完整示例参见[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/#add-coordination-at-the-host-lifecycle-boundary)。
+
+<span id="preparation"></span>
+<span id="shared-preparation-decisions"></span>
+<span id="共享的准备决策"></span>
+
+### 准备阶段
+
+| 函数                         | 结果                                                        |
+| ---------------------------- | ----------------------------------------------------------- |
+| `derivePhantomTargets()`     | 本段文本可能用到、由其他分段定义的标签                      |
+| `deriveCoordinationPolicy()` | `coordinated`、`orphan` 或 `standalone`，以及对应的处理函数 |
+| `buildContributionChain()`   | 决定已发布数据是否仍然有效的设置                            |
+
+- 这些函数不会注册或发布任何内容。
+- 前两个函数的第二个参数接受同一分段的上一次结果。结果不变时返回同一对象。
+
+<span id="footnotes-before-registration"></span>
+<span id="footnotes-before-document-registration"></span>
+<span id="文档注册前的脚注"></span>
+
+### 注册前的脚注
+
+服务端渲染和首次水合时，每个分段各自显示脚注区。需要为每个分段设置独立的脚注 ID：
+
+```ts
+import { scopeLocalFootnotes } from '@ai-markdown/core';
+
+const { tree, prefix } = scopeLocalFootnotes(trees.hast, 'example-', 'chunk-1');
+```
+
+- 用 `prefix` 渲染 `tree`，并保留原来的语法树用于注册。
+- 分段 ID 必须唯一，且在服务端和浏览器中一致。
+- 可选的第四个参数用于设置[无障碍名称](https://ai-markdown.github.io/docs/guides/interface-text/#accessible-names)。
+
+<span id="component-helpers"></span>
+<span id="组件辅助函数"></span>
+
+## 组件工具
+
+`@ai-markdown/core/components` 处理 HAST 节点和普通值。下面的表格转 CSV 示例用到了 HAST 的 `Element` 类型。
+
+```bash
+pnpm add -D @types/hast
+```
+
+```ts
+import type { Element } from 'hast';
+import { projectTable, serializeTable } from '@ai-markdown/core/components';
+
+export function tableToCsv(table: Element): string | undefined {
+  const { rows } = projectTable(table);
+  return rows && serializeTable(rows);
+}
+```
+
+- 遇到无法表示的表格（例如含有合并单元格）时，`projectTable` 返回 `reason`，不返回 `rows`。
+- 电子表格会当作公式执行的文本，`serializeTable` 会在前面加上单引号。
+
+更多示例参见[组件开发工具](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter)。
 
 <span id="public-api-and-write-capabilities"></span>
+<span id="公开-api-与写入能力"></span>
 
-## 公开 API 与写入能力
+## API
 
-根入口显式列出受支持的稳定导出内容。会话创建、解析、规划、纯协调准备、贡献提交、聚合构建、结构克隆以及源码尾部分类属于适配器契约。既有的块摘要与指纹函数因被 React 使用而继续保持可用；上文关于其源码/归属的假设依然适用。
+3.13.2 及更早版本没有导出 `createBlockCache`、`reuseBlocks`、`displayPlan`、`scopedFormalTree` 和 `detectAnchorTextNode`。
 
-`createSmoothCoordinator` 返回只读状态以及 `SmoothCoordinator` 的已记录方法，排除了内部引用计数与通知容器。`ContributionOptions.registry` 仅接受带有 `contributeChunkData` 的 `ContributionRegistry` 写入能力；它不需要具体的实现注册表。通过 engine 的 `createRegistry` 创建注册表，其 `RegistryController` 在只读 `Registry` 契约之上增加了注册与发布能力。在所属适配器中，将每次注册与释放操作成对绑定。
+<span id="parsing-and-blocks"></span>
 
-这些属于类型层面的 API 边界，并非进行对象冻结或任意深拷贝。修改返回的集合、语法树数据或未记录的实现字段是不受支持的操作。公开契约与经过校验的签名记录在 [API 契约文档](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/) 中。
+### 解析与块
+
+| 导出                                                                                                                 | 说明                                     |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `createPipelineSession`                                                                                              | 解析单个分段的文本并保存状态             |
+| `createMathPreviewSession`                                                                                           | 显示尚未写完的公式，不改变解析出的语法树 |
+| `createBlockPlanner`                                                                                                 | 规划块，并复用上一次的规划               |
+| `buildBlocks`                                                                                                        | 单次规划，不保存状态                     |
+| `createBlockCache`、`reuseBlocks`                                                                                    | 保留未变化的块的渲染结果                 |
+| `displayPlan`、`scopedFormalTree`                                                                                    | 把规划与公式预览、独立脚注 ID 结合       |
+| `cloneHastForRender`                                                                                                 | 修改 HAST 节点前先复制                   |
+| `computeBlockFingerprint`、`referenceCtx`、`hastShape`、`computeHtmlBlockDigest`、`computeHtmlBlockDigestWithExtent` | 供自定义块缓存使用的缓存键               |
+| `hasMdastSource`、`isFootnoteSection`                                                                                | 节点判断                                 |
+
+<span id="documents"></span>
+
+### 文档
+
+| 导出                                                                         | 说明                                              |
+| ---------------------------------------------------------------------------- | ------------------------------------------------- |
+| `derivePhantomTargets`、`deriveCoordinationPolicy`、`buildContributionChain` | [准备阶段](#preparation)                          |
+| `createContributionSession`                                                  | 发布已挂载分段中的定义                            |
+| `buildAggregateTree`                                                         | 生成共享的脚注区                                  |
+| `buildFootnoteMark`                                                          | 生成单个脚注引用                                  |
+| `resolveDocumentReference`                                                   | 解析链接或图片引用                                |
+| `scopeLocalFootnotes`                                                        | [注册前的脚注 ID](#footnotes-before-registration) |
+
+<span id="streaming"></span>
+
+### 流式输出
+
+| 导出                      | 说明                               |
+| ------------------------- | ---------------------------------- |
+| `createSmoothCoordinator` | 让分段依次显示                     |
+| `evaluateGateWarn`        | 检测阻塞后续内容的分段             |
+| `deriveTailSignal`        | 判断文本是否在脚注或链接定义中结束 |
+| `detectAnchorTextNode`    | 查找光标跟随的文本节点             |
+
+- 注册表由 `@ai-markdown/engine` 的 `createRegistry()` 创建。每次注册都要对应一次释放。
+- 不支持使用以 `_` 开头的字段，也不支持修改返回的对象。
+- 每个对象的归属和生命周期参见 [core 与 engine 契约](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/)。
+
+<span id="compatibility"></span>
+
+## 兼容性
+
+- ESM 和 CommonJS，附带 TypeScript 声明
+- 不依赖 React、Vue 或 DOM
+- 与 engine、styles、react、vue 和 react-mantine 版本相同
+- 公开导出自 3.0.0 起遵循语义化版本
+
+<span id="development"></span>
+<span id="build-and-validation"></span>
+<span id="responsibility-and-dependency-direction"></span>
+<span id="职责与依赖方向"></span>
+<span id="构建与验证"></span>
+
+## 开发
+
+参见[开发命令](https://ai-markdown.github.io/docs/guides/development-commands/)。
+
+<span id="license"></span>
+
+## 许可证
+
+MIT

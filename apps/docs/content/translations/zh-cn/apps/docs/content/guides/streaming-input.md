@@ -1,47 +1,112 @@
 # 流式输入
 
-React 与 Vue 适配器在每次更新时都接收当前完整的 Markdown 字符串。由应用负责接收并解码传输文本、累积源文本，并向渲染器告知生成端是否仍在输出。
+每次更新时，把目前收到的全文作为 `content` 传入。内容仍在接收时，将 `streaming` 设为 `true`。
 
+- **复用组件**：网络包可能在单词、代码块或公式中间断开。每次更新同一个组件。
+- **传入全文**：通常每条消息用一个组件。使用[分段渲染](documents-and-references.md)时，给每个组件传入该分段目前收到的全文。
+- **不限数据来源**：Fetch、SDK 或 WebSocket 都可以。请求、解码、取消和重试由应用负责。
+
+<span id="usage"></span>
 <span id="use-one-renderer-per-message"></span>
+<span id="单条消息使用单一渲染器"></span>
 
-## 单条消息使用单一渲染器
+## 用法
 
-对于常见的对话回答，从空字符串开始，并将解码后的文本持续追加到应用状态中。把这一累积的完整字符串传给 `content`。网络数据包可能在单词、代码块标记或数学公式中间截断；接收到的网络 chunk 不是独立的 Markdown 组件。
+<!-- framework-tabs -->
 
-| 术语                               | 含义                                                 |
-| ---------------------------------- | ---------------------------------------------------- |
-| 传输增量（Transport delta）        | 传输层完成解码与分帧后最新接收到的文本片段           |
-| 累积源文本（Accumulated source）   | 当前消息接收到的全部文本；即传递给渲染器的 `content` |
-| 可见前缀（Visible prefix）         | 启用平滑呈现（smooth reveal）时当前已显示的部分      |
-| Markdown 渲染单元（Markdown unit） | 单个独立解析渲染的组件实例；通常对应整条消息         |
-| 逻辑文档（Logical document）       | 有意共享引用定义的一个或多个 Markdown 渲染单元       |
+**React**
 
-渲染器本身不包含 Fetch 请求、SSE 分帧、UTF-8 字符解码、请求取消或网络重试。特别需要注意，Fetch 读取器每次产出的一段字节（chunk）不一定是完整的 SSE 事件。传输分帧与取消处理的完整示例见 [React 聊天示例](streaming-chat-example.md)。
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
-<span id="separate-producer-state-from-displayed-state"></span>
+export function Message({ content, streaming }: { content: string; streaming: boolean }) {
+  return <AIMarkdown content={content} streaming={streaming} />;
+}
+```
 
-## 区分生产端状态与展示端状态
+**Vue**
 
-`streaming` 描述生成端是否还在输出。增量解析由独立的 `incrementalParse` 控制，两个适配器在客户端默认均设为 `true`。
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 
-基础渲染器直接呈现当前的源文本。平滑渲染器在生成端结束后，可能仍有积压文本在排队显示，其内部流式状态会保持到积压排空为止。因此，由网络传输层驱动请求完成状态；由平滑 Hook 或组合式函数返回的状态驱动自定义的呈现 UI。
+defineProps<{ content: string; streaming: boolean }>();
+</script>
 
-平滑渲染在开始时直接显示已有内容，包括服务端渲染（SSR）和重新挂载的内容。后续追加的文本才播放动画；直接替换源文本时则立即显示新内容。如果希望新消息在后续追加时播放平滑动画，挂载时应将初始内容设为空字符串。不要期望挂载已生成的完整回答会重新播放动画。
+<template>
+  <AIMarkdown :content="content" :streaming="streaming" />
+</template>
+```
+
+**React + Mantine**
+
+```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import '@ai-markdown/react-mantine/styles.css';
+
+export function Message({ content, streaming }: { content: string; streaming: boolean }) {
+  return <MantineAIMarkdown content={content} streaming={streaming} />;
+}
+```
+
+<!-- /framework-tabs -->
+
+- 从空字符串开始。收到增量时追加，收到快照时替换。
+- 带请求的完整组件见[流式聊天](chat.md)。自行解码响应见[读取 SSE 事件](reading-sse.md)。
+
+<span id="deltas-and-snapshots"></span>
+<span id="tell-deltas-from-snapshots"></span>
+<span id="区分增量与快照"></span>
+
+## 增量与快照
+
+根据 SDK 对字段的定义选择更新方式。例如，使用 [Vercel AI SDK](chat.md#vercel-ai-sdk) 时，逐次追加 `text-delta` 事件中的 `delta`。使用 `useChat` 时，`part.text` 已经是这个文本部分的快照，直接赋值即可。
+
+| 形式 | 第一次更新 | 第二次更新 | 更新方式                 |
+| ---- | ---------- | ---------- | ------------------------ |
+| 增量 | 今天       | 下雨       | 追加 `content += update` |
+| 快照 | 今天       | 今天下雨   | 替换 `content = update`  |
+
+仅看日志可能无法区分两者。连续收到 `哈` 和 `哈哈`，作为增量追加后得到 `哈哈哈`，作为快照替换后得到 `哈哈`。
 
 <span id="finish-cancel-and-start-again"></span>
+<span id="结束取消与重新开始"></span>
 
-## 结束、取消与重新开始
+## 完成、取消与重新开始
 
-生成正常结束时，将传入的 `streaming` 设为 `false`。若操作被取消，请中止网络请求并停止更新文本，随后清除 `streaming` 状态。此时已接收到的文本仍会通过平滑渲染器自然显示完毕。应用可以根据业务需求决定取消时是保留还是丢弃已接收文本。
+| 事件     | `content`                  | `streaming` |
+| -------- | -------------------------- | ----------- |
+| 完成     | 保留                       | `false`     |
+| 出错     | 保留已收到的文本           | `false`     |
+| 停止     | 取消请求，再保留或清空文本 | `false`     |
+| 重新生成 | 设为空字符串               | `true`      |
 
-支持直接替换 `content`。若新消息需要开启新的跨 chunk 协调轮次，请分配新的组件注册；协调器的完成状态在当前注册的生命周期内保持不变，不会重置。详见[文档与引用](documents-and-references.md)。
+- 忽略已取消请求的后续更新。
+- 可以随时替换 `content`。新文本通常立即显示。分段仍在排队时，轮到它才会开始显示新文本。
+- [依次显示分段](documents-and-references.md#reveal-sections-one-after-another)时，新消息的分段要使用新的 key。
 
+<span id="producer-state-and-displayed-state"></span>
+<span id="separate-producer-state-from-displayed-state"></span>
+<span id="区分生产端状态与展示端状态"></span>
+<span id="区分生成端状态与展示端状态"></span>
+
+## 生成状态与显示状态
+
+`streaming` 描述的是数据源。使用[平滑输出](smooth-streaming.md)时，数据源结束后文字可能仍在显示。
+
+- 保存消息、允许下一次请求，以请求状态为准。
+- 控件需要等文字全部显示完时，检查[完成状态](smooth-streaming.md#completion-state)。正在排队的分段也会返回 `streaming: false`。
+- [增量解析](rendering-and-performance.md#append-only)与 `streaming` 无关。React 和 Vue 在浏览器中默认开启增量解析。将 `incrementalParse` 或 `blockMemo` 中的任意一项设为 `false` 即可关闭。
+
+<span id="related-pages"></span>
 <span id="choose-the-framework-recipe"></span>
+<span id="选择框架集成方案"></span>
 
-## 选择框架集成方案
+## 相关文档
 
-- **React：** [端到端聊天示例](streaming-chat-example.md)、[平滑渲染](smooth-streaming.md)、[流式光标](streaming-cursor.md)。
-- **Vue** 的 [SSE 聊天](vue-streaming.md#stream-a-chat-response-over-sse)、[平滑输出](vue-streaming.md#smooth-the-visible-output)与[流式光标](streaming-cursor.md)。
-- **Mantine：** [平滑流式输出](../reference/react-mantine.md#smooth-streaming)与[代码展示节奏](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work)。
-
-使用专用的光标组件或插槽，不要将光标字符拼入 Markdown 源文本中。这样光标就不会进入解析、复制和保存的内容。
+- [平滑输出](smooth-streaming.md)
+- [流式光标](streaming-cursor.md)
+- [不完整的 Markdown](incomplete-markdown.md)
+- [流式输出时的 Mantine 代码块](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work)

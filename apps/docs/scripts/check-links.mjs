@@ -9,6 +9,7 @@ import { INDEPENDENT, TRAIN } from '../../../scripts/release-packages.mjs';
 import { root, pages } from './content.mjs';
 import { normalizeBase } from './links.mjs';
 import { locales } from '../src/i18n/config.mjs';
+import { movedPages } from './moved-pages.mjs';
 
 const dist = resolve(root, env.DOCS_DIST || 'apps/docs/dist');
 const base = normalizeBase(env.DOCS_BASE);
@@ -29,20 +30,34 @@ async function files(dir) {
 }
 const html = (await files(dist)).filter((file) => file.endsWith('.html'));
 const documents = new Map();
+const failures = [];
 for (const file of html) {
   const tree = fromHtml(await readFile(file, 'utf8'));
   const ids = new Set();
+  const headings = [];
   const links = [];
+  let markdown;
+  let agentIndex;
   visit(tree, 'element', (node) => {
-    if (node.properties.id) ids.add(node.properties.id);
+    const id = node.properties.id;
+    if (id) {
+      // A translated heading can generate the same fragment as a compatibility anchor.
+      if (ids.has(id)) failures.push(`${relative(dist, file)}: duplicate id #${id}`);
+      ids.add(id);
+      if (/^h[2-6]$/.test(node.tagName)) headings.push(id);
+    }
     // Astro gives the generated 404 a virtual /404/ canonical, not a routable page.
     if (file === resolve(dist, '404.html') && node.tagName === 'link' && node.properties.rel?.includes('canonical'))
       return;
+    if (node.tagName === 'link') {
+      const { type, rel, href } = node.properties;
+      if (type === 'text/markdown' && rel?.includes('alternate')) markdown = href;
+      if (type === 'text/plain' && rel?.includes('help')) agentIndex = href;
+    }
     for (const key of ['href', 'src']) if (typeof node.properties[key] === 'string') links.push(node.properties[key]);
   });
-  documents.set(file, { ids, links, tree });
+  documents.set(file, { ids, headings, links, tree, markdown, agentIndex });
 }
-const failures = [];
 const notFound = documents.get(resolve(dist, '404.html'));
 assert(notFound, 'Missing static 404 page');
 let noindex = false;
@@ -60,6 +75,15 @@ for (const [locale, config] of Object.entries(locales)) {
   const prefix = locale === 'root' ? '' : `${locale}/`;
   // A representative API table exercises the complete Markdown → HTML pipeline.
   const vue = documents.get(resolve(dist, prefix + 'docs/vue/index.html'));
+  // Both reading areas expose the same local files, including on a subpath deployment.
+  const integration = documents.get(resolve(dist, prefix + 'docs/guides/api/core-engine-contracts/index.html'));
+  const packages = [...TRAIN, ...INDEPENDENT].map((name) => `llms/${name}.txt`);
+  for (const document of [vue, integration]) {
+    for (const path of ['docs/guides/coding-agents/', 'llms.txt', 'llms-small.txt', 'llms-full.txt', ...packages]) {
+      const target = base + prefix + path;
+      assert.ok(document.links.includes(target), `Missing Coding Agents link: ${target}`);
+    }
+  }
   const headers = [];
   const labels = [];
   visit(vue.tree, 'element', ({ tagName, properties, children }) => {
@@ -103,19 +127,53 @@ for (const [locale, config] of Object.entries(locales)) {
       document.links.includes(`${base}${prefix}examples/`),
       'Examples navigation must enter the embedded workspace'
     );
-    if (pageRoute === 'examples') {
-      let embedded = false;
-      visit(document.tree, 'element', (node) => {
-        if (node.tagName === 'iframe' && node.properties.id === 'examples-catalog') {
-          embedded = Boolean(node.properties.src && node.properties.title);
-        }
-      });
-      assert(embedded, 'Examples must include an accessible Storybook iframe');
+  }
+}
+for (const from of Object.keys(movedPages))
+  for (const prefix of ['', 'zh-cn/'])
+    if (!documents.has(resolve(dist, prefix + from, 'index.html')))
+      failures.push(`Missing moved page: ${prefix}${from}`);
+
+// Bookmarks into the former task index have no incoming links in the current site.
+const taskSections = [
+  ['choose-your-adapter', '选择适配器'],
+  ['by-scenario-start-here', '按任务查找指南'],
+  ['streaming', '流式渲染'],
+  ['content-and-styling', '内容与样式'],
+  ['integrations-and-performance', '集成与性能'],
+  ['api-reference', 'api-参考'],
+  ['troubleshooting-and-upgrades', '故障排查与升级'],
+  ['build-an-integration', '开发集成'],
+  ['full-topic-index', '完整主题索引'],
+  ['contributing', '参与贡献'],
+  ['release-maintenance', '发布维护'],
+  ['moved-sections', '已迁移的章节'],
+];
+for (const prefix of ['', 'zh-cn/']) {
+  const targets = movedPages['docs/guides'].to.map((slug) => documents.get(resolve(dist, prefix + slug, 'index.html')));
+  for (const [english, chinese] of taskSections) {
+    for (const id of prefix ? [english, chinese] : [english]) {
+      if (!targets.some((page) => page?.ids.has(id))) failures.push(`Missing bookmark: ${prefix}docs/guides/#${id}`);
     }
   }
 }
-for (const { slug } of pages())
-  if (!documents.has(resolve(dist, slug, 'index.html'))) failures.push(`Missing page: ${slug || '/'}`);
+
+for (const { slug, locale } of pages()) {
+  const document = documents.get(resolve(dist, slug, 'index.html'));
+  if (!document) {
+    failures.push(`Missing page: ${slug}`);
+    continue;
+  }
+  assert.equal(document.markdown, `${base}${slug}.md`, `Missing Markdown alternate on ${slug}`);
+  assert.equal(document.agentIndex, `${base}${locale ? locale + '/' : ''}llms.txt`, `Missing agent index on ${slug}`);
+  // Starlight keeps the current fragment when changing languages.
+  if (locale) {
+    const english = documents.get(resolve(dist, slug.slice(locale.length + 1), 'index.html'));
+    for (const id of english?.headings ?? []) {
+      if (!document.ids.has(id)) failures.push(`${slug}: missing English section anchor #${id}`);
+    }
+  }
+}
 for (const [file, { links }] of documents) {
   const pathname = `${base}${relative(dist, file)
     .replaceAll('\\', '/')

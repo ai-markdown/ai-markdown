@@ -18,6 +18,7 @@
 import {
   DOCUMENT_STRUCTURE_NAMES,
   FOREIGN_ROOT_NAMES,
+  GENERATED_CONTAINER_NAMES,
   NO_ELEMENT_NAMES,
   P5_FORMATTING_NAMES,
   P5_SPECIAL_NAMES,
@@ -48,4 +49,5 @@ export const SCANNER_NAME_LISTS: ReadonlyArray<readonly [string, ReadonlySet<str
   // one named group that is not special.
   ['p5Special', P5_SPECIAL_NAMES],
   ['p5Formatting', P5_FORMATTING_NAMES],
+  ['generatedContainer', GENERATED_CONTAINER_NAMES],
 ];

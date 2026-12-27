@@ -61,10 +61,16 @@ export const L4_REFERENCES = { optimisticReferences: false } as const;
 const modeOptions = (): { optimisticReferences?: true } =>
   REFERENCE_MODE === 'optimistic' ? { optimisticReferences: true } : {};
 
+/** {@link ADAPTER_GRAMMAR} for one catalog config: `mathFlow` follows the
+ *  config's math switch, as the adapters' does. */
+export function adapterGrammar(config: CatalogConfig): { gfmTaskListItems: true; mathFlow: boolean } {
+  return { ...ADAPTER_GRAMMAR, mathFlow: config.math !== false };
+}
+
 /** The scanner profile the production engine lineage runs a catalog
  *  config under (`advanceIncrementalParse` → `computeFreezeBoundary`). */
 export function scannerProfile(config: CatalogConfig): FreezeBoundaryOptions {
-  return { defListEnabled: config.defList, ...ADAPTER_GRAMMAR };
+  return { defListEnabled: config.defList, ...adapterGrammar(config) };
 }
 
 export interface CatalogConfig {
@@ -79,6 +85,10 @@ export interface CatalogConfig {
    *  — orphan defs then emit no footer `<li>`. The injection replay must be
    *  exact under BOTH modes (it replays events; the handlers decide). */
   preserveOrphan: boolean;
+  /** `false` is the adapters' `math={false}`: no remark-math and no KaTeX in
+   *  the chain, and `mathFlow: false` declared to the scanner. Omitted is on.
+   *  No {@link CATALOG} entry sets it — see {@link MATH_OFF_CATALOG}. */
+  math?: false;
 }
 
 export const CATALOG: CatalogConfig[] = [
@@ -143,6 +153,19 @@ export const CATALOG: CatalogConfig[] = [
   },
 ];
 
+/**
+ * The `math={false}` sibling of each catalog config, index for index. Not
+ * part of {@link CATALOG}: legs that pick one config per sample would hand
+ * part of the six configs' samples over, and the census crosses every entry
+ * with every document. A leg that wants the switch drives a sibling ON TOP
+ * of its samples.
+ */
+export const MATH_OFF_CATALOG: CatalogConfig[] = CATALOG.map((config) => ({
+  ...config,
+  label: `${config.label}/no-math`,
+  math: false,
+}));
+
 const TEST_DOCUMENT_ID = 'ip';
 const TEST_CLOBBER_PREFIX = `${encodeURIComponent(TEST_DOCUMENT_ID)}-user-content-`;
 /** ONE credential for the handler options AND the chain — the two must
@@ -182,8 +205,11 @@ export function buildCrossChunkAdvanceOptions(
     provenance: TEST_PROVENANCE,
   };
   return {
-    remarkPlugins: buildCoreRemarkPlugins(config ? enginePluginsFor(config) : []),
-    rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, TEST_CLOBBER_PREFIX, { provenance: TEST_PROVENANCE }),
+    remarkPlugins: buildCoreRemarkPlugins(config ? enginePluginsFor(config) : [], config?.math),
+    rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, TEST_CLOBBER_PREFIX, {
+      provenance: TEST_PROVENANCE,
+      math: config?.math,
+    }),
     remarkRehypeOptions: remarkRehypeOptions as never,
     depsKey: ['cross-chunk', config?.label ?? 'no-plugins'],
     defListEnabled: config?.defList ?? false,
@@ -226,8 +252,11 @@ export function buildAdvanceOptions(config: CatalogConfig): AdvanceOptions {
   // calls, so the arbiter can never drift from the shipped order (the axes
   // here map onto the sealed plugin selection the production memos consume).
   const options: AdvanceOptions = {
-    remarkPlugins: buildCoreRemarkPlugins(enginePluginsFor(config)),
-    rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, TEST_CLOBBER_PREFIX, { provenance: TEST_PROVENANCE }),
+    remarkPlugins: buildCoreRemarkPlugins(enginePluginsFor(config), config.math),
+    rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, TEST_CLOBBER_PREFIX, {
+      provenance: TEST_PROVENANCE,
+      math: config.math,
+    }),
     remarkRehypeOptions: remarkRehypeOptions as never,
     depsKey: [config.label],
     defListEnabled: config.defList,

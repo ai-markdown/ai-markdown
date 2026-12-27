@@ -46,3 +46,5 @@ _site/
 
 # Browser screenshot diffs and traces.
 /test-results/
+
+.soak-smoke/

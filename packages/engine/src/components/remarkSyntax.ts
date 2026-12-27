@@ -5,6 +5,7 @@ import remarkMath from 'remark-math';
 import type { PluggableList } from 'unified';
 import type { AIMarkdownEnginePluginName } from '../plugins/defs';
 import remarkCjkAutolinkBoundary from './remarkCjkAutolinkBoundary';
+import { remarkTaskCheckInItem } from './remarkTaskCheckInItem';
 
 // Preserve the parser's registration order in both the renderer and the
 // preprocessor. The latter only needs extensions that affect block parsing.
@@ -18,6 +19,7 @@ const EXTRA_SYNTAX_CHAIN: ReadonlyArray<readonly [AIMarkdownEnginePluginName, Pl
 export function buildRemarkSyntax(selected: ReadonlySet<string>, math?: boolean): PluggableList {
   return [
     remarkGfm,
+    remarkTaskCheckInItem,
     // Currency is disambiguated by the preprocessor, which expands $...$ to
     // $$...$$. A fresh tuple and options object per call: unified merges a
     // re-`.use()` of the same plugin into the registered options object, so

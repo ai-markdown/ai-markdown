@@ -1,4 +1,5 @@
 {
   "nav.docs": "文档",
-  "nav.examples": "示例"
+  "nav.examples": "示例",
+  "heading.anchorLabel": "“{{title}}”小节链接"
 }

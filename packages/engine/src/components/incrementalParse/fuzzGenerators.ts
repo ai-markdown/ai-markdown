@@ -127,7 +127,37 @@ const inlineArb = fc.oneof(
 
 // --- block constructs ---------------------------------------------------------
 
-const paragraphArb = fc.array(inlineArb, { minLength: 1, maxLength: 3 }).map((parts) => parts.join(', '));
+/**
+ * Inline syntax of the shipped chain that no other fragment carries: math,
+ * highlight, strikethrough, emoji, literal autolinks beside CJK text and the
+ * characters smartypants and pangu rewrite. Inline math is `$$x$$` here
+ * because that is what reaches the engine: the LaTeX preprocessor rewrites
+ * `$x$`, and remark-math runs with `singleDollarTextMath: false`, so a lone
+ * `$` is text. Each construct also appears unclosed — the state a stream
+ * passes through before its closer arrives.
+ */
+const inlineSyntaxInline = fc.constantFrom(
+  'mass $$x_i^2$$ here',
+  '价格$$|x|$$元,另付 $5',
+  'open $$x + 1',
+  'some ==高亮 text== end',
+  'open ==mark',
+  '~~gone~~ text',
+  'open ~~strike',
+  'emoji 👩‍🚀 and :rocket: and 🇨🇳',
+  '见https://a.example/b，后文 www.example.com',
+  '"quoted" -- 中文English混排...'
+);
+
+/** The extra fragment comes on top of the 1-3 drawn ones, so the fragments
+ *  above keep their rates. */
+const paragraphArb = fc
+  .tuple(
+    fc.array(inlineArb, { minLength: 1, maxLength: 3 }),
+    fc.oneof({ weight: 2, arbitrary: fc.constant(null) }, { weight: 1, arbitrary: inlineSyntaxInline }),
+    fc.boolean()
+  )
+  .map(([parts, extra, first]) => (extra === null ? parts : first ? [extra, ...parts] : [...parts, extra]).join(', '));
 
 /** settled=true means the construct closes what it opens. The doc assembler
  *  biases toward settled (adversarial-review: unclosed-at-top keeps the
@@ -1056,7 +1086,7 @@ const rawHtmlArb = fc.oneof(
   { weight: 2, arbitrary: insertionModeArb },
   { weight: 2, arbitrary: scriptEscapeArb },
   { weight: 2, arbitrary: scopeBarrierArb },
-  { weight: 2, arbitrary: headRoutedCaptureArb },
+  { weight: 4, arbitrary: headRoutedCaptureArb },
   // 3, not 2: the 58 → 66 pool growth (2026-08-27) pushed this marker to 4
   // at the pinned seed, under the RUNS/60 floor of 5.
   { weight: 3, arbitrary: rawPhaseSplitArb },
@@ -1224,6 +1254,70 @@ const miscBlockArb = fc.constantFrom(
   '## heading'
 );
 
+/**
+ * A line indented less, or more, than the block it seems to belong to.
+ *
+ * Outdented: a fence, `$$` or raw html block opened inside a list item, then
+ * a line left of the item's content. That line ends the item and the block
+ * with it, so a ``` there opens a new block instead of closing the old one —
+ * a shape models write often. Indented: a tag four or more columns in after
+ * a blank line, or inside a nested fence, which is code and closes nothing.
+ * Every other list fragment here keeps its content aligned, which is why no
+ * leg could reach a boundary granted past either shape.
+ */
+const misalignedBlockArb = fc.oneof(
+  {
+    weight: 6,
+    arbitrary: fc
+      .record({
+        item: fc.constantFrom('- item', '1. item', '- item\n', '- ```', '- a\n  - b'),
+        block: fc.constantFrom(
+          ['```js', 'x = 1', '```'],
+          ['~~~', '[a]: /in-code', '~~~'],
+          ['$$', 'e = mc^2', '$$'],
+          ['<script>', 'x', '</script>'],
+          ['<!--', 'x', '-->']
+        ),
+        opener: fc.integer({ min: 2, max: 4 }),
+        body: fc.integer({ min: 0, max: 4 }),
+        closer: fc.integer({ min: 0, max: 3 }),
+      })
+      .map(({ item, block, opener, body, closer }) =>
+        [item, ' '.repeat(opener) + block[0], ' '.repeat(body) + block[1], ' '.repeat(closer) + block[2]].join('\n')
+      ),
+  },
+  {
+    weight: 2,
+    arbitrary: fc.constantFrom(
+      '<div>\n\n    <p>item</p>\n\n    </div>',
+      '<details>\n\nitem\n\n      </details>',
+      '# item <b>\n    </b>',
+      '<div>\n\n- a\n  - item\n    ```\n    </div>\n    ```',
+      '<div>\n\n- ```\n  </div>\n  ```',
+      '<div>\n\n> $$\n> </div>\n> $$'
+    ),
+  },
+  {
+    // The same lines in any order: which of them are code depends on where
+    // each container ended.
+    weight: 2,
+    arbitrary: fc
+      .tuple(
+        fc.constantFrom('<div>\n', '<details>\n', 'item <b>', '- item'),
+        fc.array(
+          fc
+            .tuple(
+              fc.constantFrom('', '  ', '   ', '    ', '      ', '\t', '> ', '>     ', '-     '),
+              fc.constantFrom('</div>', '</b>', '</details>', '<b>', '~~~', '```', 'x = 1', '- item', '> item', '')
+            )
+            .map(([indent, content]) => (content ? indent + content : '')),
+          { minLength: 2, maxLength: 6 }
+        )
+      )
+      .map(([opener, lines]) => [opener, ...lines].join('\n')),
+  }
+);
+
 const benignBlockArb = fc.oneof(
   { weight: 5, arbitrary: paragraphArb },
   { weight: 2, arbitrary: listArb },
@@ -1239,6 +1333,7 @@ const benignBlockArb = fc.oneof(
 );
 
 const hazardBlockArb = fc.oneof(
+  { weight: 2, arbitrary: misalignedBlockArb },
   { weight: 3, arbitrary: rawHtmlArb },
   { weight: 2, arbitrary: linkDefArb },
   { weight: 2, arbitrary: footnoteDefArb },
@@ -1374,6 +1469,16 @@ export function scheduleSnapshots(doc: string, sizes: number[]): string[] {
  * cannot silently hollow out the adversarial content.
  */
 export const COVERAGE_MARKERS: Record<string, RegExp> = {
+  inlineMath: /\S \$\$x_i|价格\$\$/,
+  inlineMathOpen: /open \$\$x/,
+  inlineMark: /==(?:高亮|mark)/,
+  inlineStrike: /~~(?:gone|strike)/,
+  inlineEmoji: /:rocket:/,
+  inlineAutolink: /见https:/,
+  inlineTypography: /"quoted" --/,
+  outdentedCloser: /(?:- item\n+ {2,4}|1\. item\n+ {3,4})(?:`{3}|\$\$)[^]{1,20}\n(?:`{3}|\$\$)(?:\n|$)/,
+  indentedCloseTag: /item(?:<\/p>)?\n\n {4,6}<\//,
+  containerCodeCloseTag: /(?:^|\n)[>-] {5}<\//,
   proseBracketTaint: /\[(?:a|b|spec|注一)\]/,
   codeSpanMasking: /`(?:<div>|\[x\]|\[\^n\])`/,
   crossLineSelfClosing: /<embed\n/,

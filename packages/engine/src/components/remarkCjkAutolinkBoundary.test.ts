@@ -195,10 +195,10 @@ describe('remarkCjkAutolinkBoundary — the tree', () => {
     ]);
   });
 
-  test('the chain runs the pass in every selection, before the other transformers', () => {
+  test('the chain runs the pass in every selection, after the parser extensions', () => {
     for (const selection of [[], defaultEnginePlugins]) {
       const shape = buildCoreRemarkPlugins(selection).map((entry) => (Array.isArray(entry) ? entry[0] : entry));
-      expect(shape.indexOf(remarkCjkAutolinkBoundary)).toBe(2);
+      expect(shape.indexOf(remarkCjkAutolinkBoundary)).toBe(3);
     }
   });
 });

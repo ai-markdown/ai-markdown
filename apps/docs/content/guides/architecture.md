@@ -1,17 +1,34 @@
 # Architecture Overview
 
-## Interactive architecture snapshots
+This guide is for people changing this repository. It traces an input through the packages and names the source files that own each step. Applications do not need it; to build on the public interfaces, use [Core and engine contracts](api/core-engine-contracts.md) instead.
 
-These two diagrams were generated with [Birdview](https://github.com/Qiuner/birdview) 0.2.1 on September 21, 2026, from an agent-authored map checked against source revision `b3473a473236ac643e26656897e0a12e5badb6e6`. They are documentation snapshots, not live dependency analysis or a required development workflow.
-
-- [Product runtime architecture](../../public/architecture/birdview/runtime.html): the seven product modules and their runtime dependencies.
-- [Development and delivery](../../public/architecture/birdview/development.html): examples, documentation, benchmarks, corpus and release tooling, with product packages shown as a single reference node.
-
-Both viewers support Chinese and English and work offline. Use their language selector to switch the diagram content. The [source data and provenance](../../public/architecture/birdview/README.md) are retained alongside the HTML; viewing or building this documentation does not require Birdview. The source code and maintained explanation below take precedence if a snapshot becomes stale.
+| Question                                             | Go to                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| Which package owns this behavior?                    | [One footnote through every layer](#one-footnote-through-every-layer)     |
+| What happens between new text and the page?          | [The render pipeline](#the-render-pipeline)                               |
+| How do React and Vue differ?                         | [Shared core and framework adapters](#shared-core-and-framework-adapters) |
+| Why was this block reused, or not?                   | [Block memoization invariants](#block-memoization-invariants)             |
+| The output is wrong. Which file and test come first? | [Where to investigate a defect](#where-to-investigate-a-defect)           |
 
 The repository separates Markdown computation from React and Vue rendering. `@ai-markdown/engine` owns normalization, parsing, tree transformation, incremental state, and document registries. The shared `@ai-markdown/core` adds pipeline sessions, block planning, contribution publishing, aggregate footnote HAST and smooth reveal coordination. `@ai-markdown/react` consumes those results as a React adapter, supplies contexts and slots, and manages render caches. `@ai-markdown/react-mantine` composes the React adapter's public API to provide Mantine typography and code/diagram UI.
 
-Read this guide when tracing a rendering defect, changing an optimization, or building an integration. The important distinction is between an input changing, a syntax tree being recomputed, a block plan being rebuilt, and a React consumer rendering. Those are separate events with different dependencies. A context update need not reparse Markdown, and a successful incremental parse does not make all remaining work proportional to the latest token.
+The important distinction is between an input changing, a syntax tree being recomputed, a block plan being rebuilt, and a React consumer rendering. Those are separate events with different dependencies. A context update need not reparse Markdown, and a successful incremental parse does not make all remaining work proportional to the latest token.
+
+## One footnote through every layer
+
+An answer is split into two chunks of one document. Chunk A says `It costs 20[^cost].` Chunk B arrives later with `[^cost]: Price list, May.`
+
+| Step               | What happens                                                                                                                            | Source                                                                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| A is alone         | No chunk defines `cost`, so the parser leaves `[^cost]` as text                                                                         | Engine: `pluginChain.ts`, `incrementalParse/`                                                                                          |
+| B is scanned       | The label scanner finds `cost` in B's own text                                                                                          | Engine: `collectDefLabels.ts`                                                                                                          |
+| B is committed     | B's adapter registers the chunk and its labels, then publishes the definition body. Subscribers are notified                            | Adapter lifecycle: `useRegistryContribution.ts` (React), `useMarkdownChunk.ts` (Vue). Shared: `contribution.ts`, `documentRegistry.ts` |
+| A prepares again   | `cost` becomes a missing target. A phantom definition lets the parser recognize the reference, and a `footnote-sup` placeholder results | Core: `coordinationPreparation.ts`, `pipelineSession.ts`. Engine: `customMdastHandlers.ts`                                             |
+| A renders the mark | The placeholder reads its number from the registry                                                                                      | Core: `documentRendering.ts`. Adapters: `crossChunkPlaceholders.tsx`, `MarkdownReference.ts`                                           |
+| The footer appears | The last chunk of the document renders every collected footnote                                                                         | Core: `aggregateFootnotes.ts`                                                                                                          |
+| B unmounts         | A microtask removes its definition. A returns to plain text and the footer disappears                                                   | Adapter cleanup and `documentRegistry.ts`                                                                                              |
+
+A's source text never changed, but its tree did. A definition can therefore require a new parse in another chunk even when that chunk received no input.
 
 ## Shared core and framework adapters
 
@@ -25,7 +42,7 @@ React and Vue share pipeline sessions, contribution preparation and document ren
 
 Both adapters use `hast-util-to-jsx-runtime` for attribute names, styles, table alignment and sibling keys. Vue’s JSX factory creates VNodes and passes a function as a component’s default slot. The `markdownComponents.ts` module handles code block and image defaults and consumes private document placeholders. An element slot takes precedence over a mapped component. A missing override keeps the default.
 
-React uses the block planner to key its render cache. Vue reuses VNodes by retained HAST identity and position while inputs remain valid. It keeps trees and registries out of deep reactive proxies. A change to another chunk triggers work only when it changes a definition or reference this chunk needs. The renderer publishes after mount. A direct `useDocumentRegistry` read during SSR can return an empty registry inside the document wrapper.
+Both adapters plan blocks and ask core's `reuseBlocks` which ones to keep. React caches the rendered nodes. Vue keeps a record per block, and a `MarkdownBlock` component converts it, so each block has its own reactive dependencies. Vue keeps trees and registries out of deep reactive proxies. A change to another chunk triggers work only when it changes a definition or reference this chunk needs. The renderer publishes after mount. A direct `useDocumentRegistry` read during SSR can return an empty registry inside the document wrapper.
 
 In Vue, descendants can read the document, metadata, state, theme and behavior groups without importing the document wrapper. This keeps the standalone rich components independent of the parser. See [shared configuration](../reference/vue.md#application-state-and-shared-configuration) and the [core API contracts](api/core-engine-contracts.md).
 
@@ -77,34 +94,12 @@ See [Metadata Context](metadata-context.md) for the consumer-side implications.
 
 The shipped path has a render phase and a commit phase. Parsing and planning compute the current output. Effects publish committed contributions to the cross-chunk registry, which can cause another render with newly available definitions.
 
-```text
-Raw accumulated content
-  │
-  ├─ built-in append-aware LaTeX normalization
-  └─ caller string preprocessors, in order
-  │
-Preprocessed source
-  │
-  ├─ coordinated mode: scan own definition labels
-  ├─ read currently registered labels / determine phantom suffix
-  │
-  ├─ full parse, or verified prefix + parsed/transformed tail
-  │    remark parse → remark transforms → remark-rehype
-  │    → raw HTML expansion → engine-tag provenance check
-  │    → sanitize schema → footer adornment → hash rebasing
-  │    → image unwrapping → KaTeX
-  │
-Full-document mdast + hast
-  │
-  ├─ plan blocks (reuse eligible retained prefix plans)
-  ├─ render cache hits / convert misses to React elements
-  │    URL transform runs during hast traversal for conversion
-  └─ render local or aggregate footnotes and source-tail signal
-  │
-React commit
-  └─ effects register the chunk and publish changed refs/defs
-       → registry notifications → affected consumers render again
-```
+1. **Preprocess.** Built-in LaTeX normalization runs first. It knows which text was only appended. Your string preprocessors follow, in order.
+2. **Look up shared labels.** In coordinated mode, scan this chunk's definition labels, read the labels registered so far and work out the phantom suffix.
+3. **Parse and transform.** Either the whole text, or a verified prefix plus the parsed tail. The order is remark parse, remark transforms, remark-rehype, raw HTML expansion, engine-tag provenance check, sanitize schema, footer adornment, hash rebasing, image unwrapping and KaTeX. The result is the mdast and hast of the full document.
+4. **Plan blocks.** Plans of a retained prefix are reused where possible.
+5. **Render.** Cached blocks are returned as they are. The others are converted to React elements, and `urlTransform` runs during that conversion. Local or aggregate footnotes and the source-tail signal follow.
+6. **Commit.** Effects register the chunk and publish changed references and definitions. The registry notifies the affected consumers, which render again.
 
 ### Stage A: Content preprocessing
 
@@ -169,7 +164,7 @@ clobberPrefix = `${encodeURIComponent(shortenDocumentId(documentId))}-user-conte
 
 Long ids (>16 chars) are hashed via MurmurHash3 → Base62 before encoding, to keep the rendered HTML compact when consumers pass UUIDs/nanoids. The shortening only affects the rendered prefix — `useAIMarkdownDocument().documentId` retains the raw value, so registry keying and consumer code reading `documentId` see the original. Ill-formed UTF-16 ids (unpaired surrogates, e.g. from a string truncated mid-emoji upstream) are always hashed regardless of length — over their raw UTF-16 code units with a domain-separating seed — so they derive a valid prefix instead of throwing `URIError`, and distinct corrupted ids keep distinct prefixes (up to the same 2^32 hash bound long ids always had). The raw value in `useAIMarkdownDocument().documentId` is still untouched, and dev builds log a warning pointing at the upstream corruption.
 
-**Chunks of the same logical document share `documentId`**, so their prefixes align. This is the bridge between [`<AIMarkdownDocuments>`](cross-chunk-coordination.md) and cross-chunk anchor navigation.
+**Chunks of the same logical document share `documentId`**, so their prefixes align. This is the bridge between [`<AIMarkdownDocuments>`](documents-and-references.md) and cross-chunk anchor navigation.
 
 ---
 
@@ -184,13 +179,13 @@ Located at `packages/engine/src/components/documentRegistry.ts` (framework-agnos
 5. **labelSet derivation**. `labelSet.{footnoteLabels, linkLabels}` is the union of own-def labels across all live chunks. Used by Stage B's phantom-def injection to know which orphan refs to protect.
 6. **Last-chunk eviction**. When the final chunk releases its symbol and the registry becomes empty, an `onEmpty` callback fires, removing the registry from the wrapper's Map. The next mount with the same id allocates a fresh registry. Registry and smooth-coordinator caches use weak references, so allocations from abandoned renders do not remain strongly owned by the wrapper. Mounted consumers retain live scopes; finalization removes collected cache keys with an identity guard.
 
-The `Registry` interface exposes only read methods + selectors. Mutators (`registerChunk`, `allocateSymbol`, `releaseSymbol`, `contributeLabels`, `contributeChunkData`) live on the internal `RegistryInternal` interface, which is **not** re-exported from the package barrel. Consumer code can't directly drive the registry — only the renderer can.
+Application hooks such as `useDocumentRegistry` return the read-only `Registry` interface. The write methods (`registerChunk`, `allocateSymbol`, `releaseSymbol`, `contributeLabels`, `contributeChunkData`) belong to `RegistryController`, which the engine's `createRegistry()` returns to adapter authors. Reference counts and subscriber containers are on `RegistryInternal`, which no package exports. See the [registry contract](api/core-engine-contracts.md#engine-registry-readwrite-boundaries).
 
 ---
 
 ## Block memoization invariants
 
-Shared planning and fingerprints live in `packages/core/src/blockPlan.ts` and `blockPlanner.ts`; React node caching stays in `packages/react/src/components/blockMemo.ts`. Plan items use framework-neutral `key` values. The invariants:
+Shared planning and fingerprints live in `packages/core/src/blockPlan.ts` and `blockPlanner.ts`, and the reuse decision in `blockReuse.ts`. `packages/react/src/components/blockMemo.ts` and `packages/vue/src/useMarkdownBlocks.ts` apply it. Plan items use framework-neutral `key` values. The invariants:
 
 1. **Planning is hast-driven with mdast attribution.** Only actual HTML-side output becomes a render item. Positions, ranges, generated nodes and raw-HTML ownership determine how that output maps to source; do not assume every mdast child produces exactly one element.
 2. **Two-tier offset lookup**. Position metadata (`startOffset`, `startLine`) goes into the cache key so identical content at different positions doesn't false-cache.
@@ -215,7 +210,7 @@ The library default schema deep-clones and freezes an extension of `rehype-sanit
 
 Hand-rolling a schema via `{ ...defaultSchema, … }` silently drops these. `extendSanitizeSchema` always works on a deep clone of the **library**'s default (not `rehype-sanitize`'s), so the additions survive.
 
-The library default is **not** exported as a value from `@ai-markdown/react` — only the helper. This prevents the shallow-spread footgun by construction on the consumer-facing surface: there's no `sanitizeSchema` constant in the core API to shallow-spread _from_. (`@ai-markdown/engine` does export the singleton, because core builds its pipeline from it; it is deep-frozen; use the extension helper to obtain a mutable independent draft.)
+The library default is **not** exported as a value from `@ai-markdown/react` — only the helper. This prevents the shallow-spread footgun by construction on the consumer-facing surface: there's no `sanitizeSchema` constant in the React API to shallow-spread _from_. (`@ai-markdown/engine` does export the singleton for adapters to build their pipeline from; it is deep-frozen, so use the extension helper to obtain a mutable independent draft.)
 
 See [URL Sanitization & Custom Schemes](url-sanitization.md) for the two-gate model.
 
@@ -228,10 +223,10 @@ See [URL Sanitization & Custom Schemes](url-sanitization.md) for the two-gate mo
 1. Ships the `codeBlock` behavior group (`defaultExpanded`, `autoDetectUnknownLanguage`, `languageFormat`, `formatJson`, `expandNestedJson`, `highlightIntervalMs`, `mermaidIntervalMs`, `mermaidTheme`, `mermaidLook`) — contributed through the additive `AIMarkdownBehaviorsProvider`, read via `useMantineCodeBlockOptions()`.
 2. Provides `MantineAIMarkdownTypography` (uses Mantine's `<Typography>`).
 3. Provides `MantineAIMDefaultExtraStyles` (CSS scoping for em-based Mantine token overrides).
-4. Overrides `customComponents.pre` with `MantineAIMPreCode` (CodeHighlight + Mermaid + JSON pretty-print), which identifies unlabelled blocks with `@ai-markdown/code-language-detector` when `autoDetectUnknownLanguage` is on.
+4. Overrides `customComponents.pre` with its `MarkdownCodeBlock`, which renders through `MantineAIMPreCode` (CodeHighlight + Mermaid + JSON pretty-print) and identifies unlabelled blocks with `@ai-markdown/code-language-detector` when `autoDetectUnknownLanguage` is on.
 5. Auto-detects the color scheme from Mantine's provider (`useMantineColorScheme`), resolving `auto` against the system query with `useSyncExternalStore` so the first client frame is already correct.
 
-Every one of these uses **public** extension points from core. No internal access. See [Extending via a Sub-package](extending-via-subpackage.md) for the template.
+The default entry loads Mermaid on demand. `@ai-markdown/react-mantine/independent` builds the same wrapper through `createMantineMarkdown.tsx`, but leaves the diagram engine to the caller. Both use public extension points of the React adapter; see [Build a React integration](extending-via-subpackage.md) for the template.
 
 ---
 
@@ -255,117 +250,133 @@ The fork is intentional and the surface area is small. Consumers don't need to i
 
 ---
 
+## Interactive architecture snapshots
+
+These two diagrams were generated with [Birdview](https://github.com/Qiuner/birdview) 0.2.1 on September 21, 2026, from an agent-authored map checked against source revision `b3473a473236ac643e26656897e0a12e5badb6e6`. They record the modules at that revision and are not a live dependency analysis.
+
+- [Product runtime architecture](../../public/architecture/birdview/runtime.html): the seven product modules and their runtime dependencies.
+- [Development and delivery](../../public/architecture/birdview/development.html): examples, documentation, benchmarks, corpus and release tooling, with product packages shown as a single reference node.
+
+Both viewers support Chinese and English and work offline. Use their language selector to switch the diagram content. The [source data and provenance](../../public/architecture/birdview/README.md) are retained alongside the HTML; viewing or building this documentation does not require Birdview. The source code and maintained explanation below take precedence if a snapshot becomes stale.
+
 ## Module layout
 
-```text
-packages/engine/src/                ← @ai-markdown/engine (framework-agnostic)
-├── index.ts                    ← explicit public algorithm exports for core and adapters
-├── plugins/
-│   ├── catalog.ts              ← the five sealed engine plugins + defaultEnginePlugins
-│   └── defs.ts                 ← AIMarkdownEnginePlugin type + seal brand
-├── preprocessors/
-│   ├── index.ts                ← preprocessing pipeline orchestrator
-│   ├── defs.ts                 ← AIMDContentPreprocessor type
-│   ├── latex.ts                ← built-in LaTeX normalizer
-│   └── remend.ts               ← remend streaming-repair preprocessor
-├── fixtures/                   ← shared streaming payload fixtures (tests + stories)
-├── experiments/prefixFreeze/   ← freeze-boundary measurement study
-└── components/
-    ├── incrementalParse/       ← splice engine + arbiter harness + fuzz batteries
-    │   ├── computeFreezeBoundary.ts ← resume orchestration and boundary selection
-    │   ├── freezeScanState.ts / freezeLineSyntax.ts / freezeLineTransition.ts
-    │   ├── spliceParse.ts       ← splice orchestration and fallback order
-    │   └── prefixInjection.ts / spliceCoordinates.ts / spliceHtmlGuards.ts / prefixAlignment.ts
-    ├── markdown/               ← pure pipeline half of the vendored react-markdown
-    │                             (processor, transform, parse/transform stages)
-    ├── smoothStream/controller.ts ← framework-agnostic pacing controller
-    ├── pluginChain.ts          ← remark/rehype chain assembly
-    ├── collectDefLabels.ts     ← def-label scanner
-    ├── extractDefBodiesFromHast.ts / extractContributions.ts
-    ├── documentRegistry.ts     ← cross-chunk shared state (pure data structure)
-    ├── sanitizeSchema.ts       ← library default schema
-    ├── extendSanitizeSchema.ts ← public schema-extension helper
-    ├── crossChunkUrlSanitize.ts ← cross-chunk URL filter
-    ├── customMdastHandlers.ts  ← mdast → hast handlers (phantom defs, footnote sup, …)
-    ├── rehypeRebaseHashLinks.ts / rehypeFooterAdorn.ts
-    ├── remarkInjectPhantomDefs.ts
-    ├── hastPredicates.ts       ← shared hast detection helpers
-    ├── normalizeId.ts / shortenDocumentId.ts / devStageTimings.ts
-    └── …
-```
+### `packages/engine/src`
 
-```text
-packages/core/src/                 ← @ai-markdown/core (framework-independent)
-├── index.ts                       ← explicit public orchestration exports
-├── coordinationPreparation.ts     ← phantom targets and shared policy decisions
-├── pipelineSession.ts             ← one consumer’s parse session
-├── blockPlan.ts / blockPlanner.ts ← neutral plan and retained-plan reuse
-├── contribution.ts                ← committed publication
-├── aggregateFootnotes.ts          ← aggregate footer HAST
-├── documentRendering.ts           ← footnote marks and final reference decisions
-├── cloneHastForRender.ts           ← render-owned structural clone
-├── smoothCoordinator.ts           ← document reveal queue
-└── tailSignal.ts                  ← source-tail classification
+| File                                                                                                                  | Purpose                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `index.ts`                                                                                                            | explicit public algorithm exports for core and adapters                                          |
+| `plugins/catalog.ts`                                                                                                  | the five sealed engine plugins + defaultEnginePlugins                                            |
+| `plugins/defs.ts`                                                                                                     | AIMarkdownEnginePlugin type + seal brand                                                         |
+| `preprocessors/index.ts`                                                                                              | preprocessing pipeline orchestrator                                                              |
+| `preprocessors/defs.ts`                                                                                               | AIMDContentPreprocessor type                                                                     |
+| `preprocessors/latex.ts`                                                                                              | built-in LaTeX normalizer                                                                        |
+| `preprocessors/remend.ts`                                                                                             | remend streaming-repair preprocessor                                                             |
+| `fixtures/`                                                                                                           | shared streaming payload fixtures (tests + stories)                                              |
+| `experiments/prefixFreeze/`                                                                                           | freeze-boundary measurement study                                                                |
+| `components/incrementalParse/`                                                                                        | splice engine + arbiter harness + fuzz batteries                                                 |
+| `components/incrementalParse/computeFreezeBoundary.ts`                                                                | resume orchestration and boundary selection                                                      |
+| `components/incrementalParse/freezeScanState.ts`, `freezeLineSyntax.ts`, `freezeLineTransition.ts`                    | Line scanning for the freeze boundary                                                            |
+| `components/incrementalParse/spliceParse.ts`                                                                          | splice orchestration and fallback order                                                          |
+| `components/incrementalParse/prefixInjection.ts`, `spliceCoordinates.ts`, `spliceHtmlGuards.ts`, `prefixAlignment.ts` | Definitions carried into the tail, position mapping and splice guards                            |
+| `components/markdown/`                                                                                                | pure pipeline half of the vendored react-markdown (processor, transform, parse/transform stages) |
+| `components/smoothStream/controller.ts`                                                                               | framework-agnostic pacing controller                                                             |
+| `components/pluginChain.ts`                                                                                           | remark/rehype chain assembly                                                                     |
+| `components/collectDefLabels.ts`                                                                                      | def-label scanner                                                                                |
+| `components/extractDefBodiesFromHast.ts`, `extractContributions.ts`                                                   | What a chunk contributes to its document                                                         |
+| `components/documentRegistry.ts`                                                                                      | cross-chunk shared state (pure data structure)                                                   |
+| `components/sanitizeSchema.ts`                                                                                        | library default schema                                                                           |
+| `components/extendSanitizeSchema.ts`                                                                                  | public schema-extension helper                                                                   |
+| `components/crossChunkUrlSanitize.ts`                                                                                 | cross-chunk URL filter                                                                           |
+| `components/customMdastHandlers.ts`                                                                                   | mdast → hast handlers (phantom defs, footnote sup, …)                                            |
+| `components/rehypeRebaseHashLinks.ts`, `rehypeFooterAdorn.ts`                                                         | In-page links and the footnote area                                                              |
+| `components/remarkInjectPhantomDefs.ts`                                                                               | Adds definitions known from other chunks                                                         |
+| `components/hastPredicates.ts`                                                                                        | shared hast detection helpers                                                                    |
+| `components/normalizeId.ts`, `shortenDocumentId.ts`, `devStageTimings.ts`                                             | IDs and stage timing in development builds                                                       |
 
-packages/vue/src/                  ← @ai-markdown/vue (Vue 3.5)
-├── index.ts                       ← components, composables and shared helpers
-├── AIMarkdown.ts                  ← props and Vue lifecycle
-├── useMarkdownChunk.ts            ← per-chunk parsing and registry contributions
-├── documents.ts                   ← provider and document scopes
-├── render.ts                      ← HAST to VNodes, components and slots
-├── markdownComponents.ts          ← default elements and document placeholders
-├── smooth.ts                      ← smooth component and composables
-├── context.ts                     ← document, metadata, state, theme and behaviors
-├── define.ts                      ← configuration factories
-├── plugins/                       ← plugin catalog entry
-├── typography.ts                  ← DefaultTypography shell
-├── cursor.ts                      ← DOM cursor and observer lifecycle
-├── rich/                          ← optional rich components (`components` entries)
-└── types.ts                       ← public props and element context
-```
+### `packages/core/src`
 
-```text
-packages/react/src/                  ← @ai-markdown/react (React)
-├── index.tsx                   ← <AIMarkdown> + public API re-exports
-├── defs.ts                     ← prop payload types, variant/scheme types
-├── resolveFlatProps.ts         ← single-point flat-prop resolution vs shipped defaults
-├── context.tsx                 ← five contexts + narrow hooks + additive Providers
-├── define.ts                   ← defineTheme / defineBehaviors / definePipeline factories
-├── plugins/index.ts            ← /plugins subpath (re-exports the engine catalog)
-├── hooks/
-│   ├── useStableRecord.ts      ← stability firewall (table-driven, policy per prop)
-│   ├── useStableValue.ts       ← deep-equal reference stabilizer
-│   └── useReferenceFlipWarning.ts ← dev-only identity-flip detector
-├── components/
-│   ├── MarkdownContent.tsx     ← the actual markdown renderer
-│   ├── markdown/               ← React half of the vendored react-markdown
-│   │                             (renderHastSubtree, <Markdown>)
-│   ├── typography/             ← DefaultTypography shell
-│   ├── blockMemo.ts            ← block-level memoization
-│   ├── AIMarkdownDocuments.tsx ← cross-chunk wrapper (React shell over the registry)
-│   ├── crossChunkPlaceholders.tsx ← placeholder element renderers
-│   ├── streamingCursor/        ← streaming cursor feature
-│   └── smoothStream/           ← useSmoothStream / useDocumentSmoothStream / coordinator
-└── typings/                    ← ambient type shims
-```
+| File                              | Purpose                                                              |
+| --------------------------------- | -------------------------------------------------------------------- |
+| `index.ts`                        | explicit public orchestration exports                                |
+| `coordinationPreparation.ts`      | phantom targets and shared policy decisions                          |
+| `pipelineSession.ts`              | one consumer’s parse session                                         |
+| `blockPlan.ts`, `blockPlanner.ts` | neutral plan and retained-plan reuse                                 |
+| `contribution.ts`                 | committed publication                                                |
+| `aggregateFootnotes.ts`           | aggregate footer HAST                                                |
+| `blockReuse.ts`                   | which blocks to reuse between frames                                 |
+| `documentRendering.ts`            | footnote marks and final reference decisions                         |
+| `cloneHastForRender.ts`           | render-owned structural clone                                        |
+| `smoothCoordinator.ts`            | document reveal queue                                                |
+| `cursorAnchor.ts`                 | where the streaming cursor goes                                      |
+| `mathPreview.ts`                  | preview of a formula that is still open                              |
+| `tailSignal.ts`                   | source-tail classification                                           |
+| `components/`                     | framework-neutral parts of the rich components (`/components` entry) |
 
-```text
-packages/react-mantine/src/
-├── index.tsx                   ← barrel
-├── defs.tsx                    ← codeBlock group type + shipped defaults, metadata type
-├── define.ts                   ← defineMantineBehaviors (widened factory)
-├── MantineAIMarkdown.tsx       ← wrapper component (firewall + behaviors Provider)
-├── components/
-│   ├── typography/
-│   │   └── MantineTypography.tsx
-│   ├── extra-styles/
-│   │   └── DefaultExtraStyles.tsx
-│   └── customized/
-│       └── PreCode.tsx          ← CodeHighlight + Mermaid + JSON
-└── hooks/
-    ├── useMantineCodeBlockOptions.ts
-    └── useMantineAIMarkdownMetadata.ts
-```
+### `packages/vue/src`
+
+| File                    | Purpose                                         |
+| ----------------------- | ----------------------------------------------- |
+| `index.ts`              | components, composables and shared helpers      |
+| `AIMarkdown.ts`         | props and Vue lifecycle                         |
+| `useMarkdownChunk.ts`   | per-chunk parsing and registry contributions    |
+| `documents.ts`          | provider and document scopes                    |
+| `useMarkdownBlocks.ts`  | block planning and reuse                        |
+| `MarkdownBlock.ts`      | converts one block                              |
+| `MarkdownReference.ts`  | follows one registry label                      |
+| `render.ts`             | HAST to VNodes, components and slots            |
+| `markdownComponents.ts` | default elements and document placeholders      |
+| `smooth.ts`             | smooth component and composables                |
+| `context.ts`            | document, metadata, state, theme and behaviors  |
+| `define.ts`             | configuration factories                         |
+| `plugins/`              | plugin catalog entry                            |
+| `typography.ts`         | DefaultTypography shell                         |
+| `cursor.ts`             | DOM cursor and observer lifecycle               |
+| `rich/`                 | optional rich components (`components` entries) |
+| `types.ts`              | public props and element context                |
+
+### `packages/react/src`
+
+| File                                    | Purpose                                                                     |
+| --------------------------------------- | --------------------------------------------------------------------------- |
+| `index.tsx`                             | `<AIMarkdown>` + public API re-exports                                      |
+| `defs.ts`                               | prop payload types, variant/scheme types                                    |
+| `resolveFlatProps.ts`                   | single-point flat-prop resolution vs shipped defaults                       |
+| `context.tsx`                           | five contexts + narrow hooks + additive Providers                           |
+| `define.ts`                             | defineTheme / defineBehaviors / definePipeline factories                    |
+| `plugins/index.ts`                      | /plugins subpath (re-exports the engine catalog)                            |
+| `hooks/useStableRecord.ts`              | stability firewall (table-driven, policy per prop)                          |
+| `hooks/useStableValue.ts`               | deep-equal reference stabilizer                                             |
+| `hooks/useReferenceFlipWarning.ts`      | dev-only identity-flip detector                                             |
+| `components/MarkdownContent.tsx`        | the actual markdown renderer                                                |
+| `components/markdown/`                  | React half of the vendored react-markdown (renderHastSubtree, `<Markdown>`) |
+| `components/typography/`                | DefaultTypography shell                                                     |
+| `components/blockMemo.ts`               | block-level memoization                                                     |
+| `components/AIMarkdownDocuments.tsx`    | cross-chunk wrapper (React shell over the registry)                         |
+| `components/crossChunkPlaceholders.tsx` | placeholder element renderers                                               |
+| `components/streamingCursor/`           | streaming cursor feature                                                    |
+| `components/smoothStream/`              | useSmoothStream / useDocumentSmoothStream / coordinator                     |
+| `rich/`                                 | optional rich components (`components` entries)                             |
+| `typings/`                              | ambient type shims                                                          |
+
+### `packages/react-mantine/src`
+
+| File                                          | Purpose                                                |
+| --------------------------------------------- | ------------------------------------------------------ |
+| `index.tsx`                                   | barrel                                                 |
+| `defs.tsx`                                    | codeBlock group type + shipped defaults, metadata type |
+| `define.ts`                                   | defineMantineBehaviors (widened factory)               |
+| `createMantineMarkdown.tsx`                   | wrapper factory (firewall + behaviors Provider)        |
+| `MantineAIMarkdown.tsx`                       | default component, with the Mermaid loader             |
+| `independent.tsx`                             | `/independent` entry; the caller chooses the engine    |
+| `components.tsx`                              | `/components` entry                                    |
+| `rich/`                                       | code block and image components and their factories    |
+| `components/typography/MantineTypography.tsx` | Typography on top of Mantine                           |
+| `components/extra-styles/DefaultExtraStyles/` | Style scope for em-based tokens                        |
+| `components/customized/PreCode.tsx`           | CodeHighlight + JSON                                   |
+| `components/customized/MermaidCode/`          | diagram view and controls                              |
+| `hooks/useMantineCodeBlockOptions.ts`         | Reads the code block options and fills in defaults     |
+| `hooks/useMantineAIMarkdownMetadata.ts`       | Typed access to metadata                               |
 
 The packages above share a release version with `packages/styles`. Applications import stylesheets directly from this CSS-only package. The React adapter exposes `@ai-markdown/react/plugins` as an export subpath.
 
@@ -385,7 +396,7 @@ The principal verification layers answer different questions:
 
 | Layer                              | Question                                                                              |
 | ---------------------------------- | ------------------------------------------------------------------------------------- |
-| Core byte-equivalence tests        | Does memoized standalone rendering match the non-memoized path?                       |
+| React byte-equivalence tests       | Does memoized standalone rendering match the non-memoized path?                       |
 | Engine splice equivalence          | Do incremental mdast/hast, including positions, match a fresh full parse?             |
 | Boundary direction and conformance | Can an accepted prefix change under a later hazard?                                   |
 | Sensitivity / anti-vacuity checks  | Would a planted error be caught, and did the optimization actually run?               |
@@ -396,6 +407,17 @@ A performance measurement is not an equivalence proof, and a green equivalence t
 
 ## Where to investigate a defect
 
-For a changed character, inspect preprocessing before the parser. For a different node shape, compare full and incremental parse output before React conversion. For a stale element after a policy or definition update, inspect block-context keys, synchronous invalidation, and contribution fingerprints. For correct trees but unexpected UI, inspect the custom component and the contexts it subscribes to.
+Find the first stage whose output is wrong. Everything after it only repeats the mistake.
+
+| Symptom                                                 | Compare or inspect                                                      | Start with these tests                                                                                 |
+| ------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| A character is missing or changed                       | Preprocessed text with the source                                       | `packages/engine/src/preprocessors/*.test.ts`                                                          |
+| An element has the wrong structure while streaming      | Incremental with full parse output, before any framework conversion     | `packages/engine/src/components/incrementalParse/spliceEquivalence.test.ts`                            |
+| A block stays old after a policy or definition change   | Block context keys, synchronous invalidation, contribution fingerprints | `packages/core/src/blockReuse.test.ts`, `packages/core/src/contribution.test.ts`                       |
+| A reference or footnote in another chunk is wrong       | Registry labels, chunk order and pairing of registration with release   | `packages/engine/src/components/documentRegistry.test.ts`, the adapters' `documents*.dom.test.*` files |
+| Trees are correct, but the page is not                  | The custom component and the contexts or slots it reads                 | `packages/react/src/components/updateScope.dom.test.tsx`, `packages/vue/src/updateScope.dom.test.ts`   |
+| The output is correct, but too much of the page updates | Which blocks were drawn again without a change                          | The same `updateScope` tests                                                                           |
+
+[Core testing](core-testing.md#locate-a-failure) walks through one failing sequence. For the checks to run after a fix, see [development commands](development-commands.md#start-from-your-change).
 
 Keep the original accumulated frame sequence when reporting a stream defect. Two streams with the same final text can take different intermediate boundaries; a final document alone may not reproduce a seam error. Include plugin selection, schema, preprocessors, `documentId`, chunk order, and whether the behavior survives `incrementalParse={false}`. Do not disable `blockMemo` when testing whether coordinated output is equivalent: that changes the coordination path itself.

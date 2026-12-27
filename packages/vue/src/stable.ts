@@ -3,13 +3,6 @@ import { computed, isProxy, toValue, unref, type ComputedRef, type MaybeRef, typ
 
 export { isEqual as deepEqual };
 
-/** Component options can be recursive. Compare only the overrides selected for each tag. */
-export function sameEntries(a: Readonly<Record<string, unknown>> | null | undefined, b: typeof a): boolean {
-  if (!a || !b || Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && a[key] === b[key]);
-}
-
 /** Each prop keeps its own comparison policy and warning window for one renderer. */
 export function createPropStabilizer<T>(name: string, equal?: (a: T, b: T) => boolean) {
   let previousSource: unknown;
@@ -56,16 +49,6 @@ export enum AIMarkdownStabilityPolicy {
 /** Every field, including an optional one, must have an explicit policy. */
 export type AIMarkdownStabilityTable<T extends object> = Required<Record<keyof T, AIMarkdownStabilityPolicy>>;
 
-// Vue 3.5.0 doesn't pass the previous result into a computed getter.
-// Keep it per invocation, outside the reactive graph, across all supported peers.
-function computedWithPrevious<T>(read: (previous: T | undefined) => T): ComputedRef<T> {
-  let previous: T | undefined;
-  return computed(() => {
-    previous = read(previous);
-    return previous;
-  });
-}
-
 /**
  * Keep the previous reference for structurally equal values.
  *
@@ -74,7 +57,7 @@ function computedWithPrevious<T>(read: (previous: T | undefined) => T): Computed
  * **Footguns**: a function is itself a value. Wrap a getter in computed to derive an input.
  */
 export function useStableValue<T>(value: MaybeRef<T>): ComputedRef<T> {
-  return computedWithPrevious<T>((previous) => {
+  return computed<T>((previous?: T) => {
     const next = unref(value);
     return previous !== undefined && isEqual(previous, next) ? previous : next;
   });
@@ -103,7 +86,7 @@ export function useStableRecord<T extends object>(
           );
     return { key, select };
   });
-  return computedWithPrevious<T>((previous) => {
+  return computed<T>((previous?: T) => {
     const source = toValue(record);
     // A reactive record can change in place. Keep a shallow snapshot of its
     // selected fields so a mutation cannot change our previous result.

@@ -1,352 +1,197 @@
-# Content Preprocessors
+# Content preprocessing
 
-Preprocessing runs in the shared engine. The examples use React imports; Vue exports `createRemendPreprocessor` and `AIMDContentPreprocessor` from `@ai-markdown/vue` and accepts `:content-preprocessors`. See the [Vue guide](../reference/vue.md#component-props) and [package setup](getting-started.md).
+`contentPreprocessors` changes the text before it is parsed. Each function receives the full output of the previous step and returns a string.
 
-A content preprocessor is a synchronous `(content: string) => string` function. It runs before Markdown parsing and is suitable for source-format cleanup: removing a known frontmatter header, translating an application marker, or normalizing a controlled dialect. It receives text, not syntax nodes or React context.
+- **Runs in order** - your functions run after [built-in preprocessing](#execution-order), in array order.
+- **Runs on content changes** - each function must handle incomplete text.
+- **`content` stays unchanged** - keep saving and copying your original text.
+
+<span id="strip-yaml-frontmatter"></span>
+
+## Usage
+
+### Remove frontmatter
+
+This function hides the YAML header while it arrives. The first `---` line opens the header and the next one closes it.
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/react';
 
+const HEADER = /^---\r?\n(?:[^\r\n]*\r?\n)*?---(?:\r?\n|$)/;
 const stripFrontmatter: AIMDContentPreprocessor = (content) => {
-  if (!content.startsWith('---\n')) return content;
-  const end = content.indexOf('\n---\n', 3);
-  return end < 0 ? content : content.slice(end + 5);
+  // The first line can still be incomplete, such as `--`.
+  if (!/^(?:-{1,3}\r?$|---\r?\n)/.test(content)) return content;
+  return HEADER.test(content) ? content.replace(HEADER, '') : '';
 };
 const PREPROCESSORS = [stripFrontmatter];
 
-<AIMarkdown content={raw} contentPreprocessors={PREPROCESSORS} />;
+export function Report({ text }: { text: string }) {
+  return <AIMarkdown content={text} contentPreprocessors={PREPROCESSORS} />;
+}
 ```
 
-This example deliberately handles a narrow LF-delimited frontmatter format. It keeps incomplete headers intact and does not claim to parse YAML. Define both the function and its array once, or memoize them when they depend on application settings. The API accepts synchronous results only; fetch data or perform asynchronous normalization before supplying `content`.
-
-## Execution order
-
-React and Vue remove leading byte order marks (U+FEFF), run LaTeX normalization when `math` is enabled (the default), then call your preprocessors in array order. With `math: false` your first callback receives the source after BOM removal.
-
-```ts
-// With contentPreprocessors={[a, b, c]}:
-const result = c(b(a(latexNormalizedContent)));
-```
-
-The BOM strip runs before every other stage and removes the whole run of U+FEFF characters at the start of the content, however many there are. The Markdown parser ignores one leading BOM but reports node positions as if it were not there, while the incremental parser, the block planner and the definition scanner pair those positions with the source string; stripping the characters first keeps both coordinate systems identical. Removing the whole run is a deliberate preprocessing contract rather than raw-parser equivalence: a raw parse of `\uFEFF\uFEFF# Heading` keeps the second BOM as text and yields a paragraph, whereas the pipeline treats a run of leading BOMs as an encoding artifact and renders the heading, and the result no longer depends on how many BOMs a re-encoded file or a re-prefixed stream frame carried. A U+FEFF anywhere else is ordinary text and passes through unchanged. Your preprocessors never see the leading BOMs.
-
-The [streaming formula preview](markdown-features.md#math-and-incomplete-input) runs separately. No preview marker or temporary TeX completion is passed to your callbacks. If a transform changes the context, for example by wrapping the source in a code fence, the renderer keeps the transformed result and skips the preview when the location is uncertain.
-
-Returning the input unchanged preserves the preview. The preview never restores text your callback received and removed in the current frame. While a display opened by `$$` on its own line remains unclosed, your callback receives only the normalized text before it (possibly an empty string). The preview may still show the unfinished formula, even after a rewind. For excerpts or to limit what readers can see, trim or filter the raw input before passing it as `content`.
-
-The built-in stage recognizes supported math delimiters and currency, protects code regions, normalizes bracket-delimited math, and escapes math pipes so they do not become GFM table separators. Inline `$x$` and `\(x\)` normalize to the inline `$$x$$` representation consumed by the configured `remark-math` instance (`singleDollarTextMath: false`). Display math uses line-oriented delimiters. Do not assume the caller slot receives the original dollar spelling.
-
-Known HTML tags are protected from math processing as well (`<span>$</span>100` keeps its dollar). A tag has to parse as one — CommonMark attribute syntax, with `>` allowed nowhere inside it — and never crosses a blank line, so `a<b` in prose does not shield the formula after it.
-
-The literal-content tags `<code>`, `<pre>`, `<kbd>`, `<samp>`, `<math>` and `<svg>` protect their whole paired region, and an opening tag whose closer has not arrived protects everything after it to the end of the input. That is the streaming contract: the closer may still be on its way, and converting a `$` inside the region before it lands would rewrite bytes that later turn out to be code. The same rule applies to a tag that never closes, so in `Use the <code> tag. Then $x^2$` the formula stays literal text for the rest of the document. Mention such a tag as inline code (`` `<code>` ``) or escape it (`&lt;code&gt;`) and the math after it renders.
-
-The stage is inert until the document contains a math delimiter: a `$`, `\[` or `\(` anywhere in the input. Other LaTeX commands are not triggers, because outside a delimited formula they are prose. One visible consequence: the underscore in `\text{a_b}` is escaped only once a delimiter exists somewhere in the document; before that, the input is returned unchanged, and the incremental preprocessor transforms the earlier text when the first delimiter arrives. Both entries produce the same bytes for the same complete input.
-
-Inline math is line-local. A single `$` that is still unpaired when its line ends (`quoted in US$ per unit`) is literal text: it does not open a formula, and pipes on later lines — a table three paragraphs down — are left alone. Only an unpaired `$` on the last line of the input, the streaming tail, has the pipes after it escaped until the line completes.
-
-With math enabled, the source grammar determines whether the formal input truncates an unclosed display. The `streaming` prop enables a separate display preview. It can therefore affect an incomplete static document too. Since the line-start fixes, a doubled dollar in the middle of a prose line is not treated as an opening display block merely because it is unpaired. Such a mid-line `$$` is also bounded by its paragraph, as in remark-math: if the paragraph ends (a blank line) before a closing `$$` arrives, it is literal text and does not pair with the opener of a later display block, so `It costs $$100 per month.` followed by a real `$$ … $$` block no longer truncates that block. Only a line-start `$$` runs on across blank lines, and only such a block, still open at the end of the input, is truncated.
-
-When a display opens with `$$` on its own line, a closing `$$` at the end of the formula moves to its own line. If no valid closer follows, the preprocessor can also remove excess indentation from a standalone `$$` or recover a trailing `% $$`. A percent sign immediately after a digit displays literally, as in `r = 50% $$`. Recovery works at the end of a message and before the next line of text. A later valid closer takes precedence unless that would leave a separate display unpaired.
-
-When a multiline display ends in `$$` or `\]` followed only by sentence punctuation, the punctuation stays outside the formula. A paragraph after `$$.` remains ordinary text. For matched environments such as `$$\begin{aligned}` through `\end{aligned}$$`, both commands stay in the formula body. The same holds for any formula text written on the opening `$$` line, such as `$$\frac{a}{b}` or `$$ E = mc^2` followed by more lines: TeX or an algebraic expression there becomes the first line of the formula, also in block quotes and list items, while plain words stay remark-math metadata (`$$ label`). The streaming preview shows the same lines.
-
-For reliable streaming, put each display delimiter on its own line. In blockquotes and list items, keep the container prefix or indentation on both delimiter lines. Automatic recovery of misplaced closers does not cover blockquotes, a display that starts on a list marker line, deep list indentation, or a closing `$$` followed by prose on the same line.
-
-A multiline display starting with `\[` at the beginning of a line keeps the formula text on that line when `\]` ends the last line. Paired `\[` and `\]` on their own lines can also enclose blank lines and indented math. In a table formula, `\verb|x|` keeps the literal `x` in one cell, including inside inline HTML such as `<b>`.
-
-Inside a display formula, the `$$` in `\verb+$$+` is literal. A line containing `$$` in a Markdown indented code block is also code. The formula, following text and code block are preserved when a streamed message is opened again.
-
-Each mounted React or Vue renderer owns an incremental LaTeX preprocessor. Appending indented lines reuses Markdown block parsing state. Replacing earlier text or changing `enginePlugins` resets the state. The result must match `preprocessLaTeX(text, { enginePlugins })` on the same complete input. Both paths enable definition lists by default, so an indented line inside a definition can still contain a formula. Your functions still receive the entire normalized string on every content change, so each full-string pass still has a cost.
-
-Both adapters skip preprocessing for empty input. Render an empty-message placeholder in the application.
-
-## Built-in optional: streaming tail repair (`createRemendPreprocessor`)
-
-While a response streams, the tail of the source is frequently mid-construct — `**bold` without its closer, an unterminated `` `code `` span, a half-typed `[link](url`. By default those frames render literally (asterisks and all) until the closing bytes arrive. The library ships an opt-in factory wrapping [`remend`](https://www.npmjs.com/package/remend) (the markdown-termination engine extracted from Vercel's Streamdown; zero-dependency, Apache-2.0) that repairs recognized incomplete constructs:
-
-```tsx
-import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/react';
-
-// Module scope — see “Reference stability” below.
-const PREPROCESSORS = [createRemendPreprocessor()];
-
-<AIMarkdown content={streamed} streaming contentPreprocessors={PREPROCESSORS} />;
-```
-
-The factory is opt-in at runtime. Whether unused repair code is removed from a particular application bundle depends on the published build and the consuming bundler; inspect the built bundle before claiming a size reduction.
-
-What it repairs: bold/italic/bold-italic, inline code, strikethrough, links, images, setext-heading ambiguity, stray `>`/`~` false positives. It is intended to preserve already complete Markdown, but its repair rules are dependency-version-specific. Keep representative completed and intentionally incomplete inputs in your integration checks when upgrading it.
-
-Two defaults differ from stock `remend`, one overridable and one not:
-
-- `linkMode: 'text-only'` (overridable; `undefined` keeps it) — remend's own default substitutes a `streamdown:incomplete-link` placeholder URL for half-streamed links, but this library's URL sanitizer strips unknown protocols, which would leave a dead `<a>` for the duration of the stream. Text-only renders the link text plainly until the real URL arrives. Pass `{ linkMode: 'protocol' }` if you handle the placeholder scheme yourself: allow the `streamdown` protocol in `urlTransform` and `sanitizeSchema`, and render it in a custom `a` component.
-- `katex`/`inlineKatex`: forced **off** (not overridable, removed from the option type) — when enabled, the built-in LaTeX preprocessor runs first and already owns `$`/`$$` handling, including truncating unclosed `$$` tails. Two writers on the same delimiters would fight.
-
-### Streaming images
-
-On frames where remend recognizes an unfinished image and emits its marker, the engine produces an `img` node with the original `alt`, `data-status="generating"`, and no `src`. React and Vue show an image icon beside **Generating…** in a pill. Once the inline image syntax is complete, the image component receives the sanitized `src`, the generating attribute disappears, and the browser can start the download.
-
-The pill depends on `streaming`. While `streaming` is true, an unfinished image is still generating. Once the message has ended, its URL will never arrive, so the pill is gone and the image is one that failed. The default renderer outputs a plain `<img>` with the `alt` and no `src`, which the browser presents like any image it could not load. The rich `MarkdownImage` shows its image box in the failed state, the same one it shows for an image that could not be loaded: the error icon, `labels.loadFailed` with the `alt`, and `role="alert"`. Pass `streaming` whenever content is still arriving; without it an image shows as failed on every frame in which its URL is incomplete. A custom image component receives `data-status="generating"` in both cases and decides with the `streaming` it reads itself (`useAIMarkdownState().streaming` in React and Vue; Vue also passes it to components that declare a `streaming` prop).
-
-A frame ending in `![alt]` can be a valid shortcut reference. It displays as source text when it has no matching definition. A reference-style image receives its `src` as soon as its definition is valid, even if the next frame extends the URL.
-
-Custom image renderers can handle both generating and complete images. Read the attribute from React props or Vue `attrs`. Both can use `isGeneratingImage` from `@ai-markdown/core/components` to avoid a literal string comparison.
-
-```tsx
-import AIMarkdown, {
-  type AIMarkdownCustomComponents,
-  createRemendPreprocessor,
-  useAIMarkdownState,
-} from '@ai-markdown/react';
-
-const preprocessors = [createRemendPreprocessor()];
-const components: AIMarkdownCustomComponents = {
-  img: function Image({ node: _node, ...props }) {
-    const { streaming } = useAIMarkdownState();
-    if (!('data-status' in props) || props['data-status'] !== 'generating') return <img {...props} />;
-    return streaming ? (
-      <span role="status" data-aimd-cursor="deny">
-        Generating…
-      </span>
-    ) : (
-      <img alt={props.alt} />
-    );
-  },
-};
-
-<AIMarkdown
-  content={streamed}
-  streaming={pending}
-  contentPreprocessors={preprocessors}
-  customComponents={components}
-/>;
-```
-
-In Vue, an image component can read the attribute from `attrs`.
+**Vue**
 
 ```vue
-<script setup>
-import { defineComponent, h } from 'vue';
-import { AIMarkdown, createRemendPreprocessor, useAIMarkdownState } from '@ai-markdown/vue';
+<script setup lang="ts">
+import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/vue';
 
-defineProps({ streamed: String, pending: Boolean });
-const preprocessors = [createRemendPreprocessor()];
-const components = {
-  img: defineComponent({
-    inheritAttrs: false,
-    setup(_, { attrs }) {
-      const state = useAIMarkdownState();
-      return () => {
-        if (attrs['data-status'] !== 'generating') return h('img', attrs);
-        return state.streaming
-          ? h('span', { role: 'status', 'data-aimd-cursor': 'deny' }, 'Generating…')
-          : h('img', { alt: attrs.alt });
-      };
-    },
-  }),
+defineProps<{ text: string }>();
+const HEADER = /^---\r?\n(?:[^\r\n]*\r?\n)*?---(?:\r?\n|$)/;
+const stripFrontmatter: AIMDContentPreprocessor = (content) => {
+  // The first line can still be incomplete, such as `--`.
+  if (!/^(?:-{1,3}\r?$|---\r?\n)/.test(content)) return content;
+  return HEADER.test(content) ? content.replace(HEADER, '') : '';
 };
+const PREPROCESSORS = [stripFrontmatter];
 </script>
 
 <template>
-  <AIMarkdown
-    :content="streamed"
-    :streaming="pending"
-    :content-preprocessors="preprocessors"
-    :custom-components="components"
-  />
+  <AIMarkdown :content="text" :content-preprocessors="PREPROCESSORS" />
 </template>
 ```
 
-For built-in loading and error feedback, register `MarkdownImage` from the adapter’s `/components/image` entry and import `@ai-markdown/styles/components/image.css`. To translate the chip, register `createMarkdownImage({ labels: { generating: '生成中…' } })` as the image component. Its `placeholder` icon option also applies during generation. The pill is `.aimd-image-generating` in both, present during SSR, styled by `@ai-markdown/styles/image-generating.css`, which `@ai-markdown/styles/markdown.css`, `@ai-markdown/styles/components/image.css` and Mantine’s `styles.css` include.
+**React + Mantine**
 
-The marker travels as `data-status` through the sanitizer. A `sanitizeSchema` that is not derived with `extendSanitizeSchema`, or that replaces the `img` allowlist, drops it, and an unfinished frame then renders an `img` without `src`.
+Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`.
 
-### Interactions with the streaming optimizations
+<!-- /framework-tabs -->
 
-- **Block-level memoization** (`blockMemo`, default on): zero conflict. Repairs only affect the tail; earlier blocks' bytes — and therefore their memoized hast — are untouched.
-- **Incremental parsing** (`incrementalParse`): partial discount. A frame whose tail was repaired is not a byte-append of the previous frame, so the engine's append gate falls back to a full parse for exactly the frames sitting inside an unterminated construct. The fallback is per-frame, not sticky — splicing resumes as soon as the construct closes in the real bytes. Typical prose streams degrade on a minority of frames; heavily-inline content degrades more. Both flags stay correct in combination; you are trading some splice hits for mid-stream visual completeness.
+| Text so far                      | Rendered                                   |
+| -------------------------------- | ------------------------------------------ |
+| `--`                             | Nothing                                    |
+| `---⏎title: Rep`                 | Nothing, the header is incomplete          |
+| `---⏎title: Report⏎---`          | Nothing, the header ends the text          |
+| `---⏎title: Report⏎---⏎# Result` | The heading "Result"                       |
+| `---⏎---⏎# Result⏎⏎---`          | The heading "Result" and a horizontal rule |
+| `# Result`                       | The heading "Result"                       |
 
-### Footguns
+- `⏎` stands for a newline, `\n` or `\r\n`.
+- If the first line contains only `---`, the function treats it as a header even if you meant a horizontal rule. It removes everything through the next line containing only `---`.
 
-- **Create the preprocessor once** (module scope or `useMemo`). A fresh factory call per render defeats `contentPreprocessors`' stable-value memoization and re-runs the whole pipeline every frame.
-- **Measure repair cost over the whole input.** The caller slot invokes remend with the complete string on each update. Profile long prose, code-heavy input, and incomplete inline syntax under your actual reveal cadence.
-- **Don't apply it to static content.** A document that legitimately ends inside an unterminated marker (a trailing lone `*`) gets it closed. Reserve it for streaming UIs, or swap it out when `streaming` flips false (see the streaming-state pattern below).
-- **Repair runs after `preprocessLaTeX`** (it lives in the caller slot). In the rare mid-stream frame where an unterminated code span contains currency (`` `$100 and… ``), the LaTeX pass may escape the `$` before the span is closed by the repair — a transient artifact on that frame only; it self-heals when the real closing backtick streams in.
+<span id="keep-the-original-separate-from-the-parsed-text"></span>
+<span id="reference-stability"></span>
+<span id="footguns-1"></span>
+<span id="mutating-shared-state-inside-a-preprocessor"></span>
+<span id="preprocessor-that-depends-on-streaming-state"></span>
+<span id="preprocessor-thats-expensive-on-long-inputs"></span>
+<span id="verification-and-source-locations"></span>
 
----
+## Guidelines
 
-## Recipes
+- **Pure** - return the same result for the same text, and do not store anything. React may call the function for a render that is never shown.
+- **Synchronous** - do asynchronous work first and pass the result as `content`.
+- **Incomplete text** - test every prefix of a message, then replace it with another message.
+- **Stable list** - [define it once](rendering-and-performance.md#keep-options-stable), outside render.
+- **Fast** - it receives the whole text on every update, not only the new part.
 
-### Strip YAML frontmatter
+<span id="recipes"></span>
+<span id="normalize-curly-quotes-back-to-straight"></span>
+<span id="convert-nnn-too-many-blank-lines-to-standard-paragraph-breaks"></span>
 
-```ts
-const stripFrontmatter: AIMDContentPreprocessor = (content) => {
-  if (!content.startsWith('---\n')) return content;
-  const end = content.indexOf('\n---\n', 3);
-  return end === -1 ? content : content.slice(end + 5);
-};
-```
+## More examples
 
-The opening check limits this transform to a header at offset zero, and the closing search avoids consuming a partial header. Add explicit CRLF or end-of-file closing-marker support if your source format requires it. Neither this implementation nor an arbitrary regex is a general frontmatter parser.
+<span id="replace-wikilink-syntax-with-standard-markdown-links"></span>
 
-### Normalize curly quotes back to straight
+### Wiki links
 
-The library enables SmartyPants by default, which converts straight quotes to curly. If your downstream tooling (e.g. an `<input>` autocomplete) expects straight quotes, undo it _before_ the pipeline sees them by filtering `smartypants` out of `enginePlugins` (see [the filter idiom](cjk-typography.md#engineplugins-replaces-the-array)) — preprocessors run too early to undo decisions the remark plugins haven't made yet.
-
-### Auto-link bare URLs that the model emitted without `<…>`
-
-GFM already auto-links `https://…` in paragraph text, and the engine ends such a link at fullwidth punctuation (`见 https://example.com，然后` links `https://example.com` only), so CJK text needs no preprocessor for this. Some model outputs glue a URL to ASCII punctuation (`see https://example.com.`) in a way GFM splits awkwardly. A preprocessor can rewrite these into explicit autolinks:
-
-```ts
-// The marks the engine ends a bare URL at. An explicit `<…>` autolink is taken as written,
-// so the rewrite has to stop at them too.
-const FULLWIDTH = '。．，、？！：；（）【】「」『』〈〉《》“”‘’';
-const BARE_URL = new RegExp(
-  `(?<![<\\(\\[\\w])(https?:\\/\\/[^\\s<>"${FULLWIDTH}]+?)(?=[.,;:?!]?(?:\\s|$)|[${FULLWIDTH}])`,
-  'g'
-);
-const explicitAutolinks: AIMDContentPreprocessor = (content) => content.replace(BARE_URL, '<$1>');
-```
-
-Without the fullwidth marks in both places, `见 https://example.com，然后` becomes `<https://example.com，然后>`, and the comma and the words after it join the link.
-
-### Convert `\n\n\n+` (too many blank lines) to standard paragraph breaks
-
-```ts
-const normalizeBlankLines: AIMDContentPreprocessor = (content) => content.replace(/\n{3,}/g, '\n\n');
-```
-
-Apply this only to a source format where those blank lines are expendable. The global replacement also changes fenced code and can affect list layout and source positions. Fewer source bytes do not by themselves establish a cache improvement; benchmark the resulting stream, including transitions as a blank-line run grows.
-
-### Replace `[[wikilink]]` syntax with standard markdown links
+`[[Release notes]]` becomes a link to `/wiki/Release%20notes`:
 
 ```ts
 const wikiLinks: AIMDContentPreprocessor = (content) =>
   content.replace(/\[\[([^\]]+)\]\]/g, (_, name) => `[${name}](/wiki/${encodeURIComponent(name)})`);
 ```
 
-A common request for assistants that produce Obsidian-style output. The preprocessor approach keeps the rest of the pipeline (sanitization, custom components, KaTeX) working unchanged.
+<span id="translate-llm-specific-markers-end-of-stream-citation-tags-etc"></span>
 
-### Translate LLM-specific markers ("[end of stream]", citation tags, etc.)
+### Remove model markers
 
 ```ts
 const stripStreamMarkers: AIMDContentPreprocessor = (content) =>
   content.replace(/\[end of stream\]\s*$/i, '').replace(/<\/citation>/g, '');
 ```
 
-Useful when an upstream LLM emits sentinels you don't want surfaced.
+<span id="auto-link-bare-urls-that-the-model-emitted-without-"></span>
 
-### Multi-step pipeline
+### Separate URLs from Chinese text
 
-```ts
-const pipeline: AIMDContentPreprocessor[] = [
-  stripFrontmatter,
-  normalizeBlankLines,
-  stripStreamMarkers,
-  wikiLinks,
-];
-
-<AIMarkdown content={raw} contentPreprocessors={pipeline} />
-```
-
-Compose by ordering, not by combining functions inside one preprocessor — this keeps each step testable in isolation.
-
----
-
-## Reference stability
-
-`contentPreprocessors` is a **`WARN_ONLY`** prop in the stability firewall (see [streaming and performance → the function-valued exception](streaming-and-performance.md#the-function-valued-exception-urltransform-contentpreprocessors)): a function array cannot be deep-compared, so there is no deep-equal safety net. An inline array is a fresh identity every render — it re-runs preprocessing on a parent render even when source text is unchanged; downstream work is invalidated when the resulting string or other dependencies actually change; development builds warn after a few identity flips within a short window. Use a stable module binding for fixed transforms, or `useMemo`/`useCallback` with complete dependencies for dynamic ones:
+In `见https://example.com然后`, the text after the URL becomes part of the link. This function separates them:
 
 ```ts
-// ✅ Stable identity — the chain runs only when `content` changes.
-const PREPROCESSORS: AIMDContentPreprocessor[] = [stripFrontmatter, normalizeBlankLines];
-
-function App({ content }) {
-  return <AIMarkdown content={content} contentPreprocessors={PREPROCESSORS} />;
-}
+// Matches only when Han text, or one ASCII punctuation mark and Han text, directly follows the URL.
+const GLUED_URL = /(?<![<([\w])https?:\/\/[!#-;=?-~]*[\w/](?=[.,;:!?]?\p{Script=Han})/gu;
+const separateGluedUrls: AIMDContentPreprocessor = (content) => content.replace(GLUED_URL, '<$&>');
 ```
 
-A function declaration is stable only if its enclosing scope is stable. A function declared inside a component is recreated on that component's render. Memoize a closure when it must capture state; do not freeze an old closure merely to keep a cache warm.
+- The pattern requires the URL to end in an ASCII letter, a digit, `_` or `/`. It leaves `https://example.com/a(b)然后` unchanged.
+- A final period or fullwidth punctuation is already left out of the link and needs no function.
+- Use it only if your URLs contain no unencoded Chinese characters. `https://zh.wikipedia.org/wiki/数学` is cut before `数学`.
+- URLs inside code blocks are changed too.
 
----
+<span id="multi-step-pipeline"></span>
 
-## When a preprocessor is the wrong tool
+### Combine preprocessors
 
-Preprocessors operate on raw text. They can't see the parsed AST, can't inspect what's a code block vs a paragraph, and can't avoid affecting content inside fenced code:
+```ts
+const PREPROCESSORS = [stripFrontmatter, stripStreamMarkers, wikiLinks];
+```
+
+<span id="when-a-preprocessor-is-the-wrong-tool"></span>
+
+## When to use it
+
+A preprocessor sees plain text and cannot tell code from a paragraph. `wikiLinks` changes both lines here:
 
 ````markdown
-Look at this output:
+See [[Release notes]].
 
 ```text
----
-my-frontmatter-looking-block
----
+[[Release notes]]
 ```
 ````
 
-A `stripFrontmatter` preprocessor that runs `content.replace(/^---[\s\S]*?---\n/, '')` against this input… is fine here (the `---` is not at the start). But a less careful regex might munge the fenced block. For changes to element presentation, use `customComponents`, which receives the parsed element. A true syntax transformation needs an AST-aware pipeline and a corresponding correctness contract.
+| Goal                                     | Use                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------ |
+| Text in a format you control             | A preprocessor                                                           |
+| Look or behavior of an element           | [Custom components](custom-components.md)                                |
+| Quotes, spacing, marks, definition lists | [`enginePlugins`](markdown-features.md#selectable-engine-plugins)        |
+| Syntax that must respect code blocks     | Your own renderer on the [engine](../../../../packages/engine/README.md) |
 
-The React adapter exposes a sealed plugin selection, not arbitrary remark/rehype injection. The boundary scanner and equivalence tests cover that selected grammar. A [React integration package](extending-via-subpackage.md) composes public slots and providers; it does not open a hidden plugin slot. Propose a new syntax feature upstream, or own a separate engine integration and its validation when a different grammar is required.
+<span id="start-with-an-unfinished-answer"></span>
+<span id="stream-only-repair-with-explicit-completion-behavior"></span>
+<span id="built-in-optional-streaming-tail-repair-createremendpreprocessor"></span>
+<span id="streaming-images"></span>
+<span id="interactions-with-the-streaming-optimizations"></span>
+<span id="footguns"></span>
 
----
+### Incomplete content
 
-## Footguns
+The included preprocessor `createRemendPreprocessor` repairs unfinished syntax and shows a placeholder for unfinished inline images it recognizes. See [Incomplete Markdown](incomplete-markdown.md).
 
-### Mutating shared state inside a preprocessor
+<span id="leading-byte-order-marks"></span>
 
-Preprocessors are called during render. Mutating module-level state from inside one causes inconsistencies under React's concurrent rendering (an aborted render may have partially mutated and never rolled back):
+## Execution order
 
-```ts
-// ⚠️ Mutating shared state inside a preprocessor.
-let callCount = 0;
-const counting: AIMDContentPreprocessor = (content) => {
-  callCount++; // visible to other parts of the app, not safe under concurrent rendering
-  return content;
-};
+1. Byte order marks at the start are removed.
+2. Formulas are normalized, if `math` is on. `$x$` becomes `$$x$$`.
+3. Your functions run in list order.
 
-// ✅ Preprocessors should be pure.
-```
+An empty `content` skips all steps. If normalization produces an empty string, your first function still receives it.
 
-### Preprocessor that depends on streaming-state
+### Callbacks and the formula preview
 
-If your transformation differs based on `streaming === true/false`, encoding that into a preprocessor is awkward — preprocessors don't receive render state. Two cleaner options:
+- The [formula preview](incomplete-markdown.md#formulas) runs separately. Functions never receive temporary markers.
+- While a top-level formula opened by `$$` on its own line is unfinished, functions receive only the text before it.
+- The preview can show a formula that a function has not seen. To limit what is displayed, shorten `content` itself.
+- If a function moves a formula into another context, such as a code block, the preview is skipped.
 
-1. **Keep the transformation in the preprocessor unconditionally.** Most cleanup transforms (frontmatter strip, blank-line normalize) are safe to run on partial streamed input.
-2. **Move the decision to the call site.** Pre-compute the desired `content` string upstream of `<AIMarkdown>`.
+<span id="math-normalization-details"></span>
+<span id="formula-normalization"></span>
 
-```tsx
-function StreamingDoc({ rawContent, isStreaming }) {
-  const content = useMemo(() => (isStreaming ? rawContent : finalCleanup(rawContent)), [rawContent, isStreaming]);
-  return <AIMarkdown content={content} streaming={isStreaming} />;
-}
-```
+For the rules of step 2, see [Formula normalization](markdown-features.md#formula-normalization).
 
-### Preprocessor that's expensive on long inputs
-
-The library re-runs the preprocessor chain whenever `content` changes — which during streaming is on every chunk. A preprocessor that does `O(n²)` work per call will be the dominant cost.
-
-For very large documents, use cheap, single-pass regex transforms; profile with React DevTools before optimizing.
-
-## Stream-only repair with explicit completion behavior
-
-Select between stable arrays at the call site when repair should stop at completion:
-
-```tsx
-import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/react';
-
-const REPAIR = [createRemendPreprocessor()];
-
-function RepairedMessage({ content, pending }: { content: string; pending: boolean }) {
-  return <AIMarkdown content={content} streaming={pending} contentPreprocessors={pending ? REPAIR : undefined} />;
-}
-```
-
-The final update intentionally re-evaluates the original source without synthetic closers. If that source ends in incomplete syntax, the final visual result can change. Keep repair active after completion only when completing such syntax is part of your application's contract.
-
-With smooth streaming, decide whether repair follows source completion or visible-reveal completion. Applying it after `useSmoothStream` with the returned `streaming` flag keeps intermediate revealed prefixes repaired while the backlog drains. Applying it before pacing repairs a different string and can produce different intermediate frames.
-
-## Verification and source locations
-
-For each transform, test empty input, partial headers or markers, a completed document, and the same text inside code fences. For streaming use, compare a sequence of accumulated prefixes rather than independent deltas. Include a replacement update: append-aware functions must discard stale state when a message is regenerated.
-
-The orchestration lives in [`preprocessors/index.ts`](../../../../packages/engine/src/preprocessors/index.ts), with the per-instance wrapper created in [`react/src/index.tsx`](../../../../packages/react/src/index.tsx). [`latex.ts`](../../../../packages/engine/src/preprocessors/latex.ts) owns normalization and its incremental implementation; [`remend.ts`](../../../../packages/engine/src/preprocessors/remend.ts) fixes the repair options. The LaTeX entry-equivalence and soft-atom differential suites test the built-in implementations against their reference paths. They do not validate arbitrary caller functions.
+Source: [`preprocessors/index.ts`](../../../../packages/engine/src/preprocessors/index.ts), [`latex.ts`](../../../../packages/engine/src/preprocessors/latex.ts) and [`remend.ts`](../../../../packages/engine/src/preprocessors/remend.ts).

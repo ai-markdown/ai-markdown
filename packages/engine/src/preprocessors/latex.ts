@@ -21,13 +21,15 @@
  * @module preprocessors/latex
  */
 
-import { htmlBlockNames } from 'micromark-util-html-tag-name';
+import { htmlBlockNames, htmlRawNames } from 'micromark-util-html-tag-name';
 import type { AIMarkdownEnginePlugin } from '../plugins/defs';
 import {
   createIndentCache,
   indentedCodeRanges,
   containerFence,
+  confirmedBlockEnd,
   destinationRanges,
+  possibleDestination,
   needsIndentScan,
   throughLastIndent,
   type IndentCache,
@@ -3734,6 +3736,160 @@ function findRawSafeCut(active: string, segments: readonly Segment[]): number {
   return lastCut;
 }
 
+// One inline construct as the Markdown tokenizer reads it, after an escape: a
+// an autolink, a link resource, a run of dollars or backticks, or raw HTML (a tag, a comment, an instruction, a
+// declaration, CDATA). The last group is raw HTML that has not ended yet.
+const SPACE = '[ \\t\\r\\n]';
+const TAG = '<[A-Za-z][A-Za-z0-9-]*';
+const ATTRIBUTE = `${SPACE}+[A-Za-z_:][\\w.:-]*`;
+// micromark ends an unquoted value at a slash.
+const VALUE = `${SPACE}*=${SPACE}*(?:"[^"]*"|'[^']*'|[^ \\t\\r\\n"'=<>\`][^ \\t\\r\\n"'=<>\`/]*)`;
+const OPEN_TAG = `${TAG}(?:${ATTRIBUTE}(?:${VALUE})?)*`;
+const TEXT_CONSTRUCT = new RegExp(
+  [
+    '\\\\[^]',
+    '<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\\s<>]*>',
+    `\\]\\([^\\s()<>]*(?:${SPACE}+(?:"[^"]*"|'[^']*'))?${SPACE}*\\)`,
+    '(\\$+|`+)',
+    `${OPEN_TAG}${SPACE}*/?>`,
+    `</[A-Za-z][A-Za-z0-9-]*${SPACE}*>`,
+    '<!--(?:-?>|[^]*?-->)',
+    '<\\?[^]*?\\?>',
+    '<![A-Za-z][^>]*>',
+    '<!\\[CDATA\\[[^]*?\\]\\]>',
+    `(${OPEN_TAG}(?:${ATTRIBUTE}${SPACE}*=${SPACE}*(?:"[^"]*|'[^']*)?|${SPACE}*)$|<!--[^]*$|<\\?[^]*$|<![A-Za-z][^>]*$|<!\\[CDATA\\[[^]*$)`,
+  ].join('|'),
+  'g'
+);
+
+// The LaTeX transform has its own idea of what a run leaves open: it masks
+// the dollars of a paired tag (`<b>$$x</b>`, `<code>$$x</code>`) and lets any
+// `>` end a tag. The
+// tokenizer that finds link destinations does neither, so text it may still
+// read in two ways must stay out of the frozen prefix:
+// - a construct its paragraph has not closed can swallow every link after it.
+//   A closer decides it, or the blank line that ends the paragraph;
+// - a construct that closed on a later line and holds a link hides that link
+//   only while the lines are one paragraph. A description line (`: text`)
+//   right after it, or after one blank line, makes each line a term.
+// Constructs before `segments` were settled when they were frozen.
+function textCheckpoint(
+  segments: readonly Segment[],
+  afterTableRow: boolean,
+  hasContainer: boolean,
+  isBlockEnd: (end: number) => boolean
+) {
+  const raw = segments.map(({ text }) => text).join('');
+  // Only code blocks are settled: the transform pairs backticks its own way.
+  const isBlock = (text: string, before: string | undefined): boolean =>
+    text[0] !== '`' || (/^`{3,}[^`\r\n]*[\r\n]/.test(text) && /(?:^|[\r\n])[ \t]*$/.test(before ?? ''));
+  const source = segments
+    .map(({ kind, text }, i) =>
+      kind === 'code' && isBlock(text, segments[i - 1]?.text) ? text.replace(/[^\r\n]/g, 'x') : text
+    )
+    .join('');
+  // Paragraphs a coming description line can still reach, then the last one.
+  let paragraphs: { start: number; end: number }[] = [];
+  const otherText = /[ \t]*[^ \t\r\n:]/y;
+  let start = 0;
+  let inTable = false;
+  const settle = (from: number, to: number): void => {
+    const lines = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow, from, isBlockEnd);
+    inTable = lines.inTable;
+    const end = lines.end;
+    if (end === 0) return;
+    paragraphs = [];
+    start = from + end;
+  };
+  for (const { 0: blank, index } of source.matchAll(/(?:\r\n|\n|\r(?!\n))[ \t]*(?:\r\n?|\n)/g)) {
+    const next = index + blank.length;
+    settle(start, index);
+    paragraphs.push({ start, end: index });
+    otherText.lastIndex = next;
+    if (otherText.test(source)) paragraphs = [];
+    start = next;
+  }
+  settle(start, source.length);
+  if (
+    paragraphs.some(({ start, end }) => hidesLink(source.slice(start, end), raw.slice(start, end), false)) ||
+    hidesLink(source.slice(start), raw.slice(start), true, hasContainer)
+  )
+    return;
+  return { inTable };
+}
+
+// Where the last heading or table row of a block without blank lines ends. Such
+// a line is a block of its own: no construct reaches into it or out of it. Text
+// above it that could be raw HTML or display math makes it no heading at all.
+function settledLinesEnd(block: string, inTable: boolean, offset: number, isBlockEnd: (end: number) => boolean) {
+  let end = 0;
+  for (const { 0: line, index } of block.matchAll(/[^\r\n]*(?:\r\n?|\n)/g)) {
+    const text = line.trim();
+    // A list or quote can interrupt even an established table. In "- | -"
+    // the bullet takes precedence over a divider, and a $$ in the item's
+    // lazy continuation can still pair across a link on a later line.
+    const isRow = text.includes('|') && !/^(?:>|\[\^|(?:[-+*:]|\d{1,9}[.)]|#{1,6})[ \t])/.test(text);
+    // A lazy continuation can look like a table. A line of === can
+    // underline a heading or belong to an open display. Skipping a real
+    // boundary lets the inline scan pair dollars across two paragraphs.
+    const row = inTable && isRow;
+    const divider = !inTable && isRow && dividerColumns(text) > 0;
+    const heading = /^ {0,3}(?:#{1,6}[ \t\r\n]|(?:=+|-+)[ \t]*[\r\n])/.test(line);
+    const boundary = (divider || heading) && isBlockEnd(offset + index + line.search(/[\r\n]/));
+    inTable = row || (divider && boundary);
+    if (inTable || boundary) end = index + line.length;
+  }
+  return { end, inTable };
+}
+
+// A line that may end the paragraph above it: a list item, a quote, a thematic
+// break, a definition of a footnote or term, or an html block.
+const MAY_INTERRUPT = new RegExp(
+  `[\\r\\n][ \\t]*(?:[-+*>_]|\\d{1,9}[.)]|\\[\\^|:(?=\\s)|<[!?]|</?(?:${[...htmlBlockNames, ...htmlRawNames].join('|')})(?![\\w-]))`,
+  'i'
+);
+
+// An indented line can continue a list even across a blank line or a cut.
+const CONTAINER_LINE = /^\uFEFF?[ \t]*(?:[-+*>]|\d{1,9}[.)]|\[\^|:(?=\s))/m;
+
+function hidesLink(paragraph: string, raw: string, unfinished: boolean, hasContainer = false): boolean {
+  TEXT_CONSTRUCT.lastIndex = 0;
+  for (let match = TEXT_CONSTRUCT.exec(paragraph); match; match = TEXT_CONSTRUCT.exec(paragraph)) {
+    if (match[2] !== undefined) return unfinished;
+    if (match[1] !== undefined) {
+      // A lone dollar is text: only runs of two or more delimit math here.
+      if (match[1] === '$') continue;
+      const mark = match[1][0] === '$' ? '\\$' : '`';
+      const closer = new RegExp(`(?<!${mark})${mark}{${match[1].length}}(?!${mark})`, 'g');
+      closer.lastIndex = TEXT_CONSTRUCT.lastIndex;
+      if (!closer.test(paragraph)) {
+        if (unfinished) return true;
+        continue;
+      }
+      TEXT_CONSTRUCT.lastIndex = closer.lastIndex;
+      // The opener itself may start a flow in a container, or continue
+      // one from an earlier line. Dedent ends that flow without a closer.
+      // The apparent closer can then open text math across the next link.
+      if (unfinished && /[\r\n]/.test(paragraph.slice(match.index, closer.lastIndex))) {
+        let from = match.index;
+        while (from && paragraph[from - 1] !== '\n' && paragraph[from - 1] !== '\r') from--;
+        if (
+          (hasContainer && (paragraph[from] === ' ' || paragraph[from] === '\t')) ||
+          MAY_INTERRUPT.test('\n' + paragraph.slice(from, closer.lastIndex))
+        )
+          return true;
+      }
+    }
+    const construct = raw.slice(match.index, TEXT_CONSTRUCT.lastIndex);
+    // A block interrupt inside a quoted attribute ends the tag's paragraph.
+    // The new block can start its own open tag or math run, even when the
+    // apparent outer tag ends before the next link.
+    if (unfinished && construct.startsWith('<') && MAY_INTERRUPT.test(construct)) return true;
+    if (/[\r\n]/.test(construct) && possibleDestination(construct)) return true;
+  }
+  return false;
+}
+
 // A code span or HTML tag closed beyond the cut can hide a display delimiter
 // in the indentation scan and turn an earlier line into code. In that case the
 // shorter slice would freeze a different reading of the same bytes.
@@ -3849,6 +4005,10 @@ export function createIncrementalLatexPreprocessor(options?: {
   let checked = 0;
   let frozenOut = '';
   let frozenHardEnd = 0;
+  let hasContainer = false;
+  // Pipe escaping tracks transformed rows. Only the raw Markdown scan
+  // can certify a paragraph boundary across a successful freeze.
+  let afterTableRow = false;
   const frozenTable = { columns: 0, atLineStart: true };
   let triggered = false;
   // Failure backoff (2026-08-19 review P2-3): a candidate that is not
@@ -3909,6 +4069,8 @@ export function createIncrementalLatexPreprocessor(options?: {
       frozenSrcEnd = 0;
       frozenOut = '';
       frozenHardEnd = 0;
+      hasContainer = false;
+      afterTableRow = false;
       frozenTable.columns = 0;
       frozenTable.atLineStart = true;
       triggered = false;
@@ -3999,16 +4161,22 @@ export function createIncrementalLatexPreprocessor(options?: {
           onAttempt?.({ activeLength, frozenBytes: 0 });
           return degrade(source, candidate.degradedReason);
         }
+        // Only complete lines reach the probe. A marker stays present on
+        // append even if this particular freeze attempt fails.
+        hasContainer ||= CONTAINER_LINE.test(prefix);
         // The indent scan sees dollars inside paired HTML scopes that the
         // transform masks. A tentative closer can still move a code boundary
         // in this prefix even when the transformed run has no open delimiter.
-        if (
+        const checkpoint =
           candidate.quiescent &&
           !indentCache.tentativeIndent &&
-          sameProtectedPrefix(scanned, prefixSegments) &&
-          preservesListContext(prefix, candidate.out)
-        )
+          textCheckpoint(prefixSegments, afterTableRow, hasContainer, (end) =>
+            confirmedBlockEnd(end, prefix, preceding, destinationView, indentCache)
+          );
+        if (checkpoint && sameProtectedPrefix(scanned, prefixSegments) && preservesListContext(prefix, candidate.out)) {
+          afterTableRow = checkpoint.inTable;
           freeze(cut, candidate);
+        }
       }
       // A shorter fallback cut (largest cut before the first non-quiescent
       // segment) was designed and rejected: quiescence is segment-granular

@@ -1,92 +1,380 @@
-# React 自定义组件
+# 自定义组件
 
-React 适配器使用 `customComponents` 与 React children 子组件树。Vue 适配器使用 `customComponents` 或带有 `MarkdownElementContext` 上下文的具名元素插槽。参见 [Vue 指南](../reference/vue.md#custom-vue-components-and-slots) 与 [安装配置](getting-started.md)。
+`customComponents` 替换渲染某种元素的组件，例如所有链接或标题。
 
-`customComponents` 允许你替换由 Markdown 流水线生成的特定 HTML 标签对应的 React 渲染组件。常用于链接、图片、表格、各级标题、任务清单勾选框以及需要承载复杂业务逻辑的代码块。Markdown 核心语法解析依旧由底层流水线接管；你的自定义组件仅负责接收转换后的 HTML 元素属性、已解析的 React children，以及可选的底层 hast 语法树 `node` 节点。
+- **按标签名替换**：每个键是一个 HTML 标签名，其他元素保持默认。
+- **接收渲染结果**：组件收到属性和渲染后的内容，而不是 Markdown。
+- **状态与数据**：组件可以保存状态，也可以读取[元数据](metadata-context.md)和流式状态。
+
+修改字体、间距和颜色见[样式](custom-typography.md)。带按钮的代码块、表格和图片有现成的[可选组件](optional-components.md)。
+
+<span id="replace-an-element"></span>
+<span id="start-with-the-wrapper"></span>
+<span id="replace-one-element-and-check-the-result"></span>
+<span id="map-an-element-to-a-vue-component"></span>
+<span id="open-external-links-in-a-new-tab-keep-internal-links-in-tab"></span>
+<span id="从包装器开始"></span>
+<span id="从外层开始"></span>
+<span id="替换一个元素并检查结果"></span>
+<span id="外部链接在新标签页打开站内链接在当前页跳转"></span>
+<span id="将-html-元素映射到-vue-组件"></span>
+
+## 替换元素
+
+示例在新标签页中打开以 `http://` 或 `https://` 开头的链接，包括站内的绝对地址。要区分站内和站外链接，请比较目标地址和本站的 `origin`。
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
 
-const COMPONENTS = {
-  a: ({ node, children, ...props }) => (
-    <a {...props} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
-} satisfies AIMarkdownCustomComponents;
-
-<AIMarkdown content="Read [the guide](/guide)." customComponents={COMPONENTS} />;
-```
-
-上述首个示例将所有链接均在新标签页中打开。下方的外部链接实战则展示了如何实现条件判断。无论采用哪种策略，在向原生 DOM 元素透传 props 之前，**请解构移除 `node` prop**：它是语法树层面的元数据，并非合法的 HTML DOM 属性。若希望自定义组件保留默认的链接行为，请妥善保留 `id`、`title` 以及 `data-footnote-ref` 等语义属性。
-
-该 prop 的类型对齐了底层封装的 Markdown 渲染组件的 `Components` 类型定义。常用的键名包括 `a`、`img`、`p`、`pre`、`code`、`blockquote`、`h1`–`h6`、列表标签以及各类表格标签。GFM 扩展追加了 `del` 与任务列表的 `input`；可选语法扩展则支持 `mark`、`dl`、`dt` 与 `dd`。生成的 KaTeX 数学公式节点同样会流经元素渲染，因此若覆盖了全局范围的 `span` 渲染器，必须确保其能兼容处理数学公式的节点输出。
-
-自定义渲染器运行在标准 HTML 与 URL 清洗策略之后。由你在自定义渲染器内部自行拼装或注入的新 URL 不会倒流回 Markdown 流水线进行再次清洗。由应用程序自行生成的跳转目的地，需由应用自身负责安全把关；详见 [URL 清洗规范](url-sanitization.md)。
-
-<span id="recipes"></span>
-
-## 常见用法
-
-<span id="lazy-load-images"></span>
-
-### 图片懒加载
-
-```tsx
-const components: AIMarkdownCustomComponents = {
-  img: ({ src, alt, title }) => <img src={src} alt={alt ?? ''} title={title} loading="lazy" decoding="async" />,
-};
-```
-
-对于未声明替代文本的 Markdown 图片，`alt` prop 可能为 `undefined`——将其强制回退为 `''`（空字符串）以满足 Web 无障碍（a11y）标准。
-
-<span id="open-external-links-in-a-new-tab-keep-internal-links-in-tab"></span>
-
-### 外部链接在新标签页打开，站内链接在当前页跳转
-
-对于内部导航采用相对路径的站点，通过正则校验 HTTP(S) 协议是一种简单的策略。该规则会将所有绝对的 HTTP(S) 链接归类为外链（包括指向相同源域名下的绝对地址）。如果你的应用内容在站内导航中也使用了绝对 URL，建议将链接地址与应用程序配置的当前域名（Origin）进行额外比对。
-
-```tsx
-const COMPONENTS = {
+const components = {
   a: ({ node, href, children, ...props }) => {
     const external = /^https?:\/\//i.test(href ?? '');
     return (
-      <a {...props} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+      <a {...props} href={href} {...(external && { target: '_blank', rel: 'noopener noreferrer' })}>
         {children}
       </a>
     );
   },
 } satisfies AIMarkdownCustomComponents;
+
+const content = '[**Read** more](https://example.com) or [go back](/chats).';
+
+export function Answer() {
+  return <AIMarkdown content={content} customComponents={components} />;
+}
 ```
 
-页面内锚点链接（Hash fragment）将保持在当前标签页内跳转。透传其余所有属性能够完整保留脚注 ID 以及辅助技术无障碍元数据。前端路由专用组件同样可以使用此判定逻辑，前提是其 props 能够兼容你透传的各项属性。
+**Vue**
 
-<span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>
+```vue
+<!-- AnswerLink.vue -->
+<script setup lang="ts">
+import { computed } from 'vue';
 
-### 为表格添加移动端横向滚动容器
+const props = defineProps<{ href?: string }>();
+const external = computed(() => /^https?:\/\//i.test(props.href ?? ''));
+</script>
+
+<template>
+  <a :href="href" v-bind="external ? { target: '_blank', rel: 'noopener noreferrer' } : {}"><slot /></a>
+</template>
+```
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import AnswerLink from './AnswerLink.vue';
+
+const components = { a: AnswerLink };
+const content = '[**Read** more](https://example.com) or [go back](/chats).';
+</script>
+
+<template>
+  <AIMarkdown :content="content" :custom-components="components" />
+</template>
+```
+
+**React + Mantine**
+
+使用 React 的示例，把 `AIMarkdown` 换成 `MantineAIMarkdown`。你的组件会与 Mantine 自带的组件合并。
+
+<!-- /framework-tabs -->
+
+输出：
+
+```html
+<p>
+  <a href="https://example.com" target="_blank" rel="noopener noreferrer"><strong>Read</strong> more</a> or
+  <a href="/chats">go back</a>.
+</p>
+```
+
+- **传递全部属性**：页内链接需要 `id`，脚注需要 `id`、`href`、`aria-label` 和 `data-footnote-*`。`class` 或 `className` 要合并。
+- **原样渲染内容**：其中可能包含强调、代码、链接或公式。
+- **不要把 `node` 写入 DOM，也不要修改它**：它是该标签对应的 HAST 元素。在 React 中需要从 props 中取出。在 Vue 中，只有声明为 props 时才会收到 `node`、`streaming` 和 `metadata`。没有 `props` 列表的函数式组件会把三者都作为属性收到。
+
+<span id="keep-component-references-stable"></span>
+<span id="reference-stability-matters"></span>
+<span id="reuse-styles-and-shared-configuration"></span>
+<span id="call-hooks-before-conditional-returns"></span>
+<span id="heavy-work-in-render--measure-first"></span>
+<span id="引用稳定性reference-stability的重要性"></span>
+<span id="必须在条件分支返回之前调用-react-hook"></span>
+<span id="渲染过程中的高开销计算--先度量"></span>
+<span id="复用样式与共享配置"></span>
+
+### 保持组件引用稳定
+
+每个组件只创建一次。每次更新都创建新组件会丢失状态：
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
-const components: AIMarkdownCustomComponents = {
-  table: ({ children }) => (
-    <div className="table-scroll-wrapper">
-      <table>{children}</table>
+// ⚠️ A new component on every render: its state is lost and blocks render again.
+function Parent({ content }: { content: string }) {
+  const Link = () => <a href="/">Home</a>;
+  return <AIMarkdown content={content} customComponents={{ a: Link }} />;
+}
+
+// ✅ Defined once, outside the component.
+const components = { a: AnswerLink };
+```
+
+组件内有耗时计算时，使用 `useMemo`。
+
+**Vue**
+
+导入的组件可以像上面那样在 `<script setup>` 中组成映射表。用 `createMarkdown*()` 创建的组件要放在单独的模块里：
+
+```ts
+// code-block.ts
+import { createMarkdownCodeBlock } from '@ai-markdown/vue/components/code/plain';
+
+export const AppCodeBlock = createMarkdownCodeBlock();
+```
+
+组件内有耗时计算时，使用 `computed`。
+
+<!-- /framework-tabs -->
+
+- 组件相同的新映射表可以识别，但每次更新都要比较。
+- 共用映射表见[共享配置](configuration.md#shared-configuration)。
+
+<span id="output-is-not-checked-again"></span>
+<span id="keep-output-policy-explicit"></span>
+<span id="footguns"></span>
+<span id="dont-mutate-nodeproperties-from-a-custom-component"></span>
+<span id="避坑指南"></span>
+<span id="切勿在自定义组件中直接修改-nodeproperties"></span>
+<span id="保持明确的输出策略"></span>
+
+### 输出不会再次检查
+
+URL 和 HTML 检查在组件之前执行。自行添加的 URL 需要验证，也不要把未转义的源文本传给 `dangerouslySetInnerHTML`（React）或 `v-html`（Vue）。参见[链接与 HTML 安全](url-sanitization.md#urls-in-custom-components)。
+
+<span id="replaceable-elements"></span>
+<span id="choose-the-element"></span>
+<span id="选择要替换的元素"></span>
+
+## 可替换的元素
+
+| 元素                      | 键                                                     | 说明                                                                 |
+| ------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| 链接                      | `a`                                                    | 包括脚注标记和返回链接                                               |
+| 标题                      | `h1`–`h6`                                              | 保留 `id`，供页内链接使用                                            |
+| 代码围栏                  | `pre`                                                  | 内部是 `code` 元素，参见[自定义代码块](#custom-code-block)           |
+| 行内代码                  | `code`                                                 | 对默认 `pre` 内部同样生效                                            |
+| 图片                      | `img`                                                  | 流式输出时可能没有 `src`，参见[图片](incomplete-markdown.md#images)  |
+| 任务复选框                | `input`                                                | 默认带有 `disabled`                                                  |
+| `==文本高亮==` 与定义列表 | `mark`、`dl`、`dt`、`dd`                               | 需要开启对应的[插件](markdown-features.md#selectable-engine-plugins) |
+| 其他                      | `p`、`blockquote`、`del`、`ul`、`ol`、`li`、`table` 等 | 公式也会使用 `span`                                                  |
+
+值为 `undefined` 的条目保持默认。React 和 Vue 都可以直接替换标签名，例如 `{ h1: 'h2' }`。Vue 还可以用 `Fragment` 只保留内容。
+
+<span id="vue-slots"></span>
+<span id="override-an-element-with-a-scoped-slot"></span>
+<span id="使用作用域插槽覆盖元素"></span>
+
+## Vue 插槽
+
+以标签名命名的插槽可以直接替换元素，不需要单独的文件：
+
+```vue
+<script setup lang="ts">
+import type { FunctionalComponent, VNodeChild } from 'vue';
+import AIMarkdown from '@ai-markdown/vue';
+
+const content = '[**Read** more](https://example.com)';
+const Children: FunctionalComponent<{ nodes: VNodeChild[] }> = (props) => props.nodes;
+Children.props = ['nodes'];
+</script>
+
+<template>
+  <AIMarkdown :content="content">
+    <template #a="{ properties, children }">
+      <a v-bind="properties" class="answer-link"><Children :nodes="children" /></a>
+    </template>
+  </AIMarkdown>
+</template>
+```
+
+- `children` 是渲染后的节点数组。模板中的 `{{ children }}` 只会输出文字，因此用小组件 `Children` 渲染这些节点。
+- `metadata`、`node` 和 `streaming` 也是插槽 props，参见[在插槽中读取元数据](metadata-context.md#vue-slots)。
+
+<span id="components-and-slots-compared"></span>
+<span id="choose-between-a-component-and-a-slot"></span>
+<span id="选择组件还是插槽"></span>
+
+### 组件与插槽的区别
+
+|                                 | 组件                | 插槽                               |
+| ------------------------------- | ------------------- | ---------------------------------- |
+| 状态与组合式函数                | 支持                | 不支持，可在插槽中渲染组件         |
+| `node`、`streaming`、`metadata` | 声明为 props 后可用 | 始终在插槽 props 中                |
+| 复用                            | 任何位置            | 单个模板                           |
+| 更新已完成的块                  | 传入另一个组件时    | 插槽函数或它读取的响应式数据变化时 |
+
+同一标签同时存在两者时，以插槽为准。参见[哪些变化会更新已完成的块](../reference/vue.md#finished-blocks)。
+
+<span id="pass-data"></span>
+<span id="read-context-in-a-child-component"></span>
+<span id="在子组件中读取上下文"></span>
+
+## 传递数据
+
+应用数据通过 `metadata` 传入。内容中的任何组件都可以读取它和流式状态：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { useAIMarkdownMetadata, useAIMarkdownState } from '@ai-markdown/react';
+
+export function SaveLink() {
+  const metadata = useAIMarkdownMetadata<{ messageId?: string }>();
+  const { streaming } = useAIMarkdownState();
+  return (
+    <button type="button" disabled={streaming} data-message={metadata?.messageId}>
+      Save link
+    </button>
+  );
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import { useAIMarkdownMetadata, useAIMarkdownState } from '@ai-markdown/vue';
+
+const metadata = useAIMarkdownMetadata<{ messageId?: string }>();
+const state = useAIMarkdownState();
+</script>
+
+<template>
+  <button type="button" :disabled="state.streaming" :data-message="metadata?.messageId">Save link</button>
+</template>
+```
+
+在使用的位置读取 `state.streaming`。在 `setup` 中解构只会复制当时的值。
+
+<!-- /framework-tabs -->
+
+参见[元数据](metadata-context.md)。
+
+<span id="examples"></span>
+<span id="recipes"></span>
+<span id="常见用法"></span>
+
+## 示例
+
+<span id="external-link-icon"></span>
+
+### 外部链接图标
+
+使用[替换元素](#replace-an-element)中的 `a` 组件，再用 CSS 添加图标：
+
+```css
+.aimd-typography-root a[target='_blank']::after {
+  content: ' ↗';
+  content: ' ↗' / ' (opens in a new tab)';
+}
+```
+
+- 相对链接和脚注没有 `target`，不会显示图标。
+- `/` 后面的文字供屏幕阅读器使用，请翻译成页面的语言，例如“（在新标签页中打开）”。不支持这种写法的浏览器使用第一行。
+
+<span id="lazy-loaded-images"></span>
+<span id="lazy-load-images"></span>
+
+### 图片懒加载
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = {
+  img: ({ node, alt = '', ...props }) => <img {...props} alt={alt} loading="lazy" decoding="async" />,
+} satisfies AIMarkdownCustomComponents;
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
+</script>
+
+<template>
+  <img :alt="alt" loading="lazy" decoding="async" />
+</template>
+```
+
+<!-- /framework-tabs -->
+
+它还会替换[未完成图片](incomplete-markdown.md#images)内置的“Generating…”标签。
+
+<span id="scrollable-tables"></span>
+<span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>
+<span id="为表格添加移动端横向滚动容器"></span>
+
+### 可滚动的表格
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = {
+  table: ({ node, children, ...props }) => (
+    <div style={{ overflowX: 'auto' }}>
+      <table {...props}>{children}</table>
     </div>
   ),
-};
+} satisfies AIMarkdownCustomComponents;
 ```
 
+**Vue**
+
+```vue
+<script setup lang="ts">
+defineOptions({ inheritAttrs: false });
+</script>
+
+<template>
+  <div style="overflow-x: auto">
+    <table v-bind="$attrs">
+      <slot />
+    </table>
+  </div>
+</template>
+```
+
+<!-- /framework-tabs -->
+
+<span id="interactive-task-lists"></span>
 <span id="render-task-list-checkboxes-as-toggleable-controls"></span>
+<span id="将任务列表勾选框渲染为可交互控件"></span>
 
-### 将任务列表勾选框渲染为可交互控件
+### 可交互的任务列表
 
-GFM 任务列表复选框在到达渲染层时默认带有 `disabled` 属性。如果透传的 props 依然保留了该属性，仅仅将 `checked` 改为 `defaultChecked` 是无法使其恢复可点击状态的。必须显式解构移除 `disabled`，建立本地组件状态，并在 Markdown 源文本中的 checked 发生更新时同步刷新该状态：
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentPropsWithoutRef } from 'react';
+import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
 
-type TaskInputProps = React.ComponentPropsWithoutRef<'input'>;
-
-function TaskInput({ checked, disabled, type, ...props }: TaskInputProps) {
+function TaskInput({ checked, disabled, type, ...props }: ComponentPropsWithoutRef<'input'>) {
   const [selected, setSelected] = useState(Boolean(checked));
   useEffect(() => setSelected(Boolean(checked)), [checked]);
   if (type !== 'checkbox') return <input {...props} type={type} disabled={disabled} />;
@@ -96,289 +384,240 @@ function TaskInput({ checked, disabled, type, ...props }: TaskInputProps) {
       type="checkbox"
       checked={selected}
       onChange={(event) => setSelected(event.currentTarget.checked)}
-      aria-label={props['aria-label'] ?? 'Markdown task'}
     />
   );
 }
 
-const COMPONENTS = {
+export const taskComponents: AIMarkdownCustomComponents = {
   input: ({ node, ...props }) => <TaskInput {...props} />,
-} satisfies AIMarkdownCustomComponents;
+};
 ```
 
-此操作仅改变了页面展示控件的交互状态；它**并不会直接篡改或编辑 `content` 源文本**。持久化该变更应通过 [元数据上下文](metadata-context.md) 注入的应用层业务回调函数来完成，同时结合由你的业务数据派生出的稳定任务标识符与无障碍描述文本。解析器生成的源码偏移量（offset）虽然能够精确定位某次解析版本中的任务位置，但在源文本被编辑或经过预处理修改后，它无法作为长期持久的稳定标识。
+**Vue**
 
+```vue
+<!-- TaskInput.vue, registered as { input: TaskInput } -->
+<script setup lang="ts">
+import { ref, watch } from 'vue';
+
+const props = defineProps<{ type?: string; checked?: boolean; disabled?: boolean }>();
+const selected = ref(props.checked);
+watch(
+  () => props.checked,
+  (checked) => (selected.value = checked)
+);
+</script>
+
+<template>
+  <input v-if="type === 'checkbox'" v-model="selected" type="checkbox" />
+  <input v-else :type="type" :disabled="disabled" />
+</template>
+```
+
+<!-- /framework-tabs -->
+
+它只改变页面上的复选框，不修改 Markdown。要保存状态，请通过 `metadata` 调用应用，并用自己的 ID 标识任务。
+
+<span id="custom-code-block"></span>
 <span id="copy-button-on-code-blocks"></span>
 <span id="custom-code-block-with-copy-button-react-no-mantine"></span>
+<span id="accessing-the-underlying-mdasthast-node"></span>
+<span id="带复制按钮的自定义代码块react不使用-mantine"></span>
+<span id="访问底层的-mdasthast-语法树节点"></span>
 
-### 带复制按钮的自定义代码块（React，不使用 Mantine）
+### 自定义代码块
 
-Markdown 代码块由外层 `<pre>` 与内层 `<code>` 组合而成。`pre` 渲染器通常接收一个 React `<code>` 元素作为其子节点。因此直接执行 `String(children)` 只会输出 React 对象的字符串描述而非代码文本，若再将这些 children 放入另一个 `<code>` 中则会造成嵌套的 code 元素。正确的做法是：读取语法树中文字形式的 hast 子节点，同时完整保留原始的 React children 用于页面展示：
+只有需要改变 HTML 结构时才自行编写。现成的[代码块](code-blocks.md)已包含代码高亮和复制。
+
+下面的函数读取 HAST 元素中的文字。`node?.position?.start.offset` 是元素在[预处理](content-preprocessors.md)后的 Markdown 中的起始偏移量。脚注返回链接等自动生成的元素可能没有位置信息。
+
+```ts
+// text-of.ts
+interface TextNode {
+  type: string;
+  value?: string;
+  children?: TextNode[];
+}
+
+export function textOf(node: TextNode | undefined): string {
+  if (!node) return '';
+  return node.type === 'text' ? (node.value ?? '') : (node.children ?? []).map(textOf).join('');
+}
+```
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
-import { useRef, useState } from 'react';
-import { useAIMarkdownState, type AIMarkdownCustomComponents } from '@ai-markdown/react';
+import { useState } from 'react';
+import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
+import { textOf } from './text-of';
 
-type PreRenderer = NonNullable<AIMarkdownCustomComponents['pre']>;
-
-const CopyablePre: PreRenderer = ({ node, children, ...props }) => {
-  const { streaming } = useAIMarkdownState();
-  const preRef = useRef<HTMLPreElement>(null);
-  const [feedback, setFeedback] = useState('');
-  const code = node?.children.length === 1 ? node.children[0] : undefined;
-  const source =
-    code?.type === 'element' && code.tagName === 'code' && code.children.every((child) => child.type === 'text')
-      ? code.children.map((child) => (child.type === 'text' ? child.value : '')).join('')
-      : undefined;
+const CodeBlock: NonNullable<AIMarkdownCustomComponents['pre']> = ({ node, children, ...props }) => {
+  const [message, setMessage] = useState('');
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(source ?? preRef.current?.textContent ?? '');
-      setFeedback('Copied');
+      await navigator.clipboard.writeText(textOf(node));
+      setMessage('Copied');
     } catch {
-      setFeedback('Copy failed; select and copy the code manually.');
+      setMessage('Copy failed. Select the code instead.');
     }
   }
 
   return (
     <div className="code-block">
-      <button type="button" onClick={copy} disabled={streaming}>
+      <button type="button" onClick={copy}>
         Copy code
       </button>
-      <span role="status">{feedback}</span>
-      <pre {...props} ref={preRef}>
-        {children}
-      </pre>
+      <span role="status">{message}</span>
+      <pre {...props}>{children}</pre>
     </div>
   );
 };
 
-const COMPONENTS = { pre: CopyablePre } satisfies AIMarkdownCustomComponents;
+export const codeComponents: AIMarkdownCustomComponents = { pre: CodeBlock };
 ```
 
-操作工具栏放置在 `<pre>` 外部，这样 pre 的空白符排版规则不会把按钮格式化为代码文本，且回退复制逻辑也不会将工具栏按钮文本夹杂进去。提取出的代码内容完整保留了解析器保留的末尾换行符。除非产品层面明确要求剔除空白字符，否则应避免随意调用 `trim()` 或 `trimEnd()`。上述方案复制的是解析后的纯文本代码；如果你需要与源文件完全逐字节一致的代码切片，请在外部单独保存原始输入与其预处理映射表。
+**Vue**
 
-在本示例中，`streaming` 状态下禁用了复制功能。这属于应用层面的产品决策：其他业务界面也可以允许用户复制未完成的流式代码片段。访问剪贴板可能会失败，因此本示例显式向用户展示了失败提示，而不是静默谎报复制成功。
+```vue
+<!-- CodeBlock.vue, registered as { pre: CodeBlock } -->
+<script setup lang="ts">
+import { ref } from 'vue';
+import type { MarkdownElementContext } from '@ai-markdown/vue';
+import { textOf } from './text-of';
 
+defineOptions({ inheritAttrs: false });
+const props = defineProps<{ node?: MarkdownElementContext['node'] }>();
+const message = ref('');
+
+async function copy() {
+  try {
+    await navigator.clipboard.writeText(textOf(props.node));
+    message.value = 'Copied';
+  } catch {
+    message.value = 'Copy failed. Select the code instead.';
+  }
+}
+</script>
+
+<template>
+  <div class="code-block">
+    <button type="button" @click="copy">Copy code</button>
+    <span role="status">{{ message }}</span>
+    <pre v-bind="$attrs"><slot /></pre>
+  </div>
+</template>
+```
+
+<!-- /framework-tabs -->
+
+<span id="heading-anchors"></span>
 <span id="add-anchor-links-to-headings"></span>
-
-### 为标题添加锚点链接
-
-```tsx
-const components: AIMarkdownCustomComponents = {
-  h2: ({ children, id }) => (
-    <h2 id={id}>
-      {id && (
-        <a href={`#${id}`} className="heading-anchor">
-          #
-        </a>
-      )}
-      {children}
-    </h2>
-  ),
-};
-```
-
-该渲染器仅保留已存在的 `id`，它本身不会凭空自动创建新 id。官方默认流水线中未包含根据文本自动生成 slug 的插件，因此常规 Markdown 标题默认不会生成自动化 slug。由源文本 HTML 显式声明并允许放行的 ID，会自动通过 `documentId` 添加命名空间前缀——关于多文档页面如何避免 ID 命名碰撞，请参阅 [架构设计](architecture.md#documentid-and-clobber-prefix)。
-
----
-
-<span id="reference-stability-matters"></span>
-
-## 引用稳定性（Reference Stability）的重要性
-
-`customComponents` 会直接参与块级缓存（block-memo cache）的有效性校验。虽然库内部通过深度比对（`useStableValue`）对传入的对象进行了稳定性收敛，能够容忍直接声明行内对象——但每次渲染都要执行深层比对是存在性能开销的。最佳实践是在模块顶层作用域定义组件映射，或者使用 `useMemo` 进行包裹：
-
-```tsx
-// ⚠️ 每次渲染都会重新创建——内部的深度相等比较能识别出来，但要付出深度比较的开销。
-<AIMarkdown content={c} customComponents={{ a: MyLink }} />;
-
-// ✅ 引用稳定，零开销。
-const COMPONENTS = { a: MyLink } satisfies AIMarkdownCustomComponents;
-<AIMarkdown content={c} customComponents={COMPONENTS} />;
-```
-
-组件函数本身的引用同样应当保持稳定。在模块顶层作用域使用 `function MyLink() {…}` 声明或定义 `const MyLink = (props) => …` 是非常规范的做法。如果直接在父组件的渲染函数体内部临时定义函数，会导致每一帧渲染都会生成一个全新的函数引用：
-
-```tsx
-// ⚠️ 每次渲染都会产生新的 MyLink 引用。
-function Parent({ content }) {
-  const MyLink = (props) => <a {...props} target="_blank" />;
-  return <AIMarkdown content={content} customComponents={{ a: MyLink }} />;
-}
-```
-
----
-
-<span id="interaction-with-mantine-defaults"></span>
-
-## 与 Mantine 默认组件的交互机制
-
-`@ai-markdown/react-mantine` 内置了其专属的 `customComponents.pre` 实现，用于驱动语法高亮、Mermaid 图表渲染以及 JSON 美化。调用方传入的自定义组件会**层叠合并**在 Mantine 默认组件之上——你的自定义覆盖具有最高优先级。值为 `undefined` 的标签（例如 `{ pre: enabled ? MyPre : undefined }`）不算覆盖，仍使用默认组件；`<AIMarkdown>` 和 Vue 的 `customComponents` 也是如此：
-
-```tsx
-// Mantine 处理 <pre>，你处理 <a>：
-<MantineAIMarkdown content={c} customComponents={{ a: MyLink }} />
-
-// <pre> 仍由 Mantine 处理——你对 <a> 的覆盖不会影响它。
-```
-
-如果你自行提供了 `pre` 渲染器，你将彻底接管并替换 Mantine 原有的整个代码块流水线：
-
-```tsx
-// ⚠️ 会停用 Mantine 的 CodeHighlight、Mermaid 和 JSON 美化。
-<MantineAIMarkdown content={c} customComponents={{ pre: MyPlainPre }} />
-```
-
-有时候这正是你的业务诉求（例如你想使用自己专属的代码高亮方案）——但务必清楚这样做的连锁影响。
-
-反之亦然：由于 Mantine 的 `pre` 渲染器通过其内部的 `CodeHighlight` / Mermaid / JSON 流水线来渲染围栏代码块，它在内部**不会**挂载底层的 `code` 标签——因此覆盖 `customComponents.code` 仅会影响**行内代码**（`` `like this` ``），不会触及围栏代码块。如果需要在 `@ai-markdown/react-mantine` 下定制围栏代码块的呈现，请直接覆盖 `pre`（并自行接管高亮），或者使用该包 README 中记录的 `codeBlock` 分组 prop（`defaultExpanded`、`autoDetectUnknownLanguage`）。
-
----
-
-<span id="accessing-the-underlying-mdasthast-node"></span>
-
-## 访问底层的 mdast/hast 语法树节点
-
-可选的 `node` prop 是一个 hast 元素（Element），并非 Markdown 侧的 mdast 节点。它描述了传递给当前渲染器的 HTML 侧抽象语法树元素。当你需要获取标准 HTML 属性之外的底层信息时可以使用它。请始终使用可选链进行安全访问——对于合成元素（例如自定义 remark 插件输出的未带位置信息的节点、或者库内部的占位符元素），`node` 可能会是 `undefined`，即使 `node` 存在，其 `node.position` 同样是可选的。
-
-```tsx
-const components: AIMarkdownCustomComponents = {
-  code: ({ node, className, children }) => {
-    const language = className?.replace('language-', '');
-    const sourceOffset = node?.position?.start?.offset;
-    // ……将 language 和 sourceOffset 用于埋点分析、语法高亮等。
-    return <code className={className}>{children}</code>;
-  },
-};
-```
-
-`node.position` 记录了当前节点在传入解析器的预处理 Markdown 源文本中的具体行列与偏移量位置——非常适用于实现差异化行为（例如：“仅对文档前 100 个字符内的代码块展示行号”）。
-
 <span id="generating-ids-that-share-the-document-namespace"></span>
+<span id="为标题添加锚点链接"></span>
+<span id="生成共享文档命名空间的-id"></span>
 
-### 生成共享文档命名空间的 ID
+### 标题锚点
 
-为了避免多个 `<AIMarkdown>` 实例同时存在时脚注锚点与 Hash 链接产生冲突，本库会为所有可被污染的属性（`id="…"` / `href="#…"`）自动加上特定于当前文档的命名空间前缀。如果你的自定义组件需要自行生成 ID（例如各级标题的锚点跳转），应当使用完全相同的前缀，而不是随意拼接。从文档 Context 中直接读取 `clobberPrefix`：
+标题默认没有 `id`。下面的组件用 [`textOf`](#custom-code-block) 读取标题文字并生成 ID。只给 `#` 加链接，避免与标题中的链接或脚注嵌套。
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
-import { useAIMarkdownDocument } from '@ai-markdown/react';
+import { useAIMarkdownDocument, type AIMarkdownCustomComponents } from '@ai-markdown/react';
+import { textOf } from './text-of';
 
-import { Children, isValidElement, type ReactNode } from 'react';
+const Heading: NonNullable<AIMarkdownCustomComponents['h1']> = ({ node, children, ...props }) => {
+  const { clobberPrefix } = useAIMarkdownDocument();
+  const Tag = (node?.tagName ?? 'h2') as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+  const text = textOf(node);
+  const slug = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
+  const id = props.id ?? `${clobberPrefix}heading-${slug}`;
+  return (
+    <Tag {...props} id={id}>
+      <a href={`#${id}`} aria-label={`Link to ${text || 'this heading'}`}>
+        #
+      </a>{' '}
+      {children}
+    </Tag>
+  );
+};
 
-function textOf(children: ReactNode): string {
-  return Children.toArray(children)
-    .map((child) => {
-      if (typeof child === 'string' || typeof child === 'number') return String(child);
-      return isValidElement<{ children?: ReactNode }>(child) ? textOf(child.props.children) : '';
-    })
-    .join('');
-}
-
-function slugify(s: string) {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
-}
-
-const components: AIMarkdownCustomComponents = {
-  h2: ({ children }) => {
-    const { clobberPrefix } = useAIMarkdownDocument();
-    const text = textOf(children);
-    const id = `${clobberPrefix}heading-${slugify(text) || 'section'}`;
-    return (
-      <h2 id={id}>
-        <a href={`#${id}`} className="heading-anchor">
-          #
-        </a>
-        {children}
-      </h2>
-    );
-  },
+export const headingComponents: AIMarkdownCustomComponents = {
+  h1: Heading,
+  h2: Heading,
+  h3: Heading,
+  h4: Heading,
+  h5: Heading,
+  h6: Heading,
 };
 ```
 
-`clobberPrefix` 的具体字节形式（对于长 ID 会经过 MurmurHash3 进行哈希压缩以精简 HTML 体积）并不属于公开 API 稳定性契约的一部分——**请始终通过 `useAIMarkdownDocument()` 进行读取**，切勿自行根据 `documentId` 重新推算。
+**Vue**
 
----
+```vue
+<!-- Heading.vue, registered as { h1: Heading, h2: Heading, … } up to h6 -->
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useAIMarkdownDocument, type MarkdownElementContext } from '@ai-markdown/vue';
+import { textOf } from './text-of';
 
-<span id="footguns"></span>
+const props = defineProps<{ id?: string; node?: MarkdownElementContext['node'] }>();
+const { clobberPrefix } = useAIMarkdownDocument();
+const text = computed(() => textOf(props.node));
+const headingId = computed(() => {
+  const slug = text.value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
+  return props.id ?? `${clobberPrefix.value}heading-${slug}`;
+});
+</script>
 
-## 避坑指南
+<template>
+  <component :is="node?.tagName ?? 'h2'" :id="headingId">
+    <a :href="`#${headingId}`" :aria-label="`Link to ${text || 'this heading'}`">#</a> <slot />
+  </component>
+</template>
+```
 
+<!-- /framework-tabs -->
+
+- `clobberPrefix` 用来区分不同消息的 ID。请用 `useAIMarkdownDocument()` 读取，因为较长的 ID 会被缩短。
+- 文字相同的标题会得到相同的 ID。需要永久链接时，请使用自己数据中的 ID。
+
+<span id="use-with-mantine-code-blocks"></span>
+<span id="interaction-with-mantine-defaults"></span>
+<span id="与-mantine-默认组件的交互机制"></span>
+
+## 与 Mantine 代码块配合
+
+你的组件会与 Mantine 的默认组件合并：
+
+| 键           | 结果                                          |
+| ------------ | --------------------------------------------- |
+| `a`、`h2` 等 | 代码块保持不变                                |
+| `pre`        | 替换整个 Mantine 代码块，包括高亮、图表和复制 |
+| `code`       | 只对行内代码生效                              |
+
+调整 Mantine 代码块请使用它的 [`codeBlock` 选项](code-blocks.md?framework=mantine#options)。
+
+<span id="containers-and-the-streaming-cursor"></span>
+<span id="safety-and-the-cursor"></span>
 <span id="a-wrapper-element-can-hide-the-streaming-cursor"></span>
+<span id="包装元素可能让流式光标隐藏"></span>
+<span id="安全与光标"></span>
 
-### 包装元素可能让流式光标隐藏
+## 容器与流式光标
 
-[流式光标](streaming-cursor.md)只会跟随文本进入它按标签认识的正文容器。如果自定义组件把正文渲染在其他标签里（`div`、`section`、`aside` 或自定义元素），当它位于尾部时光标会隐藏。请在该元素上加 `data-aimd-cursor="allow"`；对于文本并非出自模型的元素（例如徽章），则加 `data-aimd-cursor="deny"`。参见[让自己的元素决定光标能否进入](streaming-cursor.md#cursor-entry-for-your-own-elements-370)。
+包含内容的 `div`、`section` 或自定义元素要加上 `data-aimd-cursor="allow"`，否则[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)在其中会隐藏。不属于内容的标签使用 `"deny"`。
 
-<span id="call-hooks-before-conditional-returns"></span>
-
-### 必须在条件分支返回之前调用 React Hook
-
-自定义组件是由 `react-markdown` 针对每个语法树节点逐一调用的。它们与常规 React 组件一样可以使用各类 Hook——但每一条代码执行路径上，Hook 的调用次数与调用顺序必须完全一致。React 官方的 Hook 规则在此处完全适用：
-
-```tsx
-// ⚠️ 有条件地调用 Hook 违反了 Hook 规则。
-const components: AIMarkdownCustomComponents = {
-  a: ({ href }) => {
-    if (!href) return null;
-    const { colorScheme } = useAIMarkdownTheme(); // 在条件返回之后才调用 Hook
-    return <a href={href}>{colorScheme}</a>;
-  },
-};
-
-// ✅ 先调用 Hook，再做条件判断。
-const components: AIMarkdownCustomComponents = {
-  a: ({ href }) => {
-    const { colorScheme } = useAIMarkdownTheme();
-    if (!href) return null;
-    return <a href={href}>{colorScheme}</a>;
-  },
-};
-```
-
-<span id="dont-mutate-nodeproperties-from-a-custom-component"></span>
-
-### 切勿在自定义组件中直接修改 `node.properties`
-
-当块级缓存命中缓存时，`node` 对象会在多次渲染之间被复用。直接在组件中修改其属性（如 `node.properties.className = …`）会污染后续命中该缓存的后续渲染帧，引发偶发性的样式渲染异常。请将 `node` 视为严格只读对象。
-
-<span id="heavy-work-in-render--measure-first"></span>
-
-### 渲染过程中的高开销计算 → 先度量
-
-当 React 需要更新视图时（包括块输入变更、状态变更或订阅的 Context 发生更新），自定义组件就会重新执行。如果组件中包含高 CPU 开销的操作（如语法高亮、代码格式化、运行大型正则表达式），请按驱动这些计算的核心输入变量进行记忆化：
-
-```tsx
-import { useMemo } from 'react';
-
-const components: AIMarkdownCustomComponents = {
-  code: ({ node, children, ...props }) => {
-    const text = node?.children.every((child) => child.type === 'text')
-      ? node.children.map((child) => (child.type === 'text' ? child.value : '')).join('')
-      : null;
-    const highlighted = useMemo(() => (text === null ? null : expensiveHighlight(text)), [text]);
-    return highlighted === null ? (
-      <code {...props}>{children}</code>
-    ) : (
-      <code {...props} dangerouslySetInnerHTML={{ __html: highlighted }} />
-    );
-  },
-};
-```
-
-上述示例中的 `expensiveHighlight` 代表一个受信任的代码高亮器，其生成的 HTML 字符串已对源码文本完成了必要的转义。由自定义组件直接注入的 HTML 会脱离 Markdown 安全清洗器的管控；切勿将未经转义的原始代码直接传入 `dangerouslySetInnerHTML`。回退分支保留了非纯文本的代码子元素，而不会粗暴将其抹平。
-
-块级缓存会在缓存命中时直接复用现有的 React 元素子树。但自定义组件依然可能因自身内部的 state 改变或订阅的 Context 变更而独立触发重渲染；对 React 元素的缓存并不会冻结其内部的 Hook 或下层子孙节点。在组件内部使用 `useMemo` 的核心价值在于：当块内容确实发生了局部变动、但其中的某项昂贵子计算可以被复用时（例如内容微调但代码语言并未变更），能够有效节省计算资源。
-
+<span id="verification"></span>
 <span id="heading-identity-and-component-verification"></span>
+<span id="标题标识与组件行为验证"></span>
 
-## 标题标识与组件行为验证
+## 验证
 
-上述 slug 示例仅用于演示命名空间的拼接机制。具有相同文本内容的两个标题依然会生成重复的 ID；同时针对非拉丁文本，需要采用能够保留 Unicode 字符的 slug 生成算法，或由应用程序直接提供持久的稳定 ID。切勿在渲染阶段递增模块全局计数器：并发渲染或被放弃的中间渲染帧会在未提交真实标题 DOM 的情况下白白消耗计数器序号。对于长期可用的深度链接锚点，请直接从持久化文档数据中分配稳定 ID。
-
-在对自定义替换组件进行测试验证时，务必覆盖它可能接收到的所有语法形态：普通链接、锚点跳转链接、多次引用的同一个脚注引用、围栏代码块、行内代码以及原始 `<pre>` HTML 标签。确保源码文本能够完整无损呈现，所有控件均能通过键盘无障碍操作，并且在更新 metadata 时能够平滑刷新回调逻辑，而无需重新实例化整个组件函数。
-
-源码参考：[`markdown/Markdown.tsx`](../../../../packages/react/src/components/markdown/Markdown.tsx) 负责 JSX 树转换；[`crossChunkPlaceholders.tsx`](../../../../packages/react/src/components/crossChunkPlaceholders.tsx) 将跨 chunk 协调引用适配到相同的组件映射表；[`PreCode.tsx`](../../../../packages/react-mantine/src/components/customized/PreCode.tsx) 演示了对代码块的安全提取与防御性处理。
+测试外部链接、页内链接、被引用两次的脚注、代码块、行内代码和原始 `<pre>` HTML。旧版 Vue 组件见[迁移指南](framework-transition.md#vue-adapter-migration)。

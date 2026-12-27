@@ -14,7 +14,6 @@ test('public documentation artifacts are served locally under the deployment bas
         'apps/docs/content/guides/architecture.md',
         entries,
         '/preview/',
-        '',
         locale
       ),
       '/preview/architecture/birdview/runtime.html'
@@ -54,22 +53,6 @@ test('source references and external URLs keep their intended destinations', () 
   );
   for (const url of ['#setup', 'https://example.com/a', 'mailto:hello@example.com', '//example.com/a'])
     assert.equal(rewriteUrl(url, 'apps/docs/content/guides/guide.md', entries), url);
-});
-test('examples use the configured catalog or useful local instructions', () => {
-  assert.equal(
-    rewriteUrl('storybook:vue/', 'apps/docs/content/guides/guide.md', entries, '/preview/'),
-    '/preview/docs/guides/storybook/'
-  );
-  assert.equal(
-    rewriteUrl(
-      'storybook:react/?path=/docs/example--docs',
-      'apps/docs/content/guides/guide.md',
-      entries,
-      '/',
-      'https://example.com/catalog/'
-    ),
-    'https://example.com/catalog/react/?path=/docs/example--docs'
-  );
 });
 test('base must be a pathname', () => {
   assert.equal(normalizeBase('/preview/docs'), '/preview/docs/');
@@ -150,38 +133,24 @@ test('moved references keep legacy README source links and fragments', () => {
   }
 });
 
-test('Chinese links keep their locale while explicit English and Storybook links keep their target', () => {
+test('Chinese links keep their locale while explicit English links keep their target', () => {
   const entries = [
     { source: 'apps/docs/content/guides/next.md', slug: 'zh-cn/docs/guides/next', locale: 'zh-cn' },
     { source: 'apps/docs/content/guides/next.md', slug: 'docs/guides/next' },
   ];
   const source = 'apps/docs/content/guides/current.md';
   for (const base of ['/', '/ai-markdown/']) {
-    assert.equal(rewriteUrl('next.md', source, entries, base, '', 'zh-cn'), `${base}zh-cn/docs/guides/next/`);
-    assert.equal(rewriteUrl('examples:', source, entries, base, '', 'zh-cn'), `${base}zh-cn/examples/`);
+    assert.equal(rewriteUrl('next.md', source, entries, base, 'zh-cn'), `${base}zh-cn/docs/guides/next/`);
+    assert.equal(rewriteUrl('examples:', source, entries, base, 'zh-cn'), `${base}zh-cn/examples/`);
     assert.equal(
-      rewriteUrl('https://ai-markdown.github.io/docs/', source, entries, base, '', 'zh-cn'),
+      rewriteUrl('https://ai-markdown.github.io/docs/', source, entries, base, 'zh-cn'),
       `${base}zh-cn/docs/`
     );
     assert.equal(
-      rewriteUrl('https://ai-markdown.github.io/zh-cn/docs/', source, entries, base, '', 'zh-cn'),
+      rewriteUrl('https://ai-markdown.github.io/zh-cn/docs/', source, entries, base, 'zh-cn'),
       `${base}zh-cn/docs/`
     );
-    assert.equal(
-      rewriteUrl('https://ai-markdown.github.io/zh-cn/', source, entries, base, '', 'zh-cn'),
-      `${base}zh-cn/`
-    );
-    assert.equal(
-      rewriteUrl('english:docs/guides/next/', source, entries, base, '', 'zh-cn'),
-      `${base}docs/guides/next/`
-    );
-    assert.equal(
-      rewriteUrl('storybook:vue/', source, entries, base, '', 'zh-cn'),
-      `${base}zh-cn/docs/guides/storybook/`
-    );
-    assert.equal(
-      rewriteUrl('storybook:vue/', source, entries, base, `${base}storybook/`, 'zh-cn'),
-      `${base}storybook/vue/`
-    );
+    assert.equal(rewriteUrl('https://ai-markdown.github.io/zh-cn/', source, entries, base, 'zh-cn'), `${base}zh-cn/`);
+    assert.equal(rewriteUrl('english:docs/guides/next/', source, entries, base, 'zh-cn'), `${base}docs/guides/next/`);
   }
 });

@@ -1,98 +1,190 @@
-# React hooks and providers
+# React hooks
 
-Context hooks read the surrounding React renderer tree. The stability helpers can be used in other React components too. For component props, see the [React props reference](react-props.md). For pacing hooks, see the [smooth streaming API](../smooth-streaming.md#api-reference); for registry access, see [`useDocumentRegistry`](../../reference/react.md#usedocumentregistrydocumentid). Vue has [separate setup composables](../../reference/vue.md#composable-reference).
+Hooks for custom components and wrapper components, exported from `@ai-markdown/react`. For Vue, see its [composables](../../reference/vue.md#composable-reference).
 
-## Hooks
+## Choose a hook
 
-State is split across **five per-system contexts**. Each narrow hook subscribes to one system, so updates to unrelated contexts do not themselves notify that hook. Normal parent rendering still applies. All throw if called outside the provider boundary. Inside it, `useAIMarkdownMetadata` returns `undefined` when no metadata was provided.
+| Hook                                                           | Returns                                         | Call it inside          |
+| -------------------------------------------------------------- | ----------------------------------------------- | ----------------------- |
+| [`useAIMarkdownState()`](#useaimarkdownstate)                  | Renderer streaming state                        | `<AIMarkdown>`          |
+| [`useAIMarkdownTheme()`](#useaimarkdowntheme)                  | Font size, variant and color scheme             | `<AIMarkdown>`          |
+| [`useAIMarkdownMetadata()`](#useaimarkdownmetadatatmetadata)   | The `metadata` prop                             | `<AIMarkdown>`          |
+| [`useAIMarkdownDocument()`](#useaimarkdowndocument)            | Document ID and anchor prefix                   | `<AIMarkdown>`          |
+| [`useAIMarkdownBehaviors()`](#useaimarkdownbehaviors)          | Rendering options and added groups              | `<AIMarkdown>`          |
+| [`useAIMarkdown()`](#useaimarkdown--the-aggregate)             | All five contexts                               | `<AIMarkdown>`          |
+| [`useSmoothStream()`](#usesmoothstreamoptions)                 | Evenly paced content                            | Any component           |
+| [`useDocumentSmoothStream()`](#usedocumentsmoothstreamoptions) | Paced content, one section after another        | `<AIMarkdownDocuments>` |
+| [`useDocumentRegistry()`](document-registry.md)                | References shared between sections              | `<AIMarkdownDocuments>` |
+| [`useStableValue()`](#usestablevaluetvalue-t)                  | The previous reference while the value is equal | Any component           |
+| [`useStableRecord()`](#usestablerecordrecord-table)            | A record with one stability policy per key      | Any component           |
 
-### The five narrow hooks
+"Inside `<AIMarkdown>`" means a component that it renders, such as an entry of `customComponents`, `Typography` or the cursor. Elsewhere these hooks throw.
 
-| Hook                                 | Returns                                                                            |
-| ------------------------------------ | ---------------------------------------------------------------------------------- |
-| `useAIMarkdownState()`               | `{ streaming, …extension state groups }`                                           |
-| `useAIMarkdownTheme()`               | `{ fontSize, variant, colorScheme }`                                               |
-| `useAIMarkdownDocument()`            | `{ documentId, documentIdExplicit, clobberPrefix, scope }`                         |
-| `useAIMarkdownBehaviors()`           | `{ math, blockMemo, incrementalParse, preserveOrphanReferences, …wrapper groups }` |
-| `useAIMarkdownMetadata<TMetadata>()` | `TMetadata \| undefined`                                                           |
+<span id="the-five-narrow-hooks"></span>
+<span id="hooks"></span>
+
+## Context hooks
+
+Each of the five hooks subscribes to one context. Parent renders can still update the component. This custom `pre` reads the streaming state and theme together.
 
 ```tsx
-import type { PropsWithChildren } from 'react';
-import { useAIMarkdownState, useAIMarkdownTheme } from '@ai-markdown/react';
+import AIMarkdown, {
+  useAIMarkdownState,
+  useAIMarkdownTheme,
+  type AIMarkdownCustomComponents,
+} from '@ai-markdown/react';
 
-function CustomCodeBlock({ children }: PropsWithChildren) {
-  const { streaming } = useAIMarkdownState();
-  const { colorScheme } = useAIMarkdownTheme();
+const components: AIMarkdownCustomComponents = {
+  pre: function CodeBlock({ node, className, ...props }) {
+    const { streaming } = useAIMarkdownState();
+    const { colorScheme } = useAIMarkdownTheme();
+    const classes = [className, streaming && 'streaming', colorScheme].filter(Boolean);
+    return <pre {...props} className={classes.join(' ')} />;
+  },
+};
 
-  if (streaming) {
-    return <pre className={`streaming ${colorScheme}`}>{children}</pre>;
-  }
-  return <pre className={colorScheme}>{children}</pre>;
+export function Answer({ content, streaming }: { content: string; streaming: boolean }) {
+  return <AIMarkdown content={content} streaming={streaming} colorScheme="dark" customComponents={components} />;
 }
 ```
 
-Field reference:
+### `useAIMarkdownState()`
 
-| Field                                                                  | Hook                       | Type                                                         | Description                                                                                                                                                                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `streaming`                                                            | `useAIMarkdownState()`     | `boolean`                                                    | Whether content is being streamed.                                                                                                                                                                                                                                                                                                                                                   |
-| `fontSize`                                                             | `useAIMarkdownTheme()`     | `string`                                                     | Resolved CSS font-size value.                                                                                                                                                                                                                                                                                                                                                        |
-| `variant`                                                              | `useAIMarkdownTheme()`     | `AIMarkdownVariant`                                          | Active typography variant.                                                                                                                                                                                                                                                                                                                                                           |
-| `colorScheme`                                                          | `useAIMarkdownTheme()`     | `AIMarkdownColorScheme`                                      | Active color scheme.                                                                                                                                                                                                                                                                                                                                                                 |
-| `documentId`                                                           | `useAIMarkdownDocument()`  | `string`                                                     | Stable id for the logical markdown document — caller-supplied or auto-generated via `useId()`.                                                                                                                                                                                                                                                                                       |
-| `documentIdExplicit`                                                   | `useAIMarkdownDocument()`  | `boolean`                                                    | Whether `documentId` was explicitly supplied by the caller (vs. auto-generated). Internal coordination signal — `useDocumentRegistry` uses it so an auto-generated id never opts a standalone chunk into cross-chunk coordination. Most custom components can ignore this.                                                                                                           |
-| `clobberPrefix`                                                        | `useAIMarkdownDocument()`  | `string`                                                     | URI-safe id prefix derived from `documentId` (with MurmurHash3 → Base62 shortening applied for >16-char ids), used by every clobberable HTML attribute (`id=…` / `href="#…"`). Read this from the hook rather than recomputing locally when writing components that emit anchors — the prefix's exact byte form is not part of the stability contract and may shift across versions. |
-| `scope`                                                                | `useAIMarkdownDocument()`  | `object`                                                     | Identity of the document, for state that belongs to the document rather than to one renderer (a `WeakMap` key, for example). Renderers sharing an explicit `documentId` inside `<AIMarkdownDocuments>` share one object; any other renderer has its own. The supplied image component groups its gallery by it.                                                                      |
-| `math` / `blockMemo` / `incrementalParse` / `preserveOrphanReferences` | `useAIMarkdownBehaviors()` | `boolean`; `incrementalParse` is `boolean \| 'conservative'` | The resolved behavior switches — same names as the flat props.                                                                                                                                                                                                                                                                                                                       |
+| Field       | Type      | Description                                    |
+| ----------- | --------- | ---------------------------------------------- |
+| `streaming` | `boolean` | The `streaming` value received by the renderer |
+
+With [smooth output](../smooth-streaming.md#completion-state), `streaming` stays `true` while the last text appears and is `false` while a section waits for its turn. Groups of an [`AIMarkdownStateProvider`](#additive-providers) are included.
+
+### `useAIMarkdownTheme()`
+
+| Field         | Type                    | Description                  |
+| ------------- | ----------------------- | ---------------------------- |
+| `fontSize`    | `string`                | Base font size with its unit |
+| `variant`     | `AIMarkdownVariant`     | Typography variant           |
+| `colorScheme` | `AIMarkdownColorScheme` | Color scheme                 |
+
+### `useAIMarkdownMetadata<TMetadata>()`
+
+```tsx
+function Source() {
+  const meta = useAIMarkdownMetadata<{ sourceName: string }>();
+  return meta ? <cite>{meta.sourceName}</cite> : null;
+}
+```
+
+Returns the nearest renderer’s `metadata` or `undefined` if that prop is missing. The hook throws outside `<AIMarkdown>` and does not check the type argument at runtime. See [Metadata](../metadata-context.md) and [React types](../typescript-generics.md#typed-hook).
+
+### `useAIMarkdownDocument()`
+
+Markdown headings have no `id` by default. When adding a heading inside a custom component, pass a name unique to the document, as in `<Heading name="summary">Summary</Heading>`.
+
+```tsx
+function Heading({ name, children }: { name: string; children: React.ReactNode }) {
+  const { clobberPrefix } = useAIMarkdownDocument();
+  return <h2 id={`${clobberPrefix}${name}`}>{children}</h2>;
+}
+```
+
+| Field                | Type      | Description                                                                                       |
+| -------------------- | --------- | ------------------------------------------------------------------------------------------------- |
+| `documentId`         | `string`  | The ID you passed or a generated one                                                              |
+| `documentIdExplicit` | `boolean` | Whether you passed the ID. Generated IDs never share references                                   |
+| `clobberPrefix`      | `string`  | Prefix for custom anchors and matching `#` links. Its form may change, so read it from this hook  |
+| `scope`              | `object`  | Identity of the document, for example as a `WeakMap` key. Sections that share references share it |
+
+### `useAIMarkdownBehaviors()`
+
+Returns the behavior settings of this section with defaults filled in.
+
+```tsx
+function FormulaHint() {
+  const { math } = useAIMarkdownBehaviors();
+  return math ? <p>Formulas are supported.</p> : null;
+}
+```
+
+| Field                      | Type                        | Description                                                                                                                          |
+| -------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `math`                     | `boolean`                   | [Formula rendering](react-props.md#math)                                                                                             |
+| `blockMemo`                | `boolean`                   | [Block reuse](react-props.md#blockmemo)                                                                                              |
+| `incrementalParse`         | `boolean \| 'conservative'` | [Incremental parsing](react-props.md#incrementalparse). The renderer always parses in full on the server or with `blockMemo={false}` |
+| `preserveOrphanReferences` | `boolean`                   | [Unreferenced footnotes](react-props.md#preserveorphanreferences). The document wrapper overrides this value when rendering          |
+
+Groups of an [`AIMarkdownBehaviorsProvider`](#additive-providers) are included.
 
 ### `useAIMarkdown()` — the aggregate
 
-Inside a custom renderer, import `useAIMarkdown` from `@ai-markdown/react` and read the aggregate:
+Returns all five at once:
 
 ```tsx
 const { document, metadata, state, theme, behaviors } = useAIMarkdown();
 ```
 
-Subscribes to **all five contexts** and re-renders on ANY change — including every `streaming` flip. It serves teaching code and low-frequency components; performance-sensitive components should use the narrow hooks.
+The component updates when any of them changes. Prefer the single hooks in components that appear often.
 
-### `useAIMarkdownMetadata<TMetadata>()`
+<span id="pacing-hooks"></span>
 
-Read application data from the metadata context. The hook returns `TMetadata | undefined`; its generic is a compile-time assertion and cannot verify which component supplied the value.
+## Smooth output hooks
+
+Use these when your own component renders the Markdown. Otherwise use [`<AIMarkdownSmoothStream>`](../smooth-streaming.md).
+
+### `useSmoothStream(options)`
 
 ```tsx
-import { useRef, type PropsWithChildren } from 'react';
-import { useAIMarkdownMetadata, type AIMarkdownMetadata } from '@ai-markdown/react';
-
-interface MyMetadata extends AIMarkdownMetadata {
-  onCopyCode: (source: string) => void;
-}
-
-function CustomCodeBlock({ children }: PropsWithChildren) {
-  const preRef = useRef<HTMLPreElement>(null);
-  const metadata = useAIMarkdownMetadata<MyMetadata>();
+function PacedMessage({ text, producing }: { text: string; producing: boolean }) {
+  const { flush, ...smooth } = useSmoothStream({ content: text, streaming: producing });
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => {
-          metadata?.onCopyCode(preRef.current?.textContent ?? '');
-        }}
-      >
-        Copy
-      </button>
-      <pre ref={preRef}>{children}</pre>
-    </div>
+    <>
+      <AIMarkdown {...smooth} />
+      {smooth.streaming && (
+        <button type="button" onClick={flush}>
+          Show now
+        </button>
+      )}
+    </>
   );
 }
 ```
 
-This small renderer extracts the visible code text from the actual `<pre>` and keeps the button outside it. `String(children)` would stringify React elements rather than recover their code. For transformed displays, preserve original source from the hast node instead; the [custom component guide](https://ai-markdown.github.io/docs/guides/custom-components/) provides that fuller recipe.
+| Option      | Type                                     | Default         | Description                                                                           |
+| ----------- | ---------------------------------------- | --------------- | ------------------------------------------------------------------------------------- |
+| `content`   | `string`                                 | Required        | All text received so far                                                              |
+| `streaming` | `boolean`                                | `false`         | Whether content is still arriving                                                     |
+| `pacing`    | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'`    | Pacing preset                                                                         |
+| `onDrained` | `() => void`                             | None            | Runs just before the last text reaches the DOM, only if there was text left to reveal |
+| `now`       | `() => number`                           | System clock    | Clock for tests                                                                       |
+| `schedule`  | `(callback: () => void) => () => void`   | Animation frame | Frame scheduler for tests                                                             |
 
-Metadata is passed through without a deep-equality wrapper. Reuse a stable object when values have not changed; use a new object when reactive metadata changes. A stable container holding callbacks or an external store is useful for high-frequency application data, but mutating a ref alone does not notify a React view.
+Pass the returned `content` and `streaming` to the renderer. During a live stream, `flush()` reveals the confirmed text and holds back the last character. See [Stop, show now or replace](../smooth-streaming.md#stop-show-now-or-replace).
+
+### `useDocumentSmoothStream(options)`
+
+Inside `<AIMarkdownDocuments>`, mount each section with empty `content` to [reveal sections in order](../smooth-streaming.md#reveal-sections-in-order). Pass the same `documentId` to the hook and the renderer.
+
+```tsx
+function PacedSection({ id, text, producing }: { id: string; text: string; producing: boolean }) {
+  const { content, streaming } = useDocumentSmoothStream({ documentId: id, content: text, streaming: producing });
+  return <AIMarkdown content={content} streaming={streaming} documentId={id} />;
+}
+```
+
+It accepts the options above, and:
+
+| Option       | Type      | Default | Description                                                               |
+| ------------ | --------- | ------- | ------------------------------------------------------------------------- |
+| `documentId` | `string`  | None    | The shared document. Without it, the section is independent               |
+| `waiting`    | `boolean` | `false` | Reserves a place. Clear it when input starts or an empty result completes |
+
+- Without a document wrapper, or with `smoothTurnTaking={false}`, the hook behaves like `useSmoothStream`.
+- Keep `documentId` fixed while mounted. For a new message, include its ID in the `key` of `PacedSection` to remount it.
+- While queued, `content` is `''`, `streaming` is `false` and `flush()` does nothing. If the text changes while queued, revealing the final version can still trigger `onDrained`.
+
+## Stability helpers
 
 ### `useStableValue<T>(value: T)`
 
-Returns a referentially stable version of `value`. On each render the new value is deep-compared (via `lodash/isEqual`) against the previous committed value. If they are structurally equal, the previous reference is returned, so downstream `useMemo`/`useEffect` dependencies can retain their identity. The retained reference advances after commit, not during an abandoned render. Do not mutate a retained object in place; supply a new value when its meaning changes.
+Returns the previous reference when the new value deeply equals the last committed value. Discarded renders leave that reference unchanged.
 
 ```tsx
 import { useStableValue } from '@ai-markdown/react';
@@ -102,17 +194,11 @@ export function useStableConfig(config: { compact: boolean }) {
 }
 ```
 
+The comparison runs on every render, so avoid it for large objects. Do not mutate the result.
+
 ### `useStableRecord(record, table)`
 
-The stability firewall used internally, exported for wrapper authors. Returns a referentially stable version of `record` according to a per-key `AIMarkdownStabilityPolicy` table:
-
-- `DEEP_EQUAL` — restore the previous reference when the new value is deep-equal (plain-data props).
-- `WARN_ONLY` — pass through, but warn in dev after repeated identity flips (functions/components, where deep comparison is meaningless).
-- `PASS_THROUGH` — declared exemption, no stabilization (e.g. `metadata`).
-
-Only keys declared in the table are returned; keys outside the table are dropped. Keep the table stable and treat retained values as immutable.
-
-A wrapper builds a table only for the object props it terminates itself (e.g. mantine's `codeBlock`); props forwarded to `<AIMarkdown>` ride the React adapter's firewall untouched.
+Applies one policy to each key of an object of props:
 
 ```tsx
 import { useStableRecord, AIMarkdownStabilityPolicy, type AIMarkdownStabilityTable } from '@ai-markdown/react';
@@ -130,9 +216,17 @@ export function usePanelOptions(panel: Partial<PanelOptions> | undefined) {
 }
 ```
 
-## Additive Providers
+| Policy         | Behavior                                                         | Use for                  |
+| -------------- | ---------------------------------------------------------------- | ------------------------ |
+| `DEEP_EQUAL`   | Keeps the previous reference while the value is deeply equal     | Plain data               |
+| `WARN_ONLY`    | Passes the value on, warns in development when it keeps changing | Functions and components |
+| `PASS_THROUGH` | Passes the value on                                              | Opaque data              |
 
-The React adapter exports two stackable Providers — `AIMarkdownBehaviorsProvider` and `AIMarkdownStateProvider` — so wrappers and applications can transport their own extension groups through the React adapter's contexts. Stack the Provider **outside** `<AIMarkdown>`; consumers still see exactly one context:
+Pass only the fields your wrapper handles. Define a policy for every key outside render. The hook can return the original object, so filter out unwanted fields before calling it.
+
+## Additive providers
+
+`AIMarkdownBehaviorsProvider` and `AIMarkdownStateProvider` add groups to `useAIMarkdownBehaviors()` and `useAIMarkdownState()`. Use them for the options of a wrapper component or your own message states. Place them outside `<AIMarkdown>`:
 
 ```tsx
 import { useMemo } from 'react';
@@ -147,8 +241,7 @@ type MyMarkdownProps = AIMarkdownProps & { panel?: { compact: boolean } };
 const NO_GROUPS: AIMarkdownBehaviorGroups = Object.freeze({});
 
 function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
-  // Absent prop → contribute NO group (an outer app-level Provider's
-  // `panel` group then stays visible); present prop wins via inner-wins.
+  // Omit the group to keep an outer provider's panel settings.
   const groups = useMemo<AIMarkdownBehaviorGroups>(() => (panel != null ? { panel } : NO_GROUPS), [panel]);
   return (
     <AIMarkdownBehaviorsProvider value={groups}>
@@ -158,17 +251,20 @@ function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
 }
 ```
 
-- **Built-in React prop keys are locked.** Behaviors (`math`, `blockMemo`, `incrementalParse`, `preserveOrphanReferences`) and state (`streaming`) cannot be injected from outside — type-forbidden, unconditionally overwritten by the prop-resolved values at the innermost merge, and warned about in dev.
-- Multi-level wrappers stack naturally; for a duplicated group key the inner layer wins.
-- `AIMarkdownStateProvider` carries extension lifecycle states (aborted, reasoning, tool-call-in-progress, …). Group members must be message-lifecycle frequency — frame-rate data (per-token progress etc.) still goes through metadata's stable-container pattern.
-- Apply group defaults inside your wrapper's narrow hook exactly once (the pattern behind mantine's `useMantineCodeBlockOptions()`); bare `??` fallbacks at multiple read sites will drift.
+- The state provider reserves `streaming`. The behaviors provider reserves `math`, `blockMemo`, `incrementalParse` and `preserveOrphanReferences`.
+- TypeScript rejects reserved keys. At runtime `<AIMarkdown>` supplies their values.
+- Keep `value` stable. A new object updates every component that reads the context.
+- Do not pass data that changes with every token. Use [metadata](../metadata-context.md#frequently-changing-values).
+- Read a group through [one typed hook](../typescript-generics.md#behavior-groups) that applies its defaults.
 
-### Group-key registry
+<span id="group-key-registry"></span>
 
-Group keys share one namespace per context (behaviors, state) across every wrapper layer and the application — a duplicated key resolves by inner-wins **silently**, so this registry is the collision governance, the same way the [React props reference](../../reference/react.md#props-api-reference) governs flat prop names. Wrapper packages: register your keys here via PR before shipping. Applications: use app-scoped names (`chatPanel`, not `panel`) to stay clear of future wrapper keys.
+### Group key registration
+
+Within each context, an inner provider silently replaces any outer group with the same key. Published wrapper packages register their key here with a pull request. Applications should use a specific name such as `chatPanel`.
 
 | Group key   | Context   | Owner                        |
 | ----------- | --------- | ---------------------------- |
 | `codeBlock` | behaviors | `@ai-markdown/react-mantine` |
 
-**Reservation policy**: the React adapter will not promote a registered group key into a core-locked key (the `never`-typed lock) within a stable major release line (prerelease APIs can still change) — promotion retroactively breaks every downstream compile that used the key, so it is by definition a major-version change.
+A registered key does not become a built-in key within a major version.

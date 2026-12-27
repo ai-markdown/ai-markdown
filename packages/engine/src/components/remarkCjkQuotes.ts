@@ -34,7 +34,7 @@
  */
 
 import type { Parent, Root, Text } from 'mdast';
-import { SKIP, visit } from 'unist-util-visit';
+import { SKIP, visitTree } from './visitTree';
 
 /** Han, kana, hangul, CJK symbols and punctuation, halfwidth and fullwidth forms. */
 const CJK_RE = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\u3000-\u303f\uff00-\uffef]/u;
@@ -202,26 +202,23 @@ function leafValue(leaf: Leaf): string {
 
 export default function remarkCjkQuotes() {
   return (tree: Root): void => {
-    visit(
-      tree,
-      (node) => PHRASING_BLOCKS.has(node.type),
-      (node) => {
-        const leaves: Leaf[] = [];
-        collectLeaves(node as Parent, leaves);
-        const curled = curlCjkQuotes(leaves.map(leafValue).join(''));
-        if (curled !== null) {
-          let start = 0;
-          for (const leaf of leaves) {
-            const end = start + leafValue(leaf).length;
-            if (leaf.kind === 'text') {
-              const value = curled.slice(start, end);
-              if (value !== leaf.node.value) leaf.parent.children[leaf.index] = { ...leaf.node, value };
-            }
-            start = end;
+    visitTree(tree, (node) => {
+      if (!PHRASING_BLOCKS.has(node.type)) return undefined;
+      const leaves: Leaf[] = [];
+      collectLeaves(node as Parent, leaves);
+      const curled = curlCjkQuotes(leaves.map(leafValue).join(''));
+      if (curled !== null) {
+        let start = 0;
+        for (const leaf of leaves) {
+          const end = start + leafValue(leaf).length;
+          if (leaf.kind === 'text') {
+            const value = curled.slice(start, end);
+            if (value !== leaf.node.value) leaf.parent.children[leaf.index] = { ...leaf.node, value };
           }
+          start = end;
         }
-        return SKIP;
       }
-    );
+      return SKIP;
+    });
   };
 }

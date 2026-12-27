@@ -85,7 +85,13 @@ import rehypeRaw from 'rehype-raw';
 
 import { parseStage, transformStage } from '../markdown';
 import { runFull } from './spliceArbiterHarness';
-import { buildAdvanceOptions, REFERENCE_MODE, type CatalogConfig } from './testPluginCatalog';
+import {
+  adapterGrammar,
+  buildAdvanceOptions,
+  REFERENCE_MODE,
+  scannerProfile,
+  type CatalogConfig,
+} from './testPluginCatalog';
 import { sameDefinitions, signatureOfTree } from './referenceSignature';
 import { computeFreezeBoundary } from './computeFreezeBoundary';
 import { advanceIncrementalParse } from './advanceIncrementalParse';
@@ -1058,7 +1064,11 @@ function engineProbeWithReference(
   config: CatalogConfig,
   fullReference: (content: string) => ReturnType<typeof runFull>
 ): { disagreement: string | null; usedIncremental: boolean; definitionsChanged: boolean } {
-  const options = buildAdvanceOptions(config);
+  // The grammar the adapters declare. Without it the probe judged a lineage
+  // no shipped caller runs, and the census — which finds its boundaries under
+  // `scannerProfile` — had its raw firings re-checked by a different engine
+  // configuration than the one that produced them.
+  const options = { ...buildAdvanceOptions(config), ...adapterGrammar(config) };
   // THREE frames, not two. A two-frame probe starts at
   // `advance(null, baseDoc)`, which is not append-only and therefore
   // always takes the FULL path — so the probed frame spliced onto a tree
@@ -1235,8 +1245,7 @@ function checkDocWithReferences(
   options: { idealIdentity?: boolean } | undefined,
   references: { full: (content: string) => ReturnType<typeof runFull>; raw: (content: string) => NodeLike }
 ): OracleFinding[] {
-  const { defListEnabled } = buildAdvanceOptions(config);
-  const boundary = computeFreezeBoundary(doc, { defListEnabled }).boundary;
+  const boundary = computeFreezeBoundary(doc, scannerProfile(config)).boundary;
   if (boundary <= 0) return [];
   // Read BEFORE any probing, compared after the zero-distance recursion has
   // also had its say: a document counts as blind only if nothing anywhere

@@ -36,6 +36,7 @@
  * fresh under-blocks. Leaving them counted over-blocks, which is allowed.
  */
 import { describe, expect, test } from 'vitest';
+import { phantomSuffixCloser } from '../remarkInjectPhantomDefs';
 import { computeFreezeBoundary } from './computeFreezeBoundary';
 import { CATALOG } from './testPluginCatalog';
 import { assertStreamEquivalence } from './spliceArbiterHarness';
@@ -46,7 +47,7 @@ const doc = (shape: string) => `${shape}\n\nfiller para\n\ntail paragraph with t
 
 /** Barriers that make the inner end tag unreachable. `td`/`th`/`caption` are
  *  barriers too but are already stopped by the stray-table-part poison. */
-const BARRIERS = ['table', 'marquee', 'object', 'template', 'applet'];
+const BARRIERS = ['table', 'marquee', 'object', 'template', 'applet', 'select'];
 
 /** No barrier between the end tag and its element: the close is real. */
 const CONTROLS = [
@@ -56,6 +57,10 @@ const CONTROLS = [
   '<div>x</div>',
   '<table><tr><td>c</td></tr></table>',
   '<div><table></table></div>',
+  // Only a paragraph's end tag stops at a button.
+  '<div><button></div></button>',
+  'x <button>y</button> z',
+  'x <select><option>y</option></select> z',
 ];
 
 const SCHEDULES = [
@@ -194,6 +199,10 @@ describe('generated end tags discarded by a scope barrier (F19)', () => {
     ['emphasis + object', '*a<object>b*\n</object>'],
     ['emphasis + marquee', '*a<marquee>b*\n</marquee>'],
     ['link text + applet', '[a<applet>b](/u)\n</applet>'],
+    // Closed by a later block, the pair left a line ending outside the
+    // paragraph that a full parse keeps inside it.
+    ['paragraph + select', 'x <select> y\n\n<div>\n</select> z\n</div>'],
+    ['paragraph + button', 'x <button> y\n\n<div>\n</button> z\n</div>'],
   ];
 
   test('a barrier held by a markdown construct freezes nothing', () => {
@@ -237,6 +246,8 @@ describe('generated end tags discarded by a scope barrier (F19)', () => {
     '<object>\n</object>',
     '*a<span>b*\n</span>',
     '<div>\n<table>\n</table>\n</div>',
+    '<select>\n</select>',
+    '<button>\n</button>',
   ];
 
   test('controls still freeze past the construct', () => {
@@ -259,5 +270,154 @@ describe('generated end tags discarded by a scope barrier (F19)', () => {
    *  barriers. Both freeze; only the second is free of over-block. */
   test('a well-nested generated barrier is not the defect', () => {
     expect(boundary(doc('<div>\n\n| a | b |\n| - | - |\n\n</div>'))).toBeGreaterThan(0);
+  });
+});
+
+/** The mirror image: a written end tag closes an element markdown generated.
+ *  The scanner finds no open tag for it, and the end tag markdown generates
+ *  later is the discarded one, so the line endings between the blocks merge. */
+describe('written end tags that close a generated container', () => {
+  const HOSTS: Array<[string, string]> = [
+    ['last cell of a table', '| h | g |\n| - | - |\n| w | </table> |'],
+    ['earlier cell, text after it', '| h | g |\n| - | - |\n| </table> [a] | w `c` |'],
+    ['blockquote', '> x </blockquote> y'],
+    ['heading in a blockquote', '> # x </blockquote>\n> y'],
+    ['nested blockquote', '> > x </blockquote>\n> y'],
+    ['lazy continuation', '> x\ny </blockquote>'],
+    ['list', '- x </ul> y\n- z'],
+  ];
+
+  test.each(HOSTS)('%s', (label, shape) => {
+    const text = `${shape}\n\n# heading\n\nmore prose\n`;
+    expect(boundary(text)).toBe(0);
+    for (const config of CATALOG)
+      assertStreamEquivalence(label, scheduleSnapshots(text, [1]), config, { minIncrementalFrames: 0 });
+  });
+
+  test('candidates past a stray end tag are not kept', () => {
+    const scan = computeFreezeBoundary(`a </ul>\n\n${'p\n\n'.repeat(50)}`, { defListEnabled: false });
+    expect((scan.checkpoint as unknown as { candidates: unknown[] }).candidates).toEqual([]);
+  });
+
+  test('the same tag inside a top-level html block still freezes', () => {
+    const shape = '<div>\n</blockquote>\n</div>';
+    expect(boundary(doc(shape))).toBeGreaterThan(shape.length);
+  });
+
+  test.each([
+    ['in a body cell', '<a href="/h">\n\n| h | g |\n| - | - |\n| w | </a> w |'],
+    ['in a row without a pipe', '<i>\n\n| h |\n| - |\nw </i>'],
+    ['in the head', '<b>\n\n| </b> h |\n| - |'],
+    ['of a block element', '<div>\n\n| h |\n| - |\n| </div> |'],
+    ['in a table without pipes', '<div>\n\nh\n:-\nrow </div>'],
+    ['in a head without a pipe', '<div>\n\nhead </div>\n| - |\nrow'],
+    ['in a quoted table', '<i>\n\n> | h |\n> | - |\n> | </i> |'],
+  ])('an end tag %s closes nothing outside the table', (label, shape) => {
+    const text = `${shape}\n\nplain words\n\n# heading\n`;
+    expect(boundary(text)).toBe(0);
+    for (const config of CATALOG)
+      assertStreamEquivalence(label, scheduleSnapshots(text, [1]), config, { minIncrementalFrames: 0 });
+  });
+
+  test.each([
+    'see [a] </ul>',
+    'see [a] <b>$$x</b> y$$',
+    'see [a] <b>\n\n| h |\n| - |\n| </b> |',
+    'see [a]\n\nh\n:-\nrow\n<br>',
+    'see [a]\n\n- a\n\n    body\n# title\n<br>',
+    'see [a] <select><option>one</option></select>',
+  ])('a formula or fence below %j keeps its closer', (stray) => {
+    for (const [open, closer] of [
+      ['$$\nx', '$$'],
+      ['```\nx', '```'],
+    ]) {
+      const text = `${stray}\n\n${open}`;
+      expect(boundary(text)).toBe(0);
+      expect(phantomSuffixCloser(text, true).trim()).toBe(closer);
+    }
+  });
+});
+
+test('a fence that an html block below a table may own gets no closer', () => {
+  expect(phantomSuffixCloser('see [a]\n\nh\n:-\n--\n<br>\n~~~', true)).toBe('');
+  // A tag in a code span is no tag, nor is a comparison in front of it.
+  expect(phantomSuffixCloser('See [a].\n\nIf x<y, type `<script`.\n\n$$$$\nx', true)).toBe('\n$$$$');
+  expect(phantomSuffixCloser('See [a].\n\nType `<script`.\n\n$$$$\nx', true)).toBe('\n$$$$');
+  // A comment that ends on its line leaves nothing open.
+  expect(phantomSuffixCloser('see [a]\n\n- x\n--\n<br>\n<!-- note -->\n\n$$$$\nx', true)).toBe('\n$$$$');
+});
+
+test.each(['a <b>[docs [PDF]](/help)</b> z', 'a <b>[one][r][two](/two)</b> z\n\n[r]: /one'])(
+  'links in a row or with brackets in the caption hide nothing: %j',
+  (shape) => {
+    const options = { defListEnabled: false, mathFlow: true, referenceTaint: false };
+    expect(computeFreezeBoundary(`${shape}\n\nf\n\n# g\n`, options).boundary).toBeGreaterThan(shape.length);
+  }
+);
+
+test('without math dollars hide nothing', () => {
+  const start = 'Start <b>\n\nPrices $$ then ![cost $$ </b>](badge.png)\n\nf\n\n# g\n';
+  expect(computeFreezeBoundary(start, { defListEnabled: false, mathFlow: false }).boundary).toBeLessThan(11);
+});
+
+/** An inline construct on the line may hide an end tag of an element that the
+ *  same line opened (F34). The full parse keeps the element open and draws it
+ *  again around every later block. */
+describe('end tags inside an inline construct on the line of their element', () => {
+  const HIDDEN: Array<[string, string]> = [
+    ['math over two lines', 'a <code>$$x</code>\ny$$ z'],
+    ['math on one line', 'a <b>$$x</b> y$$ z'],
+    ['code over two lines', 'a <b>`x</b>\ny` z'],
+    ['link destination', 'a <b>[x](</b> "t") z'],
+    ['link title', 'a <b>[x](/u "</b>") z'],
+    ['image description', 'a <b>![x</b> y](/u) z'],
+    ['image description over two lines', 'a <b>![x</b>\ny](/u) z'],
+    ['block element', 'a <div>$$x</div>\ny$$ z'],
+    ['math from a link text', 'a <b>[$$](/u) </b>x$$ z'],
+    ['code from a link text', 'a <b>[`](/u) </b>x` z'],
+    ['math from an escaped link', 'a <b>\\[x](/$$) </b>x$$ z'],
+    ['an image after a link without its start', 'a <b>\n\n](![x) </b>](img)'],
+    ['a title below a value with a no-break space', 'a <b>\n\n<img alt=un\u00a0deux title="x\n </b>">'],
+    ['math in a drive path', 'a <b>\n\nThe drive is <C:/work/$$z> </b>x$$'],
+    ['math behind a title without a destination', 'a <b>\n\n[x]( "hi $$") </b>x$$'],
+    ['a title below a backtick in an autolink', 'a <b>\n\n<https://example.org/?q=`> then [read](url "` </b>")'],
+    ['math behind the label of a wrapped link', '[r]: /doc\n\na <b>\n\n[read\nfurther][r](file$$) </b>x$$'],
+    ['math behind a comparison', 'a <b>\n\nFor x<y, $$z>0, </b>x$$ z'],
+    ['a cell above an escaped pipe', 'a <b>\n\na </b> | \\|\n--- | ---'],
+    ['math from a destination with a space', 'a <b>[x](my\\ file$$) </b>x$$ z'],
+    ['math with an escaped dollar', 'a <b>$$x=\\$$$</b> then $$ z'],
+    ['a title with an escaped quote', 'a <b>[x](/u "\\") </b>") z'],
+    ['math from an uneven run', 'a <b>[$$x$$$](/u) </b>x$$ z'],
+    ['reference label', '[</i>]: /u\n\na <i>[x][</i>] z'],
+    ['footnote label', '[^</i>]: note\n\na <i>[^</i>] z'],
+    ['pair inside the construct', 'a <b>$$ <b>x</b></b> y$$ z'],
+    ['after an element closed on the line', '<b>\n</b> <i>$$x</i> y$$ z'],
+  ];
+  test.each(HIDDEN)('%s', (label, shape) => {
+    const text = `${shape}\n\nf\n\n# g\n\nmore prose\n`;
+    for (const config of CATALOG)
+      assertStreamEquivalence(label, scheduleSnapshots(text, [1]), config, { minIncrementalFrames: 0 });
+  });
+
+  test.each([
+    'a <b>$$x$$</b> z',
+    'a <b>`x`</b> z',
+    'a <b>[x](/u "t")</b> ![y](/u) z',
+    'a <b>x</b> [^a] [y][a]\n\n[^a]: n\n\n[a]: /u',
+    '<b>x</b> then `</b>` z',
+    'a <b>x</b> then $$y</b>$$ z',
+    'a <b>[x]( /u )</b> z',
+    'a <b>[x](/u_\\(v\\))</b> z',
+    "a <b>[x](/it's)</b> z",
+    'a <b>[![logo](logo.png)](/home)</b> z',
+    'a <b>[x](/a_(b_(c)))</b> z',
+    'a <b>[x]()</b> z',
+    'a <b>[![build][status]](/ci)</b> z\n\n[status]: /u',
+    'a <b>x<y, z</b> z',
+    'a <b>x\\[y</b> z',
+    'a <b>\nx | y </b> z',
+    "a <b>[x](/u 'title') [y](/u (title)) [$$z$$](/u)</b> z",
+  ])('a construct that hides nothing still freezes: %j', (shape) => {
+    expect(boundary(doc(shape))).toBeGreaterThan(shape.length);
   });
 });

@@ -1,5 +1,5 @@
 import { env } from 'node:process';
-import { readingNavigation } from './navigation.mjs';
+import { archiveSlugs, readingNavigation } from './navigation.mjs';
 import { normalizeBase } from './links.mjs';
 import { locales } from '../src/i18n/config.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,13 +22,9 @@ function markdownFiles(directory) {
 export function pages() {
   const english = [
     { source: 'apps/docs/content/index.md', slug: 'docs' },
-    { source: 'apps/docs/content/examples.md', slug: 'docs/examples' },
     ...markdownFiles('apps/docs/content/guides').map((source) => ({
       source,
-      slug:
-        source === 'apps/docs/content/guides/index.md'
-          ? 'docs/guides'
-          : source.replace(/^apps\/docs\/content\/guides\//, 'docs/guides/').replace(/\.md$/, ''),
+      slug: source.replace(/^apps\/docs\/content\/guides\//, 'docs/guides/').replace(/\.md$/, ''),
     })),
     ...['react', 'vue', 'react-mantine'].map((name) => ({
       source: `apps/docs/content/reference/${name}.md`,
@@ -36,7 +32,7 @@ export function pages() {
       aliases: [`packages/${name}/README.md`],
       slug: `docs/${name === 'react-mantine' ? 'react/mantine' : name}`,
     })),
-    ...['core', 'engine', 'rehype-katex', 'remark-mark-highlight', 'code-language-detector'].map((name) => ({
+    ...['styles', 'core', 'engine', 'rehype-katex', 'remark-mark-highlight', 'code-language-detector'].map((name) => ({
       source: `packages/${name}/README.md`,
       slug: `docs/${{ 'rehype-katex': 'plugins/rehype-katex', 'remark-mark-highlight': 'plugins/highlight', 'code-language-detector': 'plugins/code-language-detector' }[name] ?? name}`,
     })),
@@ -54,7 +50,15 @@ export function pages() {
   return [...english, ...translated];
 }
 
-export function syncContent() {
+/** npm needs these rows of links and badges at the top of a README; the site already has a header. */
+export function withoutReadmeHeader(body) {
+  const blocks = body.trimStart().split('\n\n');
+  const header = /^(?:\s*\[!\[.*\)\s*)+$|^\[[^\]]+\]\([^)]+\)(?: · \[[^\]]+\]\([^)]+\))+$/;
+  while (header.test(blocks[0])) blocks.shift();
+  return blocks.join('\n\n');
+}
+
+export function syncContent(output = generated) {
   const entries = pages();
   const expected = new Set();
   for (const { source, slug, locale } of entries) {
@@ -65,8 +69,11 @@ export function syncContent() {
     const navigation = Object.entries(readingNavigation(slug, locale, normalizeBase(env.DOCS_BASE)))
       .map(([key, value]) => `${key}: ${JSON.stringify(value)}\n`)
       .join('');
-    const text = `---\ntitle: ${JSON.stringify(title)}\n${navigation}slug: ${JSON.stringify(slug)}\neditUrl: ${JSON.stringify(`${repo}/edit/main/${source}`)}\n---\n${raw.slice(heading[0].length)}`;
-    const target = resolve(generated, `${slug || 'index'}.md`);
+    const readme = /(?:^|\/)packages\/[\w-]+\/README\.md$/.test(source);
+    const body = readme ? withoutReadmeHeader(raw.slice(heading[0].length)) : raw.slice(heading[0].length);
+    const search = archiveSlugs.has(slug.replace(/^zh-cn\//, '')) ? 'pagefind: false\n' : '';
+    const text = `---\ntitle: ${JSON.stringify(title)}\n${navigation}${search}slug: ${JSON.stringify(slug)}\neditUrl: ${JSON.stringify(`${repo}/edit/main/${source}`)}\n---\n${body}`;
+    const target = resolve(output, `${slug || 'index'}.md`);
     expected.add(target);
     mkdirSync(dirname(target), { recursive: true });
     if (!existsSync(target) || readFileSync(target, 'utf8') !== text) writeFileSync(target, text);
@@ -78,7 +85,7 @@ export function syncContent() {
       else if (!expected.has(path)) rmSync(path);
     }
   }
-  prune(generated);
+  prune(output);
 }
 
 export function contentIntegration() {

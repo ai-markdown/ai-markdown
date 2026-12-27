@@ -1,146 +1,374 @@
-# React smooth streaming
+# Smooth output
 
-Examples below use React hooks and component slots; the engine controller is framework-independent. Vue exposes similarly named composables that accept a live getter and return computed refs. See the [Vue guide](../reference/vue.md#smooth-streaming-and-turn-taking) and [package setup](getting-started.md).
+`AIMarkdownSmoothStream` reveals text that arrives in bursts at an even pace. It takes the same text and props as `AIMarkdown`.
 
-LLM tokens arrive in bursty network chunks — a 40-character clump, a 300 ms
-stall, three clumps back-to-back. Rendering each chunk the moment it lands
-makes the message jump in visible lurches. Smooth streaming decouples the
-_arrival_ cadence from the _reveal_ cadence: the full accumulated source is
-fed in as usual, and a controller reveals it as a steadily growing prefix,
-grapheme by grapheme, at a rate that tracks the source's measured cadence.
+- **Adaptive pace** - follows the rhythm of the source, with three presets.
+- **Whole characters** - an emoji or combined character appears in one step.
+- **New text only** - saved messages, server HTML and remounted components show at once.
+- **Same rendering** - plugins, custom components and shared references work unchanged.
+
+<span id="smooth-the-visible-output"></span>
+<span id="decide-whether-to-smooth"></span>
+
+## Usage
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
-<AIMarkdownSmoothStream
-  content={message.markdown}
-  streaming={message.pending}
-  streamingCursor={AIMarkdownStreamingCursor}
-/>;
-```
-
-`<AIMarkdownSmoothStream>` accepts the full `<AIMarkdown>` prop surface and
-adds a `smoothPacing` preset, an `onSmoothDrained` callback, the
-`smoothCoordination` turn-taking switch, and a `smoothWaiting` input-wait flag (see [API](#api-reference)).
-Everything else — plugins, custom components,
-sanitization, cross-chunk coordination — behaves identically, because the
-shell renders a plain `<AIMarkdown>` with a paced `content` string.
-
-## Why this composes well here
-
-A reveal can update content once per animation frame, much more frequently than network delivery. Each revealed prefix is still an accumulated Markdown string, so the shared pipeline can reuse a verified frozen prefix and previously planned blocks while parsing the mutable tail.
-
-This makes smoothing practical on many long documents, but it does not make every frame O(new characters). A frame may still scan or parse a long unfrozen tail; edits and syntax hazards can trigger a full parse. The block planner traverses the document's blocks, and references, raw HTML, or definitions can require broader context. React reconciliation, custom renderers, highlighting, layout, and observers add work beyond parsing.
-
-The built-in LaTeX preprocessor and coordinated definition scanner also retain append-aware state. Historical microbenchmarks measured roughly 20 µs per LaTeX append on a 15k-character math stream versus roughly 2 ms for the stateless path; this describes one corpus, not a render-time budget. User `contentPreprocessors` receive the full visible string and run before parsing, so a whole-string transform can dominate a frame even when the parser reuses its prefix.
-
-Keep `blockMemo` and `incrementalParse` enabled, stabilize processor inputs, and profile the actual message shape. For many coordinated siblings, also account for registry-wide subscribers; the final Footguns section explains why label-local subscriptions only remove part of that work.
-
-## How pacing works
-
-The controller runs a **completion-deadline law**: everything on hand
-should be on screen by the time the next chunk is expected. It watches the
-gaps between arrivals (a small sliding window — every gap enters, pauses
-included) and takes a high quantile as the expected delivery interval; two
-slow gaps in a row are enough to adapt to a coarser feed.
-
-- **While streaming** — a deadline is stamped one **horizon** after the
-  last arrival (`horizon = bufferFactor × expected interval`, plus a few
-  frames of slack, capped at the preset's `maxLagMs`), and
-  `rate = backlog / time to deadline`. Backlog and remaining time shrink
-  together, so the rate is _constant within a period_: a coarse feed
-  (proxy-buffered SSE delivering 2-second lumps) reads as an even
-  typewriter running about half a period behind — not pour-then-crawl. A
-  tiny anti-freeze floor keeps visible progress whenever anything is
-  pending.
-- **Pauses need no special case.** A gap longer than the lag cap saturates
-  the horizon and cannot change any further decision — `maxLagMs` caps the scheduling horizon used by the controller. It cannot guarantee wall-clock latency when the browser suspends animation frames or the main thread is blocked. The cap is pay-per-use: a
-  fine-grained stream's horizon tracks its own small cadence and never
-  goes near it.
-- **After the stream ends** — the deadline window is sized for rate
-  continuity: the tail reveals at roughly twice the stream's measured
-  throughput, clamped to `[drainMs, 3 × drainMs]`. The controller targets that finite deadline instead of asymptotically approaching the end. The next scheduled frame at or after the deadline completes the reveal; background-tab throttling and a busy main thread can delay that frame. Hiding a React `<Activity>` or deactivating a Vue `<KeepAlive>` pauses the drain timer until the view returns.
-
-The tuning surface is three named presets (`smoothPacing`), a deliberate
-echo of audio-plugin buffer settings — perceptual trade-offs resist
-meaningful numeric tuning:
-
-| Preset               | Horizon              | Max lag | Trade-off                                                                  |
-| -------------------- | -------------------- | ------- | -------------------------------------------------------------------------- |
-| `smooth`             | ~1.7 × the interval  | 3.5 s   | Extra runway between server flushes; the most delivery coarseness absorbed |
-| `balanced` (default) | ~1 × the interval    | 2.5 s   | Even pacing for delivery intervals up to ~2.5 s at minimal lag             |
-| `responsive`         | ~0.45 × the interval | 0.8 s   | Lowest lag; accepts visible pauses on coarse or bursty delivery            |
-
-Rule of thumb for the smoothing domain: with `balanced` or `smooth`
-(bufferFactor ≥ 1), delivery intervals up to the preset's `maxLagMs` play
-back fully smoothly, at a steady lag of about half the interval. Coarser
-than that, the reveal walks each chunk evenly and then waits — and the
-honest fix is flushing the transport more often, not more buffering.
-
-Numeric parameters (buffer factor, time constants, drain budget) live on
-`createSmoothStreamController` for advanced hosts — see
-`SmoothStreamPacingParams` and the exported `SMOOTH_STREAM_PACING_PRESETS`
-bundles. The preset is read live: switching it mid-stream retunes the
-reveal without resetting it.
-
-Reveal steps are grapheme clusters (`Intl.Segmenter`): a surrogate pair,
-combining sequence, or emoji ZWJ family is revealed atomically, never as a
-lone half that would reach the parser as U+FFFD garbage. (In the rare
-runtime without `Intl.Segmenter`, a code-point fallback still keeps
-surrogate pairs intact, but ZWJ families and combining sequences may reveal
-in steps.) During append animation, the final grapheme of the source is held back until it is
-_confirmed_ — by more text arriving behind it, or by the stream ending —
-because a trailing emoji sequence may still be growing.
-
-## The `streaming` prop shifts one step
-
-The value you pass describes the **source** stream: `true` while tokens are
-still arriving. The inner `<AIMarkdown>` — and therefore the
-`streamingCursor` slot and every context consumer — sees `streaming === true`
-until the _reveal_ has also drained. The cursor keeps tracking the animated
-tail instead of vanishing while text is still appearing. Once the backlog empties, the inner flag follows yours. `onSmoothDrained` fires for a completed reveal round that had backlog; an already complete mount or a snapped replacement is not a drained round.
-
-## Composing with wrappers
-
-The shell is sugar over `useSmoothStream`, whose result is deliberately
-props-shaped — spread it into the base component or any wrapper:
-
-```tsx
-import { useSmoothStream } from '@ai-markdown/react';
-import MantineAIMarkdown from '@ai-markdown/react-mantine';
-
-function ChatMessage({ markdown, pending }: { markdown: string; pending: boolean }) {
-  const smooth = useSmoothStream({ content: markdown, streaming: pending });
-  return <MantineAIMarkdown {...smooth} />;
+export function PacedMessage({ markdown, producing }: { markdown: string; producing: boolean }) {
+  return (
+    <AIMarkdownSmoothStream content={markdown} streaming={producing} streamingCursor={AIMarkdownStreamingCursor} />
+  );
 }
 ```
 
-The result also carries a stable `flush()` for a "skip animation" affordance:
+**Vue**
 
-```tsx
-const { flush, ...props } = useSmoothStream({ content, streaming });
-return (
-  <>
-    {props.streaming && <button onClick={flush}>Skip</button>}
-    <AIMarkdown {...props} />
-  </>
-);
+```vue
+<script setup lang="ts">
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+defineProps<{ markdown: string; producing: boolean }>();
+</script>
+
+<template>
+  <AIMarkdownSmoothStream :content="markdown" :streaming="producing" :streaming-cursor="AIMarkdownStreamingCursor" />
+</template>
 ```
 
-(Spreading without destructuring `flush` off is also fine — unknown props are
-ignored by the base components.) `flush()` keeps the grapheme discipline: while
-the stream is still open it reveals everything _confirmed_ and holds the
-trailing grapheme exactly as the animation would (a surrogate half or a
-growing emoji ZWJ sequence must never reach the parser); the next append or
-`streaming={false}` confirms it.
+**React + Mantine**
 
-## Multi-chunk documents: turn-taking
+Set up the Mantine providers and styles as shown in [Render Markdown](quick-start.md?framework=mantine#render-markdown).
 
-Inside `<AIMarkdownDocuments>`, chunks that share a `documentId` and smooth-stream
-coordinate automatically (since 2.2.0): chunks that mount with empty
-content reveal **in mount order** — chunk N finishes (source ended AND
-reveal drained) before chunk N+1 starts. The document reads as one
-typewriter with one cursor, even when the sources stream concurrently.
+```tsx
+import { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/react';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+
+export function PacedMessage({ markdown, producing }: { markdown: string; producing: boolean }) {
+  const { flush, ...smooth } = useSmoothStream({ content: markdown, streaming: producing });
+  return <MantineAIMarkdown {...smooth} streamingCursor={AIMarkdownStreamingCursor} />;
+}
+```
+
+<!-- /framework-tabs -->
+
+- Pass the complete text received so far, and keep `streaming` on until the source completes, fails or is stopped.
+- Use `AIMarkdown` for saved messages and for text that your SDK already releases word by word.
+
+<span id="build-a-custom-wrapper-with-a-live-getter"></span>
+<span id="in-vue"></span>
+
+## Complete example
+
+This component adds [syntax repair](incomplete-markdown.md), a cursor, and buttons for Stop and Show now. It uses the `useSmoothStream` hook, because the repair and the buttons depend on whether text is still appearing.
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import AIMarkdown, { AIMarkdownStreamingCursor, createRemendPreprocessor, useSmoothStream } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
+
+const REPAIR = [createRemendPreprocessor()];
+
+interface StreamingMessageProps {
+  markdown: string;
+  producing: boolean;
+  onStop: (visible: string) => void;
+}
+
+export function StreamingMessage({ markdown, producing, onStop }: StreamingMessageProps) {
+  const { flush, ...smooth } = useSmoothStream({ content: markdown, streaming: producing });
+  return (
+    <article aria-busy={smooth.streaming}>
+      <AIMarkdown
+        {...smooth}
+        contentPreprocessors={smooth.streaming ? REPAIR : undefined}
+        streamingCursor={AIMarkdownStreamingCursor}
+      />
+      {producing && (
+        <button type="button" onClick={() => onStop(smooth.content)}>
+          Stop
+        </button>
+      )}
+      {smooth.streaming && (
+        <button type="button" onClick={flush}>
+          Show now
+        </button>
+      )}
+    </article>
+  );
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown, { AIMarkdownStreamingCursor, createRemendPreprocessor, useSmoothStream } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+const REPAIR = [createRemendPreprocessor()];
+
+const props = defineProps<{ markdown: string; producing: boolean }>();
+const emit = defineEmits<{ stop: [visible: string] }>();
+const { content, streaming, flush } = useSmoothStream(() => ({
+  content: props.markdown,
+  streaming: props.producing,
+}));
+</script>
+
+<template>
+  <article :aria-busy="streaming">
+    <AIMarkdown
+      :content="content"
+      :streaming="streaming"
+      :content-preprocessors="streaming ? REPAIR : undefined"
+      :streaming-cursor="AIMarkdownStreamingCursor"
+    />
+    <button v-if="producing" type="button" @click="emit('stop', content)">Stop</button>
+    <button v-if="streaming" type="button" @click="flush">Show now</button>
+  </article>
+</template>
+```
+
+**React + Mantine**
+
+Set up the Mantine providers and styles as shown in [Render Markdown](quick-start.md?framework=mantine#render-markdown).
+
+```tsx
+import { AIMarkdownStreamingCursor, createRemendPreprocessor, useSmoothStream } from '@ai-markdown/react';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import '@ai-markdown/react-mantine/styles.css';
+
+const REPAIR = [createRemendPreprocessor()];
+
+interface StreamingMessageProps {
+  markdown: string;
+  producing: boolean;
+  onStop: (visible: string) => void;
+}
+
+export function StreamingMessage({ markdown, producing, onStop }: StreamingMessageProps) {
+  const { flush, ...smooth } = useSmoothStream({ content: markdown, streaming: producing });
+  return (
+    <article aria-busy={smooth.streaming}>
+      <MantineAIMarkdown
+        {...smooth}
+        contentPreprocessors={smooth.streaming ? REPAIR : undefined}
+        streamingCursor={AIMarkdownStreamingCursor}
+      />
+      {producing && (
+        <button type="button" onClick={() => onStop(smooth.content)}>
+          Stop
+        </button>
+      )}
+      {smooth.streaming && (
+        <button type="button" onClick={flush}>
+          Show now
+        </button>
+      )}
+    </article>
+  );
+}
+```
+
+<!-- /framework-tabs -->
+
+`streaming` returned by the hook stays `true` until the last text is visible, so repair and the cursor stay on until then.
+
+<span id="how-pacing-works"></span>
+<span id="set-the-pace"></span>
+
+## Pacing presets
+
+Choose a preset with `smoothPacing`. It can change during a stream.
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdownSmoothStream content={markdown} streaming={producing} smoothPacing="responsive" />
+```
+
+**Vue**
+
+```vue
+<AIMarkdownSmoothStream :content="markdown" :streaming="producing" smooth-pacing="responsive" />
+```
+
+<!-- /framework-tabs -->
+
+| Preset               | Buffer (in arrival intervals) | Maximum scheduling window | Use it for                   |
+| -------------------- | ----------------------------- | ------------------------- | ---------------------------- |
+| `balanced` (default) | About 1                       | 2.5 s                     | Most messages                |
+| `smooth`             | About 1.7                     | 3.5 s                     | Pieces that arrive far apart |
+| `responsive`         | About 0.45                    | 0.8 s                     | Staying close to the source  |
+
+- The controller measures the gaps between recent arrivals and adapts after two slower ones.
+- These times are scheduling targets. The final character waits for more text or the end of the stream.
+- If the gap between pieces exceeds the window, the text pauses. Send smaller pieces more often.
+- A background tab or a busy main thread can delay a frame. The next frame catches up.
+
+## Stop, show now or replace
+
+To stop, abort your request and set `producing` to `false`. Then choose what happens to received text that is not visible yet:
+
+| Result                | What to do                                                     |
+| --------------------- | -------------------------------------------------------------- |
+| It finishes appearing | Nothing more                                                   |
+| It appears at once    | Call `flush()` after the hook has processed `streaming: false` |
+| It is dropped         | Replace your text with the `content` returned by the hook      |
+
+The [complete example](#complete-example) passes the visible text to `onStop` or `@stop`. This handler drops the rest. To keep it, remove the line that uses `visible`.
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+function stop(visible: string) {
+  request.abort();
+  setProducing(false);
+  setMarkdown(visible);
+}
+
+<StreamingMessage markdown={markdown} producing={producing} onStop={stop} />;
+```
+
+**Vue**
+
+```ts
+function stop(visible: string) {
+  request.abort();
+  producing.value = false;
+  markdown.value = visible;
+}
+```
+
+```vue
+<StreamingMessage :markdown="markdown" :producing="producing" @stop="stop" />
+```
+
+<!-- /framework-tabs -->
+
+`flush()` does not stop the request. While the source is open, it holds back the final character, which may be part of an emoji. To show everything on Stop, wait for `StreamingMessage` to process the change to `producing` before calling `flush()`.
+
+- **React** - record the click in a ref. In a `useEffect` declared after `useSmoothStream`, check the ref when `producing` becomes `false`. If set, clear it and call `flush()`.
+- **Vue** - have the parent set `producing` to `false` synchronously in `@stop`. In the child, emit the event, then `await nextTick()` before calling `flush()`.
+
+<span id="know-when-all-text-is-visible"></span>
+
+## Completion callback
+
+If there is text left to reveal when the source ends, `onSmoothDrained` runs once just before the last characters are added to the page. Before scrolling or measuring, wait for the next frame with `requestAnimationFrame` in React or for the update with `nextTick` in Vue.
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { useRef } from 'react';
+import { AIMarkdownSmoothStream } from '@ai-markdown/react';
+
+export function ScrollingMessage({ markdown, producing }: { markdown: string; producing: boolean }) {
+  const end = useRef<HTMLDivElement>(null);
+  const scrollToEnd = () => requestAnimationFrame(() => end.current?.scrollIntoView({ block: 'end' }));
+  return (
+    <>
+      <AIMarkdownSmoothStream content={markdown} streaming={producing} onSmoothDrained={scrollToEnd} />
+      <div ref={end} />
+    </>
+  );
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import { nextTick, useTemplateRef } from 'vue';
+import { AIMarkdownSmoothStream } from '@ai-markdown/vue';
+
+defineProps<{ markdown: string; producing: boolean }>();
+const end = useTemplateRef<HTMLElement>('end');
+const scrollToEnd = () => nextTick(() => end.value?.scrollIntoView({ block: 'end' }));
+</script>
+
+<template>
+  <AIMarkdownSmoothStream :content="markdown" :streaming="producing" @smooth-drained="scrollToEnd" />
+  <div ref="end" />
+</template>
+```
+
+<!-- /framework-tabs -->
+
+- The hooks and composables call it `onDrained`.
+- Empty messages, text present at mount and replacements shown immediately do not trigger the callback.
+- If you replace text while a section waits in the queue, its turn starts from an empty string. The callback still runs when the final version finishes appearing, provided there was text to reveal.
+- Any remaining text you keep after Stop or an error also triggers the callback when it finishes appearing. Check the request status for success.
+
+<span id="the-streaming-prop-shifts-one-step"></span>
+<span id="when-the-source-has-finished-but-text-is-still-appearing"></span>
+
+### Completion state
+
+| Moment                             | Your `streaming`  | Renderer `streaming` | Suitable actions                                                           |
+| ---------------------------------- | ----------------- | -------------------- | -------------------------------------------------------------------------- |
+| Section waiting in the queue       | `true` or `false` | `false`              | Keep focus where it is. No visible text or cursor. `flush()` has no effect |
+| Source ended, text still appearing | `false`           | `true`               | Save the message, allow a new request                                      |
+| All text is visible                | `false`           | `false`              | Show message actions, move focus                                           |
+
+- For a nonempty message, check that the source has ended and that the hook’s `content` matches all text received. For an empty result, check the request status.
+- The [streaming cursor](streaming-cursor.md) and `useAIMarkdownState().streaming` follow the renderer value.
+- The finishing window is based on 320 ms for `smooth`, 240 ms for `balanced` and 150 ms for `responsive`. The controller targets one to three times that duration. Actual timing depends on frame scheduling.
+- Hiding the component with React `<Activity>` or Vue `<KeepAlive>` pauses the text until it is shown again.
+
+<span id="finish-replace-and-unmount"></span>
+<span id="choose-the-lifecycle-deliberately"></span>
+<span id="what-animates-and-what-appears-at-once"></span>
+
+## Reveal rules
+
+| Change                                               | Display                                                             | Callback                      |
+| ---------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------- |
+| Mount with text                                      | All of it at once                                                   | No                            |
+| Append while `streaming` is `true`                   | Revealed at pace. The last character waits for more text or the end | No                            |
+| `streaming` becomes `false` with text left to reveal | The rest appears at pace                                            | Once when it finishes         |
+| Replace or shorten `content` after the reveal starts | The new text as soon as the hook processes the update               | No                            |
+| Append after turning `streaming` back on             | Revealed from the current text                                      | Once when this round finishes |
+| Append while `streaming` stays `false`               | The new text at once                                                | No                            |
+
+- To animate a new message, mount it with an empty string.
+- To animate a regenerated message, render once with empty `content` before appending text. Unmounting cleans up the controller and subscriptions.
+- Without `Intl.Segmenter`, a joined emoji may appear in several steps.
+
+<span id="composing-with-wrappers"></span>
+<span id="use-the-hook-with-mantine-or-your-own-wrapper"></span>
+
+## Custom components
+
+`useSmoothStream` returns the visible `content`, `streaming` and `flush` for a component of your own. Keep your complete text for copying and saving.
+
+In Vue, read the latest props with a getter as in the [complete example](smooth-streaming.md?framework=vue#complete-example). Copying props into a plain object captures only the initial values. Read the returned computed refs `content` and `streaming` with `.value` in script.
+
+<span id="multi-chunk-documents-turn-taking"></span>
+
+## Reveal sections in order
+
+In [split rendering](documents-and-references.md), smooth sections with the same `documentId` appear one after another:
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 <AIMarkdownDocuments>
@@ -149,185 +377,33 @@ typewriter with one cursor, even when the sources stream concurrently.
 </AIMarkdownDocuments>
 ```
 
-For custom wrappers, `useDocumentSmoothStream` is the hook behind the
-shell — `useSmoothStream` plus the gate, same props-shaped result:
+**Vue**
 
-```tsx
-const smooth = useDocumentSmoothStream({ documentId: id, content, streaming });
-return <MantineAIMarkdown {...smooth} documentId={id} />;
+```vue
+<AIMarkdownDocuments>
+  <AIMarkdownSmoothStream :document-id="id" :content="a" :streaming="aLive" />
+  <AIMarkdownSmoothStream :document-id="id" :content="b" :streaming="bLive" />
+</AIMarkdownDocuments>
 ```
 
-Behavior notes:
+<!-- /framework-tabs -->
 
-- **Only empty-content mounts queue.** A chunk that mounts with text
-  already present (hydration, virtualized scroll-back, mid-stream remount)
-  renders instantly — the mount snap — and never blanks out or replays. It
-  still holds its queue slot: later empty-mounted chunks wait for it.
-- **A gated chunk renders nothing** (no text, no cursor) until its turn;
-  its backlog then plays out through the normal drain law — a paced drain whose target duration lies between `drainMs` and `3 × drainMs`, subject to frame scheduling. `drainMs` alone is not its maximum duration.
-- **Completion is sticky.** A finished chunk that streams again (tool-call
-  round 2) does not re-gate successors that already started — hiding
-  visible text is worse than the brief overlap you get instead.
-- **Unmounting releases.** A chunk removed from the tree (virtualized away)
-  leaves the queue; successors don't wait for it.
-- **Different `documentId`s are independent queues** — two documents
-  streaming at once each get their own typewriter. Cross-document
-  serialization is intentionally not a thing.
-- Opt out per chunk with `smoothCoordination={false}` on the shell (or use
-  plain `useSmoothStream` / omit `documentId` on the hook), or wholesale
-  with `smoothTurnTaking={false}` on `<AIMarkdownDocuments>`. Flipping
-  either off on a chunk that is currently gated releases it immediately —
-  and if its source has already ended, the accumulated text appears in one
-  frame (a snap, not an animation). That flash is the intended degradation:
-  with coordination off there is no queue left to pace against.
+A section takes its turn when all earlier sections have ended and are fully visible. Sections join in mount order, except that Vue uses DOM order for sections mounted or activated in the same batch. [`documentIndex`](documents-and-references.md#reorder-and-remove-sections) does not change the queue.
 
-## Outside React
+- Mount later sections with empty `content`. A section that mounts with text shows it at once. See [events to sections](documents-and-references.md#from-events-to-sections) for the data handling.
+- Set both `streaming` and `smoothWaiting` to `false` when a section finishes, stops or fails. Otherwise later sections stay hidden.
+- Each `documentId` has its own queue. Tool cards and plain `AIMarkdown` sections are not part of it.
+- Later sections stop waiting for a removed section. A finished section that resumes does not block them again. Use a new `key` to queue a new message.
 
-The pacing core is `createSmoothStreamController` — a plain object with no
-React (or DOM) dependency, exported for non-React hosts and future framework
-bindings:
+<span id="empty-chunks-awaiting-their-first-input"></span>
 
-```ts
-import { createSmoothStreamController } from '@ai-markdown/react';
+### Empty sections
 
-const controller = createSmoothStreamController({ pacing: 'balanced' });
-controller.update(''); // Initialize empty if the first append should animate.
-const unsubscribe = controller.subscribe(() => render(controller.getVisible()));
-render(controller.getVisible()); // subscribe does not emit the initial snapshot.
-socket.on('token', (accumulated) => controller.update(accumulated));
-socket.on('done', () => controller.finish());
-// On host teardown: remove socket listeners, unsubscribe(), controller.dispose().
-```
+By default, an empty section with `streaming` off counts as finished. Set `smoothWaiting` to `true` from mount while waiting for the first piece. Clear it when text starts arriving or if the request ends, stops or fails without returning text.
 
-Contract highlights (full JSDoc on the export):
+<!-- framework-tabs -->
 
-- `update(source)` takes the **full accumulated string**, not a delta —
-  idempotent, replay-safe (StrictMode), and framework-neutral. An
-  append-extension animates; anything else — including the first call —
-  snaps instantly.
-- `finish()` is **not terminal**: `update()` afterwards resumes animation.
-  Multi-round flows (stream → tool call → stream) keep one controller.
-- `snap(source)` / `flush()` jump without animation; `dispose()` cancels the
-  scheduled frame.
-
-## API reference
-
-### `<AIMarkdownSmoothStream>` extra props
-
-| Prop                 | Type                                     | Default      | Description                                                                                  |
-| -------------------- | ---------------------------------------- | ------------ | -------------------------------------------------------------------------------------------- |
-| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | Latency-vs-smoothness preset (see the table above); read live                                |
-| `onSmoothDrained`    | `() => void`                             | —            | Fires when the post-stream drain completes — once per completed backlog round                |
-| `smoothWaiting`      | `boolean`                                | `false`      | Reserve an empty chunk's queue slot while awaiting input; clear on start or empty completion |
-| `smoothCoordination` | `boolean`                                | `true`       | Document turn-taking for this chunk; `false` = reveal independently                          |
-
-All other props are forwarded to `<AIMarkdown>` untouched. The wrapper-side
-switch is `smoothTurnTaking` on `<AIMarkdownDocuments>` (default `true`).
-
-### `useSmoothStream(options)`
-
-Import the hook and `UseSmoothStreamOptions` / `UseSmoothStreamResult` types from `@ai-markdown/react`. Call the hook in a React component or custom hook.
-
-| Option      | Type                                   | Default and behavior                                                                                    |
-| ----------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `content`   | `string`                               | Required complete accumulated source                                                                    |
-| `streaming` | `boolean`                              | `false`; reports whether the producer is active                                                         |
-| `pacing`    | `SmoothStreamPacing`                   | `balanced`; updates live without replacing the controller                                               |
-| `onDrained` | `() => void`                           | Omitted; called once when a real backlog finishes, not for an initial/static snap or source replacement |
-| `now`       | `() => number`                         | Engine clock; advanced test seam, captured when the hook constructs its controller                      |
-| `schedule`  | `(callback: () => void) => () => void` | Engine frame scheduler; advanced test seam, captured at construction                                    |
-
-The result is `{ content: string, streaming: boolean, flush: () => void }`. `content` is the visible prefix; `streaming` is true while the producer is active or text remains to reveal. `flush` has stable identity and reveals available text immediately, subject to live grapheme hold-back. It does not stop the producer.
-
-Initial and server content is complete. Effects feed later input to the retained controller; unmount disposes it and unsubscribes. Callback identity changes are safe: the next committed effect updates `onDrained`. An injected scheduler must invoke its callback asynchronously and return a cancellation function; changing `now` or `schedule` on later renders does not replace the controller.
-
-### `useDocumentSmoothStream(options)`
-
-Everything `useSmoothStream` takes plus `documentId` and optional `waiting` (the hook equivalent of `smoothWaiting`, default `false`). With a `documentId`
-and an `<AIMarkdownDocuments>` ancestor it joins that document's
-turn-taking queue; without either it behaves exactly like
-`useSmoothStream`. The `documentId` must match the one the rendered
-component receives and must not change while mounted. While gated, the
-returned `flush()` is a no-op (there is nothing playing yet), and
-`onDrained` fires only after the chunk's turn — potentially long after its
-source stream ended.
-
-### Advanced numeric control
-
-`createSmoothStreamController(options)` accepts, besides `pacing`, every
-field of `SmoothStreamPacingParams` as a per-field override on top of the
-chosen preset: `bufferFactor`, `correctionTauMs`, `minCharsPerSecond`,
-`drainMs`, and `maxLagMs`. (`emaTauMs` is still accepted but deprecated
-and read by nothing since the v2.10 deadline-law redesign.) The preset
-bundles themselves are exported as `SMOOTH_STREAM_PACING_PRESETS`. All
-numbers are sanitized — NaN or Infinity (e.g. `parseInt` of a missing
-setting) falls back to the preset value instead of poisoning the control
-law. `drainMs` is consumed when the stream ends (the deadline is stamped
-at that moment), so changing it affects the next drain, not one already in
-progress.
-
-## Behavior details
-
-- **Mount snaps.** The first content a controller sees renders in full,
-  immediately. This is what makes SSR hydration match (the server renders
-  the full text) and keeps virtualized chat lists from replaying the
-  typewriter every time a message scrolls back into view. Only content that
-  _arrives after mount_ animates. A visible chunk displays static appends in full when `streaming` stays `false`, even during a previous stream’s drain.
-- **Regeneration snaps.** A `content` value that isn't an append-extension
-  of the previous one (user hit "regenerate", an edit rewrote the message)
-  renders instantly — replacement is not a stream. It also does not fire
-  `onSmoothDrained`: the replaced message was aborted, not completed.
-- **Replacement applies one commit late.** The controller syncs to props in
-  an effect, so the render that delivers a replaced `content` still shows
-  the previous text for that single commit before snapping. Streaming appends don't
-  exhibit this (the paced prefix is by definition behind the source); it
-  only matters if you interleave regeneration with same-frame screenshots
-  or DOM assertions.
-- **Stall behavior.** If the source stalls mid-stream, the reveal walks
-  its remaining backlog to the current deadline and then waits; the pause
-  lands in the far tail of the gap window, where the interval quantile
-  ignores it, so pacing resumes at the pre-stall rhythm instead of
-  adapting to the silence. The built-in cursor's stall indicator takes
-  over from there, exactly as without smoothing.
-- **A sudden oversized chunk reveals fast.** The single-frame reveal
-  scales with the burst's size: a fine-grained stream hit by one huge
-  flush (a proxy dumping its backlog on reconnect) pours that chunk over
-  the stream's short horizon rather than stretching it out — the deadline
-  law keeps its promise to stay current. Steady streams of any coarseness
-  never exhibit this; it is a one-frame event on a pathological delivery.
-- **`onSmoothDrained` fires at end-of-stream, once per completed backlog round.** The
-  held-back trailing grapheme keeps the reveal one step short of the source
-  for as long as the stream is live, so mid-stream catch-ups (during source
-  stalls) do _not_ fire it — only the post-`finish` drain does. In a
-  multi-round flow (stream → tool call → stream), each round's drain fires
-  it once. Under turn-taking a gated chunk drains only after its turn, so
-  the callback can fire long after the source ended — and a regeneration
-  that happened entirely while gated is invisible to the reveal (it only
-  ever saw empty → final), so that drain DOES fire it, unlike a visible
-  regeneration.
-
-## Footguns
-
-### Forgetting to flip `streaming` to `false`
-
-The end-of-stream signal does real work here: it confirms the held-back
-final grapheme and starts the timed drain. If `streaming` stays `true`
-forever, the last grapheme of the message never reveals and the returned
-`streaming` never settles (so the cursor never unmounts). Under
-turn-taking the failure escalates: every later chunk in the document stays
-gated behind the stuck one and **never appears at all** — which reads as
-data loss, not as a cosmetic lingering cursor. A dev-build warning fires
-when a chunk stays gated behind a predecessor that shows no reveal
-progress for ~10 s; in production, wire `streaming` to the actual
-completion event of your transport, not to a heuristic.
-
-### Empty chunks awaiting their first input
-
-An empty chunk with `streaming={false}` is a completed empty result and
-releases its turn. If you mount placeholders before starting a request, set
-`smoothWaiting={true}` (or `waiting: true` on `useDocumentSmoothStream`) from
-that first mount. This holds the queue slot without activating a cursor.
-Clear waiting when input starts, or when the request completes with no text:
+**React**
 
 ```tsx
 <AIMarkdownSmoothStream
@@ -338,105 +414,354 @@ Clear waiting when input starts, or when the request completes with no text:
 />
 ```
 
-Waiting only delays queue completion; it does not gate incoming content or
-suppress an explicitly active `streaming` flag. It has no effect without
-coordination. Completion remains sticky: setting waiting after a chunk has
-already completed does not reopen its slot. For a new independently queued
-message, mount a new keyed chunk. Keep the actively revealing chunk mounted.
+**Vue**
 
-### Chunks inserted out of mount order
+```vue
+<AIMarkdownSmoothStream
+  document-id="answer"
+  :content="text"
+  :streaming="status === 'streaming'"
+  :smooth-waiting="status === 'waiting'"
+/>
+```
 
-The turn-taking queue is mount-ordered. The reference registry separately
-supports `documentIndex` ordering; that prop does not reorder smooth turns. A chunk mounted mid-conversation
-(regenerating an earlier message, inserting at the top of a list) lands at
-the END of the queue and waits for every existing chunk, including ones
-visually below it: the symptom is a hole in the middle of the
-conversation. Put `smoothCoordination={false}` on chunks you insert out of
-order (they reveal independently and don't block anyone).
+<!-- /framework-tabs -->
 
-### `documentId` written twice on the manual path
+### Independent sections
 
-With `useDocumentSmoothStream` you pass `documentId` to the hook AND to
-the rendered component, and the hook cannot cross-check them. If they
-drift apart, nothing crashes — the chunk silently stops coordinating (or
-coordinates under the wrong document). The shell doesn't have this
-problem; it wires its own prop through.
+Set `smoothCoordination` to `false` to take one section out of the queue:
 
-### Recycling the actively-streaming chunk in a virtualized list
+<!-- framework-tabs -->
 
-Scroll-back itself is safe: a remounted chunk with accumulated text snaps
-instantly and continues (no replay, no blanking). But unmounting the chunk
-that is _currently revealing_ releases its successors (by design — a
-gone chunk must not deadlock the queue), so scrolling back shows its tail
-and the successor animating together briefly. If your list virtualizes,
-pin the actively-streaming item so it isn't recycled.
+**React**
 
-### Registry fanout with many sibling chunks
+```tsx
+<AIMarkdownSmoothStream documentId={id} content={note} streaming={noteLive} smoothCoordination={false} />
+```
 
-Coordinated (cross-chunk) mode runs a definition scan over the chunk's
-source on every content change. The scan is append-aware and incremental
-in both directions — link/task lists ride a signature probe without
-parsing at all, and while a genuine def block streams (a citation footer)
-only the live tail is reparsed (measured ~0.8 ms/append on a 12k-char
-chunk, down from a ~30 ms full reparse). What remains at per-frame reveal
-rates is the coordination fanout itself: a chunk revealing a def body
-bumps the shared registry version each frame and notifies subscribers.
-Reference placeholders now select only their own destination or numbering,
-so unrelated changes do not rerender those placeholders; parent renderers
-and aggregate footnotes still observe registry-wide changes. Registry
-queries share a lazy ordered index per version.
-Turn-taking already gives you the single-typewriter shape, and gated
-chunks contribute nothing while they wait; if you still see fanout cost
-with very many mounted siblings, smoothing the message _before_ it enters
-coordinated chunking (one paced stream, split downstream) remains the
-way to reduce independent pacing controllers. Splitting the paced result into coordinated renderers still produces contribution updates and registry fanout; a single standalone renderer avoids coordination entirely. Standalone usage has none of this — the scan
-only runs in coordinated mode.
+**Vue**
 
-### Disabling block-memo while smoothing
+```vue
+<AIMarkdownSmoothStream :document-id="id" :content="note" :streaming="noteLive" :smooth-coordination="false" />
+```
 
-`blockMemo={false}` also disables incremental parsing, so the per-frame
-reveal degrades into a per-frame **full document reparse** — the one
-combination where smoothing is genuinely expensive. Leave block-memo on
-(the default) when smoothing is enabled.
+<!-- /framework-tabs -->
 
-### Stacking a second pacing layer
+To turn the queue off for all sections, set `smoothTurnTaking` to `false` on `AIMarkdownDocuments`. In a Vue template, write `:smooth-turn-taking="false"`. Turning off coordination shows all the text of a waiting section at once if its source has already ended.
 
-If your transport already throttles or "types" the text (some SDK helpers
-do word-by-word reveal), feeding that output into the smooth shell double-
-paces the stream: two catch-up controllers fight, and the reveal turns
-rubber-bandy. Feed the rawest accumulated string you have and let one layer
-own the cadence.
+<span id="documentid-written-twice-on-the-manual-path"></span>
 
-### Reduced-motion users
+### Sections in your own component
 
-A typewriter reveal is motion. The library doesn't auto-disable it (the
-paced string is ordinary content — there's no CSS to gate), so honor
-`prefers-reduced-motion` yourself where it matters: render plain
-`<AIMarkdown>` instead of the smooth shell (or don't route through
-`useSmoothStream`) when
-`matchMedia('(prefers-reduced-motion: reduce)').matches` — the shell
-always paces; omitting `smoothPacing` just means the default preset.
+`useDocumentSmoothStream` puts your own component in the queue. This one also adds [syntax repair](incomplete-markdown.md), a cursor and a Show now button. It works with sources that deliver several sections at once, such as [`useChat`](chat.md#smooth-sections):
 
-### Asserting on wall-clock timing in tests
+<!-- framework-tabs -->
 
-Pacing is deadline-based over an injectable clock. In unit tests, inject
-`now`/`schedule` (the hook accepts both as internal seams; the controller
-takes them in options) and advance time manually — racing real timers
-against assertions is exactly the flake the seams exist to prevent.
+**React**
 
-## Choose the lifecycle deliberately
+```tsx
+// TextPart.tsx
+import { useEffect, useState } from 'react';
+import AIMarkdown, {
+  AIMarkdownStreamingCursor,
+  createRemendPreprocessor,
+  useDocumentSmoothStream,
+} from '@ai-markdown/react';
 
-| Input transition                  | Visible behavior                                       | Completion callback                                        |
-| --------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- |
-| Mount with existing text          | Show all text immediately, including its tail          | No callback for the initial snapshot                       |
-| Append while streaming            | Reveal confirmed graphemes toward the current deadline | No callback merely for catching up mid-stream              |
-| End with a pending reveal         | Confirm the trailing grapheme and drain                | Once when that backlog round completes                     |
-| Replace or shorten visible source | Snap after the synchronization effect                  | Replacement does not report the abandoned round as drained |
-| Append after an earlier finish    | Resume the same controller                             | A later backlog round can complete again                   |
-| Flush an open stream              | Reveal the confirmed prefix; retain the uncertain tail | Does not declare the source finished                       |
+const REPAIR = [createRemendPreprocessor()];
 
-The preset drain bases are 320 ms (`smooth`), 240 ms (`balanced`), and 150 ms (`responsive`). The finishing window may be up to three times that base. These are controller time targets, not frame-rate or network-service guarantees.
+interface TextPartProps {
+  documentId: string;
+  text: string;
+  live: boolean; // the message arrived after the page was opened
+  streaming: boolean; // this part still receives text
+}
 
-If product behavior depends on completion, distinguish the source's done event from the reveal's drained callback. Persisting the answer can follow source completion; scrolling to the final visible text can follow reveal completion. Do not use `onSmoothDrained` as the sole success signal for empty responses, initial static text, replacements, or transport failures.
+export function TextPart({ documentId, text, live, streaming }: TextPartProps) {
+  // A live section mounts empty and joins the queue. A saved one shows its text at once.
+  const [ready, setReady] = useState(!live);
+  useEffect(() => setReady(true), []);
 
-Source: [controller](../../../../packages/engine/src/components/smoothStream/controller.ts), [React hook](../../../../packages/react/src/components/smoothStream/useSmoothStream.ts), and [document-aware hook](../../../../packages/react/src/components/smoothStream/useDocumentSmoothStream.ts).
+  const { flush, ...smooth } = useDocumentSmoothStream({
+    documentId,
+    content: ready ? text : '',
+    streaming: streaming || !ready,
+  });
+
+  return (
+    <>
+      <AIMarkdown
+        {...smooth}
+        documentId={documentId}
+        contentPreprocessors={smooth.streaming ? REPAIR : undefined}
+        streamingCursor={AIMarkdownStreamingCursor}
+      />
+      {smooth.streaming && smooth.content && (
+        <button type="button" onClick={flush}>
+          Show now
+        </button>
+      )}
+    </>
+  );
+}
+```
+
+**Vue**
+
+```vue
+<!-- TextPart.vue -->
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import AIMarkdown, {
+  AIMarkdownStreamingCursor,
+  createRemendPreprocessor,
+  useDocumentSmoothStream,
+} from '@ai-markdown/vue';
+
+const REPAIR = [createRemendPreprocessor()];
+
+const props = defineProps<{
+  documentId: string;
+  text: string;
+  live: boolean; // the message arrived after the page was opened
+  streaming: boolean; // this part still receives text
+}>();
+
+// A live section mounts empty and joins the queue. A saved one shows its text at once.
+const ready = ref(!props.live);
+onMounted(() => (ready.value = true));
+
+const { content, streaming, flush } = useDocumentSmoothStream(() => ({
+  documentId: props.documentId,
+  content: ready.value ? props.text : '',
+  streaming: props.streaming || !ready.value,
+}));
+</script>
+
+<template>
+  <AIMarkdown
+    :content="content"
+    :document-id="documentId"
+    :streaming="streaming"
+    :content-preprocessors="streaming ? REPAIR : undefined"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+  />
+  <button v-if="streaming && content" type="button" @click="flush">Show now</button>
+</template>
+```
+
+<!-- /framework-tabs -->
+
+- Pass the same nonempty `documentId` to the hook and the renderer. Remount with a new `key` when switching documents. With Mantine, render `MantineAIMarkdown` instead of `AIMarkdown`.
+- `content` stays empty while earlier sections are appearing, and `flush` has no effect during that time. The button is therefore hidden.
+
+## API reference
+
+Vue templates use the kebab-case names, such as `smooth-pacing`, and the `@smooth-drained` event. For all Vue types, see the [Vue reference](../reference/vue.md#composable-reference).
+
+<span id="aimarkdownsmoothstream-extra-props"></span>
+
+### `<AIMarkdownSmoothStream>` props
+
+It accepts all `AIMarkdown` props and:
+
+| Prop                 | Type                                     | Default      | Description                                                                        |
+| -------------------- | ---------------------------------------- | ------------ | ---------------------------------------------------------------------------------- |
+| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | Pacing preset                                                                      |
+| `onSmoothDrained`    | `() => void`                             | —            | Runs once per completed reveal, before the last DOM update                         |
+| `smoothWaiting`      | `boolean`                                | `false`      | [Reserves a turn](#empty-sections) until input starts or an empty result completes |
+| `smoothCoordination` | `boolean`                                | `true`       | Takes turns with other sections of the document                                    |
+
+### `useSmoothStream(options)`
+
+| Option      | Type                                   | Default      | Description                                                                           |
+| ----------- | -------------------------------------- | ------------ | ------------------------------------------------------------------------------------- |
+| `content`   | `string`                               | Required     | The complete text received so far                                                     |
+| `streaming` | `boolean`                              | `false`      | Whether the source is still active                                                    |
+| `pacing`    | `SmoothStreamPacing`                   | `'balanced'` | Pacing preset                                                                         |
+| `onDrained` | `() => void`                           | —            | Same as `onSmoothDrained`                                                             |
+| `now`       | `() => number`                         | —            | Clock for tests                                                                       |
+| `schedule`  | `(callback: () => void) => () => void` | —            | Frame scheduler for tests. It calls back asynchronously and returns a cancel function |
+
+`now` and `schedule` are read once, when the hook first runs.
+
+<!-- framework-tabs -->
+
+**React**
+
+```ts
+interface UseSmoothStreamResult {
+  content: string;
+  streaming: boolean;
+  flush: () => void;
+}
+```
+
+**Vue**
+
+Pass the options as a getter. The composable returns refs:
+
+```ts
+import type { ComputedRef } from 'vue';
+
+interface UseSmoothStreamResult {
+  content: ComputedRef<string>;
+  streaming: ComputedRef<boolean>;
+  flush: () => void;
+}
+```
+
+<!-- /framework-tabs -->
+
+### `useDocumentSmoothStream(options)`
+
+Accepts the same options and:
+
+| Option       | Type      | Description                                                            |
+| ------------ | --------- | ---------------------------------------------------------------------- |
+| `documentId` | `string`  | The queue to join. Without it, the hook behaves like `useSmoothStream` |
+| `waiting`    | `boolean` | Same as `smoothWaiting`                                                |
+
+Turns require a nonempty `documentId` inside `AIMarkdownDocuments`. While waiting for earlier sections, `content` is empty, `streaming` is `false` and `flush()` does nothing. See [Completion callback](#completion-callback) for timing.
+
+<span id="outside-react"></span>
+
+### `createSmoothStreamController(options)`
+
+The controller behind the hooks works without a framework or DOM. Import it from `@ai-markdown/react` or `@ai-markdown/vue` if you already use that package. For the standalone import below, run `pnpm add @ai-markdown/engine katex`.
+
+```ts
+import { createSmoothStreamController } from '@ai-markdown/engine';
+
+const controller = createSmoothStreamController({ pacing: 'balanced' });
+controller.update(''); // Initialize empty if the first append should animate.
+const unsubscribe = controller.subscribe(() => render(controller.getVisible()));
+render(controller.getVisible()); // subscribe does not emit the initial snapshot.
+socket.on('token', (accumulated) => controller.update(accumulated));
+socket.on('done', () => controller.finish());
+// On host teardown: remove socket listeners, unsubscribe(), controller.dispose().
+```
+
+| Member                | Description                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| `update(source)`      | Sets the complete text. The first call and any change other than an append show at once           |
+| `finish()`            | Confirms the final character and starts the drain. A later append with `update` resumes streaming |
+| `snap(source)`        | Shows `source` at once                                                                            |
+| `flush()`             | Shows confirmed text. Call `finish()` first to include the final character                        |
+| `subscribe(listener)` | Runs on every visible change. Returns an unsubscribe function                                     |
+| `getVisible()`        | Returns the visible text                                                                          |
+| `isDrained()`         | Whether all text is visible                                                                       |
+| `dispose()`           | Cancels the pending frame and removes subscribers                                                 |
+
+<span id="advanced-numeric-control"></span>
+
+#### Numeric options
+
+The controller also accepts `bufferFactor`, `correctionTauMs`, `minCharsPerSecond`, `drainMs` and `maxLagMs`. They override the preset. `SMOOTH_STREAM_PACING_PRESETS` contains the preset values. `emaTauMs` is deprecated and has no effect.
+
+<span id="why-this-composes-well-here"></span>
+<span id="rendering-cost"></span>
+<span id="registry-fanout-with-many-sibling-chunks"></span>
+<span id="disabling-block-memo-while-smoothing"></span>
+
+## Performance
+
+- The text can update on every animation frame, more often than the network does.
+- Keep `blockMemo` and `incrementalParse` on. Both are defaults. Without `blockMemo`, every frame parses the whole message.
+- Many sections that share references update together. Use fewer sections if this shows up in a [profile](rendering-and-performance.md).
+
+<span id="behavior-details"></span>
+<span id="footguns"></span>
+<span id="fix-common-problems"></span>
+
+## FAQ
+
+<span id="the-last-character-or-the-cursor-never-settles"></span>
+<span id="forgetting-to-flip-streaming-to-false"></span>
+
+### The last character is missing or the cursor stays
+
+`streaming` is still `true`. Set it to `false` on completion, errors and stop.
+
+<span id="chunks-inserted-out-of-mount-order"></span>
+
+### An inserted section stays hidden
+
+Check that earlier sections have cleared both `streaming` and [`smoothWaiting`](#empty-sections) on completion. A section inserted later joins the end of the queue. Set its `smoothCoordination` to `false` to show it independently.
+
+<span id="recycling-the-actively-streaming-chunk-in-a-virtualized-list"></span>
+
+### Two sections appear at the same time in a virtualized list
+
+The section being revealed was unmounted, which released the next one. Keep the active section mounted.
+
+<span id="stacking-a-second-pacing-layer"></span>
+
+### Uneven pace
+
+Other code, such as your SDK, already smooths the text. Pass the text as it arrives from the network.
+
+<span id="reduced-motion-users"></span>
+
+### Reduced motion
+
+The library does not turn pacing off for `prefers-reduced-motion`. Use the plain component for these users:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { useSyncExternalStore } from 'react';
+import AIMarkdown, { AIMarkdownSmoothStream, type AIMarkdownProps } from '@ai-markdown/react';
+
+const QUERY = '(prefers-reduced-motion: reduce)';
+
+function subscribe(notify: () => void) {
+  const media = window.matchMedia(QUERY);
+  media.addEventListener('change', notify);
+  return () => media.removeEventListener('change', notify);
+}
+
+export function MotionAwareMessage(props: AIMarkdownProps) {
+  const reduced = useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(QUERY).matches,
+    () => false
+  );
+  return reduced ? <AIMarkdown {...props} /> : <AIMarkdownSmoothStream {...props} />;
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import AIMarkdown, { AIMarkdownSmoothStream } from '@ai-markdown/vue';
+
+defineProps<{ content: string; streaming: boolean }>();
+const reduced = ref(false);
+let media: MediaQueryList | undefined;
+const update = () => (reduced.value = Boolean(media?.matches));
+
+onMounted(() => {
+  media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  media.addEventListener('change', update);
+  update();
+});
+onBeforeUnmount(() => media?.removeEventListener('change', update));
+</script>
+
+<template>
+  <component :is="reduced ? AIMarkdown : AIMarkdownSmoothStream" :content="content" :streaming="streaming" />
+</template>
+```
+
+<!-- /framework-tabs -->
+
+<span id="asserting-on-wall-clock-timing-in-tests"></span>
+
+### Control time in tests
+
+Pass `now` and `schedule` to the hook or controller, and advance time in the test.

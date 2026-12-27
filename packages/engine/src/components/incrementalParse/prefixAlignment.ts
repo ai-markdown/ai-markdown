@@ -1,6 +1,8 @@
 /** Wrap-slot ownership and seam reconstruction. Ambiguous layouts return null. */
 import type { Root as HastRoot, RootContent as HastContent } from 'hast';
-import type { Root as MdastRoot, RootContent as MdastContent } from 'mdast';
+import type { Html, Root as MdastRoot, RootContent as MdastContent } from 'mdast';
+import rehypeRaw from 'rehype-raw';
+import { VFile } from 'vfile';
 import {
   STRAY_SYNTHESIZED_END_TAG_RE,
   isSanitizeStrippedConstruct,
@@ -78,6 +80,29 @@ export interface AlignResume {
   sawContent: boolean;
 }
 
+/** A raw HTML wrapper can span several mdast children but produce just one
+ *  element. The slots of the children it encloses are already inside it, so
+ *  they are neither stripped siblings nor candidates for a position-less
+ *  math node. Returns the last visible child `node`, paired with
+ *  `visibles[pairIdx]`, encloses. */
+function lastEnclosed(visibles: readonly MdastContent[], pairIdx: number, node: HastContent): number {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (start === undefined || end === undefined) return pairIdx;
+  while (pairIdx + 1 < visibles.length) {
+    const span = visibles[pairIdx + 1].position;
+    if (
+      span?.start.offset === undefined ||
+      span.start.offset < start ||
+      span.end.offset === undefined ||
+      span.end.offset > end
+    )
+      break;
+    pairIdx++;
+  }
+  return pairIdx;
+}
+
 export function alignPrefixCut(
   prefixMdast: MdastContent[],
   cutRegion: HastContent[],
@@ -92,9 +117,8 @@ export function alignPrefixCut(
   let sepBuffer: HastContent[] = [];
   let pairIdx = resume ? resume.pairIdx : -1; // index into `visibles` of the child paired with the last content node
   let sawContent = resume ? resume.sawContent : false;
-  // Wrap separators MERGED into pushed trailing literals (every trailing
-  // '\n' on a literal is a merged separator — see the trailing-region
-  // note). They count toward the NEXT gap's run length: without the
+  // Wrap separators MERGED into pushed trailing literals. They count
+  // toward the NEXT gap's run length: without the
   // credit, separator runs after a literal UNDERCOUNT the stripped
   // children and the run-length rule mispairs position-less content
   // (seed-20260752: the KaTeX span paired with the stripped comment,
@@ -123,6 +147,9 @@ export function alignPrefixCut(
       // may sit between the outputs.
       if (sepBuffer.length !== 0) return null;
       out.push(node);
+      // This output can be the wrapper too: `x <details>` closed by a later
+      // block emits `<p>` first and the element that spans both second.
+      pairIdx = lastEnclosed(visibles, pairIdx, node);
       continue;
     }
     if (
@@ -150,8 +177,10 @@ export function alignPrefixCut(
       // whitespace-only). Serialized adjacent to its element output, so no
       // separator may intervene; the pairing cursor stays put.
       if (sepBuffer.length !== 0) return null;
+      const merged = paired?.type === 'html' ? mergedNewlines(paired, node.value) : undefined;
+      if (merged === undefined) return null;
       out.push(node);
-      literalCredit += countTrailingNewlines(node.value);
+      literalCredit += merged;
       continue;
     }
     // New pairing: the separator run before this node covers the gap from
@@ -211,24 +240,7 @@ export function alignPrefixCut(
     out.push(...sepBuffer, node);
     sepBuffer = [];
     literalCredit = 0; // merged separators consumed by this gap
-    pairIdx = nextIdx;
-    // A raw HTML wrapper can span several mdast children but produce
-    // just one element. Those slots are already inside this element,
-    // not stripped siblings or candidates for a positionless math node.
-    const end = node.position?.end.offset;
-    if (start !== undefined && end !== undefined) {
-      while (pairIdx + 1 < visibles.length) {
-        const span = visibles[pairIdx + 1].position;
-        if (
-          span?.start.offset === undefined ||
-          span.start.offset < start ||
-          span.end.offset === undefined ||
-          span.end.offset > end
-        )
-          break;
-        pairIdx++;
-      }
-    }
+    pairIdx = lastEnclosed(visibles, nextIdx, node);
     sawContent = true;
   }
 
@@ -251,11 +263,9 @@ export function alignPrefixCut(
   // '\n' — and the merge DROPS the text's source position (an unmerged
   // document-final literal keeps hast-util-raw's position; the same
   // literal followed by wrap-visible content comes out position-less,
-  // fuzz-verified both ways). The literal's intrinsic value never ends
-  // with '\n' (an html node's source ends at line content), so EVERY
-  // trailing '\n' on the cut node is a previous frame's merged artifact —
-  // seam separator, footer separator, or table hoist (which GROWS with the
-  // streaming tail and must never be carried forward). Shed them all, then
+  // fuzz-verified both ways). A dropped end tag may leave a real newline
+  // at the end of the literal. Shed only the previous frame's separators
+  // and table hoist identified against the raw block, then
   // re-merge (and re-drop the position) for the CURRENT tail's layout — the
   // join merges the tail's own leading text back in. Stripped children
   // after a trailing literal are out of model — bail to the full parse.
@@ -273,7 +283,7 @@ export function alignPrefixCut(
   // Interior-literal gate (seed-20260838): this branch models BLOCK-FINAL
   // literals — the ones the full parse merges with the seam separator
   // (position dropped). A POSITIONED literal whose source ends BEFORE its
-  // owner html node's end is an INTERIOR raw literal: a sanitize-stripped
+  // owner html node's end can be an INTERIOR raw literal: a sanitize-stripped
   // sibling (`</details>` text `<embed/>`) followed it at reparse time, so
   // the full parse keeps it verbatim — positioned, un-merged, with its own
   // separator. Route those to the plain-slot rebuild (and tell the join to
@@ -306,29 +316,31 @@ export function alignPrefixCut(
     // MINOR, echoing the first-fix regression lesson).
     return null;
   }
-  const interiorFinalLiteral =
-    lastIsLiteral && litEnd !== undefined && litOwnerEnd !== undefined && litEnd < litOwnerEnd;
+  let interiorFinalLiteral = false;
+  if (lastIsLiteral && litEnd !== undefined && litOwnerEnd !== undefined && litEnd < litOwnerEnd) {
+    // A stray end tag can consume source without emitting a sibling. If
+    // the raw block still ends in text, a following separator can merge
+    // with it even though its source position stops before the tag.
+    const owner = visibles[pairIdx];
+    const raw = owner.type === 'html' ? trailingLiteral(owner) : null;
+    if (!raw) interiorFinalLiteral = true;
+    else {
+      const start = owner.position?.start.offset;
+      const end = raw.position?.end.offset;
+      if (start === undefined || end === undefined || start + end !== litEnd || raw.value !== last.value) return null;
+    }
+  }
   if (lastIsLiteral && !interiorFinalLiteral) {
     // This bail is also the backstop for the cut loop's trailing-literal
     // break path (see the cross-reference note there): a frozen stripped
     // construct after the literal surfaces here as trailing gaps or a
     // leftover separator run. Do not loosen without restoring a remnant
     // check at the cut.
-    if (trailingGaps > 0 || sepBuffer.length > 0) return null;
-    const body = last.value.replace(/\n+$/, '');
-    if (last.position !== undefined && body !== last.value) {
-      // A positioned block-final literal never carries trailing newlines
-      // (its source ends at line content; merges drop the position) — a
-      // trailing '\n' here is out of model.
-      return null;
-    }
+    if (trailingGaps > 0 || sepBuffer.length > 0 || (last.position && literalCredit > 0)) return null;
+    const body = last.value.slice(0, last.value.length - literalCredit);
     if (seam > 0) {
       out[out.length - 1] = { type: 'text', value: `${body}\n` };
-    } else if (last.position !== undefined) {
-      // Positioned block-final literal fresh from a full-parse tree: its
-      // own position IS the source truth — keep the node verbatim (the
-      // trailing-'\n' guard above proved body === value).
-    } else {
+    } else if (last.position === undefined) {
       // Document-final literal (nothing wrap-visible follows): hast-util-raw
       // keeps its SOURCE position — [previous element's end, owner html
       // node's end]. A literal that got merged in an earlier frame lost its
@@ -338,6 +350,8 @@ export function alignPrefixCut(
       // same order a full parse resolves it in.)
       const prevEl = out.length >= 2 ? out[out.length - 2] : undefined;
       const owner = pairIdx >= 0 ? visibles[pairIdx] : undefined;
+      // A dropped suffix makes the block's end an invalid text position.
+      if (owner?.type !== 'html' || trailingLiteral(owner)?.position?.end.offset !== owner.value.length) return null;
       const start = prevEl?.type === 'element' ? prevEl.position?.end : undefined;
       const end = owner?.position?.end;
       if (!start || !end) return null;
@@ -567,19 +581,36 @@ function isSeparatorText(node: HastContent): boolean {
   return node.type === 'text' && node.position === undefined && node.value.trim() === '';
 }
 
+const parseRaw = rehypeRaw();
+type RawText = Extract<HastContent, { type: 'text' }>;
+const trailingLiterals = new WeakMap<Html, RawText | null>();
+/** Only the final raw node can merge with a following wrap separator.
+ *  Keep its untrimmed value and block-relative position before sanitize. */
+function trailingLiteral(block: Html): RawText | null {
+  let found = trailingLiterals.get(block);
+  if (found === undefined) {
+    const parsed = parseRaw({ type: 'root', children: [{ type: 'raw', value: block.value }] }, new VFile()) as HastRoot;
+    const last = parsed.children.at(-1);
+    found = last?.type === 'text' ? last : null;
+    trailingLiterals.set(block, found);
+  }
+  return found;
+}
+
 /** Whether a position-less literal is the trailing raw text of the `html`
- *  mdast block that produced `el` (the element's start is that block's
- *  start, and the block's source ENDS with the literal's text). Trailing raw
+ *  mdast block that produced `el`: the element starts where that block does,
+ *  and the literal is all the block has after the element. Trailing raw
  *  literals can only follow html-block output, and only that block's own
  *  text counts — a following dropped-tag block's remnant sits in the same
- *  spot but is not in this block's source. */
+ *  spot. It may even read like the end of this block's source: `div>`, left
+ *  by `</div>div>`, after a block that ends in `</div>`. */
 export function ownsTrailingLiteral(el: HastContent, literal: { value: string }, prefixMdast: MdastContent[]): boolean {
   const start = el.position?.start?.offset;
-  if (start === undefined) return false;
+  const end = el.position?.end?.offset;
+  if (start === undefined || end === undefined) return false;
   const owner = prefixMdast.find((c) => c.type === 'html' && c.position?.start?.offset === start);
   if (!owner || owner.type !== 'html') return false;
-  const text = literal.value.trim();
-  return text !== '' && owner.value.trimEnd().endsWith(text);
+  return mergedNewlines(owner, literal.value) !== undefined;
 }
 
 /** Position-less NON-whitespace text at the top level — the raw reparse's
@@ -590,9 +621,10 @@ export function isTrailingLiteralText(node: HastContent): node is HastContent & 
   return node.type === 'text' && node.position === undefined && node.value.trim() !== '';
 }
 
-/** Trailing '\n' run length on a literal's value — its merged separators. */
-function countTrailingNewlines(value: string): number {
-  let n = 0;
-  for (let i = value.length - 1; i >= 0 && value[i] === '\n'; i--) n += 1;
-  return n;
+/** The raw literal itself can end in line breaks. Only additional ones
+ *  belong to the surrounding blocks. Reject any other change to the text. */
+function mergedNewlines(block: Html, value: string): number | undefined {
+  const raw = trailingLiteral(block);
+  if (!raw || !value.startsWith(raw.value) || /[^\n]/.test(value.slice(raw.value.length))) return;
+  return value.length - raw.value.length;
 }

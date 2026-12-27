@@ -40,7 +40,7 @@
  */
 
 import type { Html, Root } from 'mdast';
-import { SKIP, visit } from 'unist-util-visit';
+import { SKIP, visitTree } from './visitTree';
 
 const OPEN = '<!--';
 const CLOSE = '-->';
@@ -75,7 +75,7 @@ export function isCommentOnlyHtml(value: string): boolean {
 
 export default function remarkStripComments() {
   return (tree: Root): void => {
-    visit(tree, 'html', (node: Html, index, parent) => {
+    visitTree(tree, 'html', (node: Html, index, parent) => {
       if (parent === undefined || index === undefined || !node.value.includes(OPEN)) return;
       if (!isCommentOnlyHtml(node.value)) return SKIP;
       parent.children.splice(index, 1);

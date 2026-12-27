@@ -29,9 +29,10 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { remarkDefinitionList } from 'remark-definition-list';
-import { visit } from 'unist-util-visit';
+import { visitTree } from './visitTree';
 import type { Root as MdastRoot } from 'mdast';
 import { normalizeId } from './normalizeId';
+import { remarkTaskCheckInItem } from './remarkTaskCheckInItem';
 import { createBlankLineScanner } from './blankLineScanner';
 import { computeFreezeBoundary, type FreezeScanCheckpoint } from './incrementalParse/computeFreezeBoundary';
 
@@ -82,7 +83,7 @@ export interface DefLabels {
 // Only block syntax that changes where definitions can occur belongs
 // here. Keep a frozen processor per grammar, never per rendered chunk.
 function buildProcessor(math: boolean, definitionList: boolean) {
-  const parser = unified().use(remarkParse).use(remarkGfm);
+  const parser = unified().use(remarkParse).use(remarkGfm).use(remarkTaskCheckInItem);
   if (math) parser.use(remarkMath, { singleDollarTextMath: false });
   if (definitionList) parser.use(remarkDefinitionList);
   return parser.freeze();
@@ -104,7 +105,7 @@ export function collectDefLabels(source: string, options?: DefLabelGrammarOption
   const mdast = processor(options).parse(source) as MdastRoot;
   const footnoteLabels = new Set<string>();
   const linkLabels = new Set<string>();
-  visit(mdast, (node) => {
+  visitTree(mdast, (node) => {
     if (node.type === 'footnoteDefinition' && 'identifier' in node) {
       footnoteLabels.add(normalizeId(node.identifier as string));
     } else if (node.type === 'definition' && 'identifier' in node) {
@@ -295,6 +296,11 @@ export function createDefLabelScanner(
   const definitionList = resolved.definitionList ?? false;
   const grammar: DefLabelGrammarOptions = { math, definitionList };
   const parse = resolved.parse ?? ((source: string) => collectDefLabels(source, grammar));
+  // A slice can begin at a U+FEFF in the middle of the document, where it is
+  // ordinary text (before a fence run it keeps the fence from opening). At the start of a parse
+  // micromark takes one for a byte order mark and drops it, so hand it one
+  // to drop. The source itself never gets here with a leading U+FEFF.
+  const parseSlice = (slice: string) => parse(slice.charCodeAt(0) === 0xfeff ? '\uFEFF' + slice : slice);
   const boundaryProfile = scannerBoundaryProfile(math, definitionList);
   let prevSource: string | null = null;
   let prevLabels: DefLabels | null = null;
@@ -378,7 +384,7 @@ export function createDefLabelScanner(
         // The slice can only add labels if it contains a def signature —
         // the same probe that gates the slow path.
         if (hasDefLineStart(slice, definitionList)) {
-          const sliceLabels = parse(slice);
+          const sliceLabels = parseSlice(slice);
           for (const label of sliceLabels.footnoteLabels) frozenFootnotes.add(label);
           for (const label of sliceLabels.linkLabels) frozenLinks.add(label);
         }
@@ -386,7 +392,7 @@ export function createDefLabelScanner(
       }
       const tailSource = source.slice(frozenEnd);
       const tail = hasDefLineStart(tailSource, definitionList)
-        ? parse(tailSource)
+        ? parseSlice(tailSource)
         : { footnoteLabels: new Set<string>(), linkLabels: new Set<string>() };
       const next: DefLabels = {
         footnoteLabels: new Set([...frozenFootnotes, ...tail.footnoteLabels]),

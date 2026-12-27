@@ -3,189 +3,230 @@ function page(slug, label, chinese) {
   return { slug, label, translations: { 'zh-CN': chinese } };
 }
 
-export const sidebar = [
+function group(label, chinese, items, collapsed = true) {
+  return { label, translations: { 'zh-CN': chinese }, items, collapsed };
+}
+
+const guide = (name, label, chinese) => page(`docs/guides/${name}`, label, chinese);
+
+// Two reading areas share one site. A page shows only the sidebar of its own area.
+// Each package has one sidebar reference. Its text export also includes these guides.
+const rendering = ['quick-start', 'streaming-input'];
+const standalone = ['engine-and-core', 'api/core-engine-contracts'];
+export const packageDocs = [
   {
-    label: 'Getting started',
-    translations: { 'zh-CN': '开始使用' },
-    collapsed: false,
-    items: [
-      page('docs', 'Introduction', '介绍'),
-      page('docs/guides/getting-started', 'Installation', '安装与选择框架'),
-      page('docs/guides/react-quick-start', 'React quick start', 'React 快速开始'),
-      page('docs/guides/vue-quick-start', 'Vue quick start', 'Vue 快速开始'),
-      page('docs/guides/react-mantine-quick-start', 'Mantine quick start', 'Mantine 快速开始'),
-      page('docs/examples', 'Playgrounds & examples', '交互示例'),
-      page('docs/guides', 'Find a guide', '按任务查找'),
-    ],
+    name: 'react',
+    slug: 'docs/react',
+    framework: 'React',
+    guides: [...rendering, 'api/react-props', 'api/react-hooks'],
   },
+  { name: 'vue', slug: 'docs/vue', framework: 'Vue', guides: rendering },
   {
-    label: 'Streaming',
-    translations: { 'zh-CN': '流式体验' },
-    collapsed: false,
-    items: [
-      page('docs/guides/streaming-input', 'Input & completion', '输入与完成状态'),
-      page('docs/guides/streaming-chat-example', 'React chat recipe', 'React 流式聊天'),
-      page('docs/guides/smooth-streaming', 'React smooth streaming', 'React 平滑输出'),
-      page('docs/guides/streaming-cursor', 'Streaming cursor', '流式光标'),
-      page('docs/guides/vue-streaming', 'Vue chat & smooth streaming', 'Vue 聊天与平滑输出'),
-      page('docs/guides/documents-and-references', 'Shared documents & references', '文档与共享引用'),
-      page('docs/guides/cross-chunk-coordination', 'React document coordination', 'React 文档协调'),
-      page('docs/guides/vue-documents', 'Vue document coordination', 'Vue 文档协调'),
-    ],
+    name: 'react-mantine',
+    slug: 'docs/react/mantine',
+    framework: 'React + Mantine',
+    guides: [...rendering, 'api/react-props'],
   },
-  {
-    label: 'Content & styling',
-    translations: { 'zh-CN': '内容与样式' },
-    collapsed: true,
-    items: [
-      page('docs/guides/configuration', 'Configure rendering', '配置渲染'),
-      page('docs/guides/markdown-features', 'Markdown syntax', 'Markdown 语法'),
-      page('docs/guides/cjk-typography', 'CJK & mixed-language text', '中日韩与混合排版'),
-      page('docs/guides/content-preprocessors', 'Content preprocessing', '内容预处理'),
-      page('docs/guides/rich-components', 'Code, diagrams, images & tables', '代码块、图表、图片与表格'),
-      page('docs/guides/custom-components', 'React custom components', 'React 自定义组件'),
-      page('docs/guides/custom-typography', 'Custom typography', '自定义排版'),
-      page('docs/guides/design-tokens', 'CSS variables', 'CSS 变量'),
-      page('docs/guides/vue-customization', 'Vue components & styles', 'Vue 组件与样式'),
-      page('docs/guides/url-sanitization', 'Links & HTML safety', '链接与 HTML 安全'),
-    ],
-  },
-  {
-    label: 'Integrations & performance',
-    translations: { 'zh-CN': '集成与性能' },
-    collapsed: true,
-    items: [
-      page('docs/guides/mantine-code-blocks', 'Mantine code & diagrams', 'Mantine 代码块与图表'),
-      page('docs/guides/react-ssr', 'React SSR & hydration', 'React SSR 与水合'),
-      page('docs/guides/vue-ssr', 'Vue SSR & lifecycle', 'Vue SSR 与生命周期'),
-      page('docs/guides/rendering-and-performance', 'Rendering costs', '渲染开销'),
-      page('docs/guides/streaming-and-performance', 'React incremental rendering', 'React 增量渲染'),
-    ],
-  },
-  {
-    label: 'API reference',
-    translations: { 'zh-CN': 'API 参考' },
-    collapsed: true,
-    items: [
-      page('docs/react', 'React components', 'React 组件'),
-      page('docs/guides/api/react-props', 'React props', 'React props'),
-      page('docs/guides/api/react-hooks', 'React hooks & providers', 'React Hooks 与 Provider'),
-      page('docs/guides/metadata-context', 'React metadata', 'React 元数据'),
-      page('docs/guides/typescript-generics', 'React TypeScript types', 'React TypeScript 类型'),
-      page('docs/vue', 'Vue props, slots & composables', 'Vue 属性、插槽与组合式函数'),
-      page('docs/react/mantine', 'Mantine API', 'Mantine API'),
-      page('docs/guides/api-conventions', 'API stability & conventions', 'API 稳定性与约定'),
-    ],
-  },
-  {
-    label: 'Help & upgrades',
-    translations: { 'zh-CN': '排查与升级' },
-    collapsed: true,
-    items: [
-      page('docs/guides/troubleshooting', 'Troubleshooting', '常见问题排查'),
-      page('docs/guides/framework-transition', 'Package migration', '包名迁移'),
-      page('docs/guides/migrating-to-v2', 'Upgrade from 1.x', '从 1.x 升级'),
-      page('docs/guides/release-highlights', 'Release notes', '版本更新'),
-    ],
-  },
-  {
-    label: 'Build an integration',
-    translations: { 'zh-CN': '开发集成' },
-    collapsed: true,
-    items: [
-      page('docs/core', 'Core API', 'Core API'),
-      page('docs/engine', 'Engine API', 'Engine API'),
-      page('docs/guides/api/core-engine-contracts', 'Core & Engine contracts', 'Core 与 Engine 契约'),
-      page('docs/guides/building-an-adapter', 'Framework adapters', '开发框架适配器'),
-      page('docs/guides/extending-via-subpackage', 'React integrations', '开发 React 集成'),
-      page('docs/plugins/rehype-katex', 'Standalone KaTeX plugin', '独立 KaTeX 插件'),
-      page('docs/plugins/highlight', 'Standalone highlight plugin', '独立高亮插件'),
-      page('docs/plugins/code-language-detector', 'Code language detector', '代码语言探测器'),
-    ],
-  },
-  {
-    label: 'Contributing',
-    translations: { 'zh-CN': '参与贡献' },
-    collapsed: true,
-    items: [
-      page('docs/guides/development-commands', 'Development commands', '开发命令'),
-      page('docs/guides/architecture', 'Architecture', '内部架构'),
-      page('docs/guides/documentation-site', 'Documentation & deployment', '文档维护与部署'),
-      page('docs/guides/storybook', 'Storybook development', 'Storybook 开发'),
-      page('docs/guides/benchmarking', 'Run benchmarks', '运行性能测试'),
-      page('docs/guides/core-testing', 'Core tests', 'Core 测试'),
-      page('docs/guides/soak-coverage', 'Soak coverage', 'soak 测试覆盖'),
-      page('docs/guides/releasing', 'Release process', '发布流程'),
-      page('docs/guides/releasing-3.0', '3.0 release archive', '3.0 发布验收档案'),
-      page('docs/guides/benchmark', 'Historical measurements', '历史性能记录'),
-    ],
-  },
+  { name: 'styles', slug: 'docs/styles', guides: ['custom-typography', 'design-tokens'] },
+  { name: 'core', slug: 'docs/core', guides: standalone },
+  { name: 'engine', slug: 'docs/engine', guides: standalone },
+  { name: 'rehype-katex', slug: 'docs/plugins/rehype-katex', guides: ['markdown-features'] },
+  { name: 'remark-mark-highlight', slug: 'docs/plugins/highlight', guides: ['markdown-features'] },
+  { name: 'code-language-detector', slug: 'docs/plugins/code-language-detector', guides: ['language-detection-rules'] },
 ];
 
-const links = new Map(sidebar.flatMap((group) => group.items).map((item) => [item.slug, item]));
+export const guides = [
+  group(
+    'Getting started',
+    '入门',
+    [
+      page('docs', 'Introduction', '介绍'),
+      guide('quick-start', 'Quick start', '快速开始'),
+      guide('chat', 'Streaming chat', '流式聊天'),
+      guide('engine-and-core', 'Engine and Core without a framework', '独立使用 Engine 和 Core'),
+      guide('framework-transition', 'Migration', '迁移'),
+      guide('troubleshooting', 'FAQ', '常见问题'),
+    ],
+    false
+  ),
+  group(
+    'Packages',
+    '包',
+    [
+      guide('getting-started', 'Overview', '概览'),
+      ...packageDocs.map(({ slug, name }) => page(slug, `@ai-markdown/${name}`, `@ai-markdown/${name}`)),
+    ],
+    false
+  ),
+  group(
+    'Streaming',
+    '流式输出',
+    [
+      guide('streaming-input', 'Streaming input', '流式输入'),
+      guide('reading-sse', 'Read SSE', '读取 SSE'),
+      guide('smooth-streaming', 'Smooth output', '平滑输出'),
+      guide('streaming-cursor', 'Streaming cursor', '流式光标'),
+      guide('incomplete-markdown', 'Incomplete Markdown', '不完整的 Markdown'),
+      guide('documents-and-references', 'Split rendering', '分段渲染'),
+    ],
+    false
+  ),
+  group(
+    'Content',
+    '内容',
+    [
+      guide('markdown-features', 'Markdown and math', 'Markdown 语法与公式'),
+      guide('code-blocks', 'Code blocks', '代码块'),
+      guide('diagrams', 'Diagrams', '图表'),
+      guide('tables', 'Tables', '表格'),
+      guide('images', 'Images', '图片'),
+      guide('optional-components', 'Optional components', '可选组件'),
+      guide('cjk-typography', 'CJK typography', '中日韩排版'),
+    ],
+    false
+  ),
+  group(
+    'Customization',
+    '自定义',
+    [
+      guide('configuration', 'Configuration', '配置'),
+      guide('custom-typography', 'Styling', '样式'),
+      guide('design-tokens', 'Design tokens', '设计变量'),
+      guide('custom-components', 'Custom components', '自定义组件'),
+      guide('metadata-context', 'Metadata', '元数据'),
+      guide('content-preprocessors', 'Content preprocessing', '内容预处理'),
+      guide('interface-text', 'Localization and accessibility', '本地化与无障碍'),
+    ],
+    false
+  ),
+  group(
+    'Production',
+    '部署',
+    [
+      guide('url-sanitization', 'Links and HTML safety', '链接与 HTML 安全'),
+      guide('react-ssr', 'React server rendering', 'React 服务端渲染'),
+      guide('vue-ssr', 'Vue server rendering', 'Vue 服务端渲染'),
+      guide('rendering-and-performance', 'Performance', '性能'),
+    ],
+    false
+  ),
+  group('Reference', '参考', [
+    guide('api/react-props', 'React props', 'React props'),
+    guide('api/react-hooks', 'React hooks', 'React Hooks'),
+    guide('typescript-generics', 'React types', 'React 类型'),
+    guide('api/document-registry', 'Shared references', '共享引用'),
+    guide('api-conventions', 'API conventions', 'API 约定'),
+    guide('verification', 'Validation and measurements', '验证与实测'),
+    guide('release-highlights', 'Release notes', '版本更新'),
+  ]),
+];
 
-// Keep each framework tutorial on its own reading path instead of advancing
-// from the React quick start directly into the Vue quick start.
+const archives = 'Archives';
+
+// For readers who build on the lower-level packages or maintain this repository.
+export const maintenance = [
+  group(
+    'Build an integration',
+    '构建集成',
+    [
+      guide('api/core-engine-contracts', 'Core & Engine contracts', 'Core 与 Engine 契约'),
+      guide('component-toolkit', 'Component toolkit', '组件开发工具'),
+      guide('incremental-rendering', 'Incremental rendering', '增量渲染'),
+      guide('building-an-adapter', 'Framework adapters', '开发框架适配器'),
+      guide('extending-via-subpackage', 'React integrations', '开发 React 集成'),
+      guide('language-detection-rules', 'Language detection rules', '语言检测规则'),
+    ],
+    false
+  ),
+  group(
+    'Maintain the repository',
+    '维护仓库',
+    [
+      guide('development-commands', 'Development commands', '开发命令'),
+      guide('architecture', 'Architecture', '内部架构'),
+      guide('documentation-site', 'Documentation site', '文档维护与部署'),
+      guide('releasing', 'Release process', '发布流程'),
+      guide('benchmarking', 'Benchmarks', '性能测试'),
+      guide('core-testing', 'Core tests', 'Core 测试'),
+      guide('soak-coverage', 'Soak coverage', 'soak 测试覆盖'),
+    ],
+    false
+  ),
+  group(archives, '归档', [
+    guide('migrating-to-v2', 'Upgrading from 1.x', '从 1.x 升级'),
+    guide('releasing-3.0', '3.0 release review', '3.0 验收记录'),
+    guide('benchmark', '1.x measurements', '1.x 性能记录'),
+  ]),
+];
+
+// Both sidebars expose the same overview. route-data.ts adds direct file links for the current locale.
+export const agents = group('Coding Agents', 'AI 编程助手', [guide('coding-agents', 'Overview', '概览')], false);
+export const sidebar = [...guides, agents, ...maintenance];
+
+function pagesIn(items) {
+  return items.flatMap((item) => (item.items ? pagesIn(item.items) : [item]));
+}
+
+const links = new Map(pagesIn(sidebar).map((item) => [item.slug, item]));
+export const maintenanceSlugs = new Set(pagesIn(maintenance).map((item) => item.slug));
+
+// Sidebars group topics by task. Pagination follows short, reversible sequences.
+// A branching choice (such as a framework) belongs in the body of the guide.
 const paths = new Map();
-
-function readingPath(before, topics, after) {
+function readingPath(...topics) {
   topics.forEach((topic, i) => {
-    paths.set(topic, [topics[i - 1] ?? before, topics[i + 1] ?? after]);
+    if (!links.has(topic) || paths.has(topic)) throw new Error(`Unknown or repeated topic: ${topic}`);
+    paths.set(topic, [topics[i - 1] ?? false, topics[i + 1] ?? false]);
   });
 }
 
-const start = 'docs/guides/getting-started';
-const conventions = 'docs/guides/api-conventions';
-readingPath(false, ['docs', start], 'docs/guides');
 readingPath(
-  start,
-  [
-    'docs/guides/react-quick-start',
-    'docs/guides/streaming-chat-example',
-    'docs/guides/smooth-streaming',
-    'docs/guides/custom-components',
-    'docs/guides/react-ssr',
-    'docs/react',
-    'docs/guides/api/react-props',
-    'docs/guides/api/react-hooks',
-    'docs/guides/metadata-context',
-    'docs/guides/typescript-generics',
-  ],
-  conventions
+  'docs',
+  'docs/guides/quick-start',
+  'docs/guides/chat',
+  'docs/guides/streaming-input',
+  'docs/guides/reading-sse'
 );
 readingPath(
-  start,
-  [
-    'docs/guides/vue-quick-start',
-    'docs/guides/vue-streaming',
-    'docs/guides/vue-customization',
-    'docs/guides/vue-ssr',
-    'docs/vue',
-  ],
-  conventions
+  'docs/guides/smooth-streaming',
+  'docs/guides/streaming-cursor',
+  'docs/guides/incomplete-markdown',
+  'docs/guides/documents-and-references',
+  'docs/guides/api/document-registry'
 );
 readingPath(
-  start,
-  ['docs/guides/react-mantine-quick-start', 'docs/guides/mantine-code-blocks', 'docs/react/mantine'],
-  conventions
+  'docs/guides/markdown-features',
+  'docs/guides/code-blocks',
+  'docs/guides/diagrams',
+  'docs/guides/tables',
+  'docs/guides/images',
+  'docs/guides/optional-components'
 );
-readingPath(
-  'docs/guides',
-  ['docs/guides/streaming-input', 'docs/guides/streaming-cursor', 'docs/guides/documents-and-references'],
-  'docs/guides/configuration'
-);
-readingPath('docs/guides/vue-streaming', ['docs/guides/vue-documents'], 'docs/vue');
-readingPath('docs/guides/streaming-chat-example', ['docs/guides/cross-chunk-coordination'], 'docs/react');
 readingPath(
   'docs/guides/configuration',
-  ['docs/guides/custom-typography', 'docs/guides/design-tokens', 'docs/guides/rendering-and-performance'],
-  'docs/guides/troubleshooting'
+  'docs/guides/custom-typography',
+  'docs/guides/design-tokens',
+  'docs/guides/custom-components',
+  'docs/guides/metadata-context',
+  'docs/guides/content-preprocessors',
+  'docs/guides/interface-text'
 );
+readingPath(
+  'docs/react',
+  'docs/guides/api/react-props',
+  'docs/guides/api/react-hooks',
+  'docs/guides/typescript-generics'
+);
+readingPath('docs/guides/release-highlights', 'docs/guides/framework-transition');
+readingPath('docs/guides/api/core-engine-contracts', 'docs/guides/building-an-adapter');
+readingPath('docs/guides/development-commands', 'docs/guides/architecture');
+readingPath('docs/guides/core-testing', 'docs/guides/soak-coverage');
 
 export function readingNavigation(slug, locale, base = '/') {
   const canonical = locale ? slug.replace(`${locale}/`, '') : slug;
   const path = paths.get(canonical);
-  if (!path) return {};
+  // Standalone references and archived records must not fall through to sidebar order.
+  if (!path) return links.has(canonical) ? { prev: false, next: false } : {};
   const link = (target) => {
     if (target === false) return false;
     const item = links.get(target);
@@ -197,3 +238,14 @@ export function readingNavigation(slug, locale, base = '/') {
   };
   return { prev: link(path[0]), next: link(path[1]) };
 }
+
+// Release notes and repository pages mention every feature. Guides come first in the search results.
+export function searchWeight(id) {
+  const slug = id.replace(/^zh-cn\//, '');
+  return maintenanceSlugs.has(slug) || slug === 'docs/guides/release-highlights' ? '0.1' : undefined;
+}
+
+/** Archives describe old versions, so the site search leaves them out. */
+export const archiveSlugs = new Set(
+  pagesIn(maintenance.filter((item) => item.label === archives)).map((item) => item.slug)
+);

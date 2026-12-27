@@ -65,6 +65,38 @@ export declare function computeBlockFingerprint(taintLabels: NonNullable<BlockIn
 export declare function hastShape(node: Nodes): string;
 type BlockPlanner = (mdast: Root$1, hast: Root, source: string, options?: BuildBlocksOptions) => BuildBlocksResult;
 export declare function createBlockPlanner(): BlockPlanner;
+interface BlockCacheEntry<T> {
+    node: T;
+    ctx: string;
+    info: BlockInfo;
+    tagName?: string | undefined;
+    strippedFootnoteSection?: boolean | undefined;
+}
+interface BlockCache<T> {
+    blocks: Map<string, BlockCacheEntry<T>[]>;
+    footnoteSection?: {
+        ctx: string;
+        node: T;
+    };
+}
+export declare function createBlockCache<T>(): BlockCache<T>;
+interface RenderedBlock<T> {
+    node: T;
+    key: string;
+}
+interface BlockDocument {
+    registry: Registry;
+    sym: symbol | null;
+    clobberPrefix: string;
+}
+export declare function reuseBlocks<T>(prev: BlockCache<T>, { plan, globalCtx, linkDefinitions }: Pick<BuildBlocksResult, 'plan' | 'globalCtx'> & {
+    linkDefinitions?: BuildBlocksResult['linkDefinitions'] | undefined;
+}, document: BlockDocument | null, render: (node: RootContent) => T): {
+    cache: BlockCache<T>;
+    rendered: RenderedBlock<T>[];
+};
+export declare function displayPlan(plan: RenderItem[], formal: Root, display: Root): RenderItem[];
+export declare function scopedFormalTree(formal: Root, display: Root, scoped: Root | null): Root;
 interface ContributionRegistry {
     contributeChunkData(symbol: symbol, data: ChunkData): void;
 }
@@ -106,6 +138,14 @@ interface SmoothCoordinator {
 type GateWarnVerdict = 'warn' | 'rearm' | 'clear';
 export declare function evaluateGateWarn(coordinator: SmoothCoordinator, chunkId: string, nowMs: number, thresholdMs: number): GateWarnVerdict;
 export declare function createSmoothCoordinator(onEmpty?: () => void): SmoothCoordinator;
+interface CursorAnchorNode {
+    readonly nodeType: number;
+    readonly childNodes: ArrayLike<CursorAnchorNode>;
+}
+interface CursorAnchorText extends CursorAnchorNode {
+    readonly data: string;
+}
+export declare function detectAnchorTextNode(root: CursorAnchorNode, exclude: CursorAnchorNode | null): CursorAnchorText | null;
 type TailSignal = {
     kind: 'footnote-def';
     identifier: string;
@@ -217,4 +257,4 @@ interface MathPreviewSession {
     project(options: PipelineFrameOptions, formal: PipelineTrees, tail: MathPreviewTail | undefined, ready?: MathPreviewTail): Root;
 }
 export declare function createMathPreviewSession(schema?: SanitizeSchema, clobberPrefix?: string): MathPreviewSession;
-export { type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type DocumentReferenceInput, type DocumentReferenceOptions, type DocumentReferenceResult, type FootnoteMarkInput, type GateWarnVerdict, type IncrementalParseMode, type MathPreviewSession, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type SmoothCoordinator, type TailSignal, isFootnoteSection };
+export { type BlockCache, type BlockDocument, type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type CursorAnchorNode, type CursorAnchorText, type DefinitionLabels, type DocumentReferenceInput, type DocumentReferenceOptions, type DocumentReferenceResult, type FootnoteMarkInput, type GateWarnVerdict, type IncrementalParseMode, type MathPreviewSession, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type RenderedBlock, type SmoothCoordinator, type TailSignal, isFootnoteSection };

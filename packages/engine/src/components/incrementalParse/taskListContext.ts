@@ -35,7 +35,8 @@
  *     interrupting block, or a new container — and, with the
  *     definition-list extension enabled, the back-claim window after a
  *     blank has closed (a non-`:` line, or a second blank);
- *   - trust: no line involved sits at or past `phasePoisonedAt`, and no
+ *   - trust: no line involved sits at or past `phasePoisonedAt` or
+ *     `openElementsUnknownAt`, and no
  *     line was html-owned or inside a verbatim block the scanner tracks.
  *
  * Anything else — an html block, a footnote definition, a definition-list
@@ -627,7 +628,7 @@ export function advanceTaskLine(
   }
   // The scanner's phase is untrusted from the poison on: no certificate
   // may rest on this line, and a sticky poison keeps this branch for good.
-  if (cp.phasePoisonedAt <= ln.start || opaque) {
+  if (Math.min(cp.phasePoisonedAt, cp.openElementsUnknownAt) <= ln.start || opaque) {
     forget(t);
     t.prevBlank = ln.blank;
     return;

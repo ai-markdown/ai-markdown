@@ -3,7 +3,6 @@ import { computed, isReadonly, reactive, shallowReactive, shallowRef, watchEffec
 import {
   AIMarkdownStabilityPolicy as Policy,
   type AIMarkdownStabilityTable,
-  sameEntries,
   useStableRecord,
   useStableValue,
 } from './stable';
@@ -145,12 +144,6 @@ test('a record with a live getter snapshots the selected values', () => {
   data.value = { id: 2 };
   expect(stable.value.data).toBe(data.value);
   expect(first.data.id).toBe(1);
-});
-
-test('component tables still compare each component by identity', () => {
-  const component = { name: 'Code' };
-  expect(sameEntries({ pre: component }, { pre: component })).toBe(true);
-  expect(sameEntries({ pre: component }, { pre: { ...component } })).toBe(false);
 });
 
 test('the policy roster is fixed when the composable is created, including optional fields', () => {

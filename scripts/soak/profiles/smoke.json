@@ -1,7 +1,74 @@
 {
   "name": "smoke",
-  "requiredLegs": ["fuzz", "dir", "scanner", "census", "oracle", "latex", "math-preview"],
-  "parameters": {},
+  "requiredLegs": [
+    "fuzz",
+    "dir",
+    "scanner",
+    "census",
+    "oracle",
+    "latex",
+    "math-preview",
+    "state",
+    "core",
+    "react",
+    "vue"
+  ],
+  "parameters": {
+    "fuzz1": {
+      "equals": 1000
+    },
+    "fuzz2": {
+      "equals": 1000
+    },
+    "fuzz3": {
+      "equals": 1000
+    },
+    "fuzz4": {
+      "equals": 1000
+    },
+    "fuzz5": {
+      "equals": 1000
+    },
+    "fuzz6": {
+      "equals": 300
+    },
+    "fuzz7": {
+      "equals": 100
+    },
+    "fuzz8": {
+      "equals": 40
+    },
+    "fuzz9": {
+      "equals": 40
+    },
+    "oracle": {
+      "equals": 100
+    },
+    "censusK": {
+      "equals": 2
+    },
+    "censusStride": {
+      "equals": 1
+    },
+    "censusNameK": {
+      "equals": 2
+    },
+    "censusNameStride": {
+      "equals": 1
+    },
+    "censusConfigMode": {
+      "equals": "cross"
+    },
+    "fallbackOracleSample": {
+      "equals": 20
+    },
+    "references": {
+      "equals": "optimistic"
+    },
+    "fuzz4Short": {
+      "equals": 1000
+    }
+  },
   "requireFresh": false,
   "requireCleanTree": false
 }

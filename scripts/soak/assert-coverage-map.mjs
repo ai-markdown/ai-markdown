@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* global console, process, URL */
-import { LEGS, TASK_FILES } from './soak-contract.mjs';
+import { LEGS, SUITES, TASK_FILES } from './soak-contract.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,7 @@ const scanMarkers = (directory) => {
     }
   }
 };
-scanMarkers(resolve(root, 'packages/engine/src'));
+for (const suite of SUITES) scanMarkers(resolve(root, 'packages', suite, 'src'));
 for (const entry of map.entries) {
   if (!entry.id || !entry.oracle || !entry.antiVacuity) errors.push(`${entry.id || '<unnamed>'}: incomplete metadata`);
   if (declared.get(entry.id) !== resolve(root, entry.source))
@@ -33,8 +33,7 @@ for (const entry of map.entries) {
     if (!existsSync(resolve(root, file))) errors.push(`${entry.id}: missing ${file}`);
   for (const leg of entry.legs) {
     if (!valid.has(leg)) errors.push(`${entry.id}: unknown leg ${leg}`);
-    else if (!entry.tests.includes('packages/engine/src/' + TASK_FILES[leg]))
-      errors.push(`${entry.id}: missing suite for ${leg}`);
+    else if (!entry.tests.includes(TASK_FILES[leg])) errors.push(`${entry.id}: missing suite for ${leg}`);
     covered.add(leg);
   }
 }

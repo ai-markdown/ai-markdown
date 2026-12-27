@@ -14,7 +14,7 @@ Nothing in this experimental directory is imported by the engine's production `s
 the last blank-line boundary and re-lexes only the tail, cutting cumulative
 streaming parse cost from O(N²) to O(N). Our block-memoization already avoids
 re-RENDERING unchanged blocks, but, at the start of this study, `unified.parse` still ran over the full
-document every frame (apps/docs/content/guides/streaming-and-performance.md, "Profiling").
+document every frame (apps/docs/content/guides/rendering-and-performance.md, "Profiling").
 
 Could a prefix-freeze rule be **safe** for our CommonMark/unified pipeline —
 and how much parse work would it actually skip?
@@ -163,23 +163,12 @@ Soak record (2026-07-17..20): 8 seeds × 1.5-2.5k samples; 50k samples
 (seed 20260750); 20k direction-battery prefixes (CLEAN — the over-block
 claim held under bombardment); full K=3 census; K=4 stride-2 census,
 finally landed CLEAN across all 12 shards after surfacing the last six
-findings. Operations notes, learned the hard way: (1) run soaks under
-`caffeinate` — a sleeping laptop inflates WALL-CLOCK past the vitest
-per-test timeout, and a timed-out soak reports a failure with NO
-counterexample; rerun awake before treating one as a finding. (2) the
-census is ONE vitest test = one core; use `EXHAUSTIVE_SHARD=i/N` with N
-parallel processes (12-way ≈ 8 min for K=4 on 16 cores vs 1-2 h and two
-sleep-killed attempts single-core). (3) the fuzz leg parallelizes the same
-way — not by splitting one chain (samples are seed-sequential) but by
-running N independent seeds concurrently (base seed + i, TOTAL/N samples
-each; the historical record already mixes multi-seed and single-chain
-runs, so the sample budget, not one particular chain, is the protocol).
-`scripts/soak/soak.sh` (also `pnpm soak`, which re-execs itself under
-`caffeinate`) encodes the full gate this way: ~15 min wall clock for the
-50k+20k+K=4 budget instead of ~65 min single-core. It has grown since:
-leg 3 (the def-label scanner lineage) landed 2026-08-21 and leg 5 (the P1
-conformance sweep under `ORACLE_RAW=1`) on 2026-08-26. The seed base is a
-required argument and must be fresh.
+findings. The July runner split the census across
+12 processes and ran independent fuzz seeds in parallel. This reduced
+the 50k + 20k + K=4 campaign from about 65 minutes to 15 minutes on
+that machine. Sleep had caused earlier runs to time out without a
+counterexample. The definition-label scanner leg landed on 2026-08-21
+and the raw P1 conformance leg on 2026-08-26.
 
 Post-release finding (2026-07-31, fixed 2026-08-03): the direction
 battery — running against a fuzz-generator pool that had grown since the
@@ -417,6 +406,6 @@ Historical “clean” campaigns retain their seeds, sample counts, shard counts
 
 For a present-day change, first identify the source grammar and the optimized state it can affect. Add a deterministic oracle comparison, ensure the randomized or census corpus can reach the shape, and prove engagement with the optimized path. A full-parse fallback can hide a broken optimization behind equal output, which is why anti-vacuity floors belong alongside equality assertions.
 
-Run exploratory work as a smoke profile and mark reused seeds as replay. A release campaign needs the complete current profile and aggregated manifests/results; the old three- or four-leg commands mentioned in the chronology describe earlier runner versions. Consult the root [coverage map](../../../../../scripts/soak/coverage-map.json) and [runner](../../../../../scripts/soak/soak.sh) before planning a new campaign.
+For current verification, run `pnpm soak plan` from the repository root and consult the [coverage map](../../../../../scripts/soak/coverage-map.json) and [soak guide](https://ai-markdown.github.io/docs/guides/soak-coverage/). Only complete release plans can contribute to release evidence.
 
 When interpreting mutation scores, separate output-changing survivors from mutants that only reduce freeze coverage or force fallback. The historical 64.55% result is not a universal adequacy threshold, and the expected conservative class still needs disposition before an individual survivor can be dismissed. The sensitivity suite pins the classes that must fail: under-blocked boundaries, corrupted checkpoints, and corrupted output.

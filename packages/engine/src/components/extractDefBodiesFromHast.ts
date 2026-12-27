@@ -22,7 +22,7 @@
  *
  * @module components/extractDefBodiesFromHast
  */
-import { SKIP, visit } from 'unist-util-visit';
+import { SKIP, visitTree } from './visitTree';
 import type { Element as HastElement, Root as HastRoot, ElementContent } from 'hast';
 import { isFootnoteSection, isWhitespaceText, lastMeaningfulIdx } from './hastPredicates';
 
@@ -55,7 +55,7 @@ export function footnoteLiIdFragment(idProp: string, clobberPrefix?: string): st
  * Extract the SOURCE identifier from a footnote `<li>` id by decoding the
  * fragment `footnoteLiIdFragment` returns. Exported as the single source of
  * truth for li-id parsing on the DOM side: the streaming cursor's anchor
- * targeting (`detectAnchor`) uses it so a clobber-linkage change can never
+ * targeting (core's `cursorAnchor`) uses it so a clobber-linkage change can never
  * drift the two consumers apart.
  *
  * Decoding is lossy for a label that itself contains a valid percent-escape:
@@ -249,7 +249,7 @@ function stripLocalOccurrenceFromFootnoteSups(children: ElementContent[]): Eleme
  */
 export function extractDefBodiesFromHast(hast: HastRoot, clobberPrefix?: string): Map<string, ElementContent[]> {
   const out = new Map<string, ElementContent[]>();
-  visit(hast, 'element', (sectionNode) => {
+  visitTree(hast, 'element', (sectionNode) => {
     const sec = sectionNode as HastElement;
     // The shared predicate: tag, `data-footnotes` AND no source position.
     // A raw `<section data-footnotes>` an author writes survives sanitize

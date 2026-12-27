@@ -1,43 +1,183 @@
-# Troubleshooting
+# FAQ
 
-Start with the symptom below, then follow the linked framework or policy guide. Keep the complete source, package versions and configuration together when reducing a reproduction.
+Find the symptom below, or try a fixed message to check basic formatting and links.
 
-## Markdown or math has no styling
+<span id="find-a-symptom"></span>
+<span id="start-with-a-fixed-message"></span>
 
-Import `@ai-markdown/styles/markdown.css` for React or Vue. Mantine requires its own stylesheet after the Mantine styles. KaTeX CSS is separate. See the [quick starts](getting-started.md) for exact imports and peers.
+## Basic check
+
+Check that the packages you use have the same version.
+
+```sh
+pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/react-mantine @ai-markdown/styles
+```
+
+Then render a fixed message in the place where the problem appears:
+
+```md
+It is **raining**. See the [forecast](https://example.com/forecast).
+```
+
+- If it looks right, check how the application builds `content`.
+- If it looks wrong, check the stylesheets, custom components and installation.
+
+For errors after an upgrade, see [Migration](framework-transition.md#look-up-an-error).
+
+## Repeated or mixed text
+
+Check whether the API or SDK field contains [deltas or snapshots](streaming-input.md#tell-deltas-from-snapshots). Append deltas with `content += update` and replace the text with `content = update` for snapshots. Two consecutive updates can look the same in either format.
+
+- **Two requests** - React Strict Mode runs effects twice in development. Cancel the first request in the cleanup function and ignore its late updates.
+- **Text from an older message** - route updates by message ID. When you retry or replace a message, abort its previous request and ignore any late updates from it. See [Streaming chat](chat.md#chat-message-component).
+
+<span id="the-answer-ends-early"></span>
+
+## Output ends early
+
+Compare the end of the stored text with the page:
+
+- **The stored text is incomplete** - the connection closed early, or the client treats one network read as the end. Use the [SSE tests](reading-sse.md#client-checks).
+- **The stored text is complete** - check for an unclosed code fence, formula or HTML tag.
+
+When the [formula preview](incomplete-markdown.md#formulas) ends, an unfinished inline formula returns to source text. An unfinished display formula disappears if it starts with `$$` on its own line at the top level. Inside a blockquote (`> $$`), a list (`- $$`) or an open `math` fence, the formula so far or a KaTeX error remains visible.
 
 ## Text is still appearing after the response finished
 
-The transport may have finished while smooth reveal still has queued text. Input `streaming` represents the producer; the smooth hook/composable's returned state remains active while the visible text drains. See [Streaming input](streaming-input.md), [React smooth rendering](smooth-streaming.md), or [Vue streaming](vue-streaming.md).
+- **The stored text still grows** - on Stop, abort the request, ignore late updates and set the input `streaming` to `false`. Changing the prop alone leaves the request running.
+- **The stored text no longer grows** - [smooth output](smooth-streaming.md#stop-show-now-or-replace) is still revealing received text. To show the rest at once, call `flush()` after `useSmoothStream` has processed `streaming: false`. To discard the rest on Stop, keep only the visible `content`.
 
-For cancellation, abort the transport as well as clearing producer state. Clearing `streaming` alone does not cancel network requests or discard received content.
+## A later section stays empty
 
-## A reference stays literal or a footnote is missing
+In [split rendering](documents-and-references.md), a queued section waits for earlier sections to finish displaying. While it waits, `useDocumentSmoothStream` returns empty `content` and `streaming: false`. Calling `flush()` cannot skip the queue.
 
-First try one renderer with the complete logical document. If the layout requires multiple sections, check the matching framework's `AIMarkdownDocuments`, a shared explicit document ID, stable component keys and intended ordering. Keep `blockMemo` enabled in both React and Vue. The registry cannot join a fence or other syntax construct split between components.
-
-Server output uses local references; mounted contributions resolve cross-section definitions later. Unreferenced definitions also follow the configured orphan policy. See [Documents and references](documents-and-references.md).
-
-## A link or image URL disappears
-
-The sanitizer may reject the protocol before `urlTransform` runs, or the final transform may reject it afterward. Broadening one stage does not automatically broaden the other. Use [URL policy](url-sanitization.md) and apply policy to URLs emitted by custom components too.
+Check the earlier sections. Clear `smoothWaiting` (`waiting` in `useDocumentSmoothStream`) when the first text arrives. On completion, Stop or error, set both `smoothWaiting` and `streaming` to `false`, even for [empty sections](smooth-streaming.md#empty-chunks-awaiting-their-first-input).
 
 ## The streaming cursor is hidden
 
-The measured cursor hides for unsupported tails such as code, math and images (an unfinished image hides it like a finished one), or an invisible definition whose rendered text is elsewhere. A custom component whose tag is not a prose container also hides it until the component [declares `data-aimd-cursor="allow"`](streaming-cursor.md#cursor-entry-for-your-own-elements-370). It does not attach to an earlier paragraph to create the appearance of progress. Both React and Vue require a cursor component in the `streamingCursor` prop. Check [Streaming cursor](streaming-cursor.md) or [Vue cursor behavior](../reference/vue.md#cursor-behavior).
+- Pass `AIMarkdownStreamingCursor` to `streamingCursor` and set `streaming` to `true`. Both are required in React and Vue.
+- The cursor hides after code, formulas, images and some custom components. See [Cursor position](streaming-cursor.md#cursor-position).
+- If the dot does not blink, check the [default animation](streaming-cursor.md#default-animation) stylesheet and the system's reduced motion setting. Mantine includes the animation in `@ai-markdown/react-mantine/styles.css`.
+
+<span id="markdown-or-math-has-no-styling"></span>
+
+## Missing styles
+
+Import the stylesheets for your package:
+
+- **Formulas** - `katex/dist/katex.min.css`. Without it, a formula can appear twice.
+- **React and Vue** - `@ai-markdown/styles/markdown.css`, after the KaTeX stylesheet
+- **Mantine** - `@ai-markdown/react-mantine/styles.css`, after the Mantine styles
+
+For overrides, fonts and deployment, see [`@ai-markdown/styles`](../../../../packages/styles/README.md#missing-styles).
+
+## The build cannot find `@ai-markdown/styles`
+
+From 3.8.0, install the stylesheets separately. Replace `3.13.2` with the framework package version from the [basic check](#basic-check). For earlier versions, see [Migration](framework-transition.md#look-up-an-error).
+
+```sh
+pnpm add --save-exact @ai-markdown/styles@3.13.2
+```
+
+Mantine needs this package for [optional components](optional-components.md) such as tables and images.
+
+## The build cannot find `mermaid`
+
+The code block component loads diagrams from `mermaid`, which must be installed. Without it, some bundlers stop the build. Vite 7 finishes it, and the page shows "Diagram engine could not load."
+
+- **With diagrams** - for AI Markdown 3.9.0 and later, run `pnpm add mermaid@^12.4.1`. For older versions, follow the framework package’s `mermaid` peer range or see the [Mermaid 12 upgrade notes](release-highlights.md#mermaid-12-upgrade-notes).
+- **Without diagrams** - use an [import path without Mermaid](optional-components.md#import-without-mermaid).
+
+## Pale text on a light page
+
+`colorScheme="dark"` changes the colors of the text and of the components. The page keeps its own background. Set a dark one on the container, or pass `light`:
+
+```css
+.message {
+  background: #0d1117;
+}
+```
+
+To follow the system or your theme switch, see [Dark mode](custom-typography.md#dark-mode).
+
+<span id="a-table-or-code-block-has-no-buttons"></span>
+
+## Missing table or code buttons
+
+Tables, and code blocks in React and Vue, have no buttons by default. Register the component for [tables](tables.md), [code blocks](code-blocks.md) or [images](images.md).
+
+- If the buttons work but look unstyled, import the stylesheet of the component.
+- If they do not appear, look for another `table` or `pre` entry, or a Vue slot, that replaces the component.
+- Mantine includes code block buttons. Tables still need `MarkdownTable`.
+
+<span id="a-reference-stays-literal-or-a-footnote-is-missing"></span>
+
+## Missing references or footnotes
+
+Render the complete message in one component to find the cause:
+
+- **Only unreferenced footnotes disappear** - check `preserveOrphanReferences`. It defaults to `true`. The setting on `AIMarkdownDocuments` overrides each section's setting.
+- **References work only in one component** - put all sections in one `AIMarkdownDocuments`, with the same non-empty `documentId`, stable keys and `blockMemo` enabled. See [Split rendering](documents-and-references.md).
+- **It still fails** - a definition such as `[r]: /route-a` must be its own paragraph, outside a code block. Leave a blank line before it. Directly below a footnote such as `[^1]: …`, it becomes part of the footnote. Check that the labels match too.
+
+A code fence or other syntax cannot be split between components. In server HTML, a reference to another section can appear as text until the page has loaded.
+
+<span id="a-link-or-image-url-disappears"></span>
+
+## Missing link or image URLs
+
+Check the address in the Markdown, then inspect `href` or `src`.
+
+- **Missing attribute** - `sanitizeSchema` removed it, or `urlTransform` returned `null` or `undefined`. React also omits an empty `src`.
+- **Empty attribute** - the source address is empty, or `urlTransform` returned an empty string.
+
+Custom protocols need both checks to pass. See [Debug a missing URL](url-sanitization.md#find-where-a-url-was-lost).
 
 ## Server HTML and hydration differ
 
-Compare the initial source, identity and configuration on both sides. Keep browser-only measurements out of render. Cross-section references cannot be assumed resolved in server HTML. Follow [React SSR](react-ssr.md) or [Vue SSR](vue-ssr.md); a specific host framework may need additional integration work.
+`content`, `documentId`, `colorScheme` and the other props must be equal on the server and in the first client render. Read browser values, such as saved text, the window size or the system theme, after mounting.
 
-## Long streamed documents slow down
+See [React server rendering](react-ssr.md#check-the-first-frames-before-release) or [Vue server rendering](vue-ssr.md).
 
-Measure the stage that is growing: full-string preprocessors, an unfinished parse tail, framework conversion, highlighting, diagram rendering or layout. Incremental parsing does not make every update proportional only to new characters. See [Rendering and performance](rendering-and-performance.md) and [Mantine's code lifecycle](mantine-code-blocks.md#streaming-code-source-display-and-asynchronous-work).
+<span id="long-streamed-documents-slow-down"></span>
+
+## Slow long content
+
+Define options outside render, append text without changing earlier parts, and avoid very long tables. [Performance](rendering-and-performance.md#diagnose-performance-problems) lists symptoms and their causes.
 
 ## Deep HTML appears as plain text
 
-An engine `EngineRawHtmlDepthError` triggers a specific plain-text fallback for that frame; the next frame attempts normal parsing. Arbitrary plugin or handler errors are not covered by this exception and can still propagate. See [Core error contracts](api/core-engine-contracts.md#core-factories-and-lifecycles).
+HTML nested more than 256 levels deep is shown as text, usually because opening tags are repeated. Normal rendering returns in the next update after the nesting is reduced.
 
-## A Vue smooth wrapper stops reacting
+<span id="a-vue-smooth-wrapper-stops-reacting"></span>
 
-Pass a live getter to the composable and read current `.value` values inside it. Do not capture a one-time object containing the original source. Returned fields are computed refs; read `.value` in render functions or expose top-level refs for template unwrapping. The [Vue wrapper example](vue-streaming.md#build-a-custom-wrapper-with-a-live-getter) shows the complete pattern.
+## Vue smooth output does not update
+
+Pass a getter to `useSmoothStream`, so that it reads the current values:
+
+```ts
+const { content, streaming } = useSmoothStream(() => ({
+  content: source.value,
+  streaming: producing.value,
+}));
+```
+
+An object created once from `source.value` keeps the first text. The returned fields are computed refs. Read them with `.value` in script.
+
+<span id="prepare-a-reproduction"></span>
+
+## Report a problem
+
+Keep the smallest example that still reproduces the problem. For split rendering, keep the document wrapper, section order and IDs. Remove private content and include the following in a [bug report](https://github.com/ai-markdown/ai-markdown/issues/new/choose).
+
+```text
+Framework and package versions:
+Browser, and whether it is a production build:
+Complete Markdown source:
+Updates in order, including completion, Stop or failure:
+Component props, custom components and stylesheets:
+Expected result:
+Actual result:
+```
+
+Report a way around link or HTML sanitization [privately](https://github.com/ai-markdown/ai-markdown/security/advisories/new).

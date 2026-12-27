@@ -31,7 +31,7 @@
  * @module components/rehypeFooterAdorn
  */
 import { defaultAccessibilityLabels, type AIMarkdownAccessibilityLabels } from './accessibilityLabels';
-import { visit } from 'unist-util-visit';
+import { visitTree } from './visitTree';
 import type { Element as HastElement, Root as HastRoot, ElementContent } from 'hast';
 import { separateFootnoteLinks } from './footnoteLinks';
 import { isFootnoteSection } from './hastPredicates';
@@ -54,7 +54,7 @@ function isHr(node: ElementContent): boolean {
 export default function rehypeFooterAdorn(labels?: AIMarkdownAccessibilityLabels) {
   return (tree: HastRoot) => {
     const marks = new Set<HastElement>();
-    visit(tree, 'element', (el, _, parent) => {
+    visitTree(tree, 'element', (el, _, parent) => {
       if (el.tagName === 'footnote-sup') marks.add(el);
       // mdast-util-to-hast gives the generated <sup> and <a> the same
       // source position. Authored HTML has distinct tag offsets.

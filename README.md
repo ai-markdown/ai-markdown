@@ -2,19 +2,23 @@
 
 [Documentation](https://ai-markdown.github.io/docs/) · [中文文档](https://ai-markdown.github.io/zh-cn/docs/) · [Interactive examples](https://ai-markdown.github.io/examples/) · [Release notes](https://ai-markdown.github.io/docs/guides/release-highlights/)
 
-Render a growing Markdown response in **React or Vue**. Pass the accumulated text for each answer to one component. As new text arrives, AI Markdown reuses settled blocks and updates the unfinished part of the answer.
+A Markdown component for **React and Vue** that displays a message while an AI model is still writing it. It previews unfinished formulas and reuses finished blocks. When a tool card splits a message, the sections can share footnotes and links.
 
 [![CI on main](https://img.shields.io/github/actions/workflow/status/ai-markdown/ai-markdown/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/ai-markdown/ai-markdown/actions/workflows/ci.yml)
 [![Latest stable GitHub release](https://img.shields.io/github/v/release/ai-markdown/ai-markdown?sort=semver&label=release)](https://github.com/ai-markdown/ai-markdown/releases)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 
 [![React 19](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)](./packages/react#readme)
-[![Vue ^3.5](https://img.shields.io/badge/Vue-%5E3.5-42b883?logo=vuedotjs&logoColor=white)](./packages/vue#readme)
+[![Vue ^3.5.13](https://img.shields.io/badge/Vue-%5E3.5.13-42b883?logo=vuedotjs&logoColor=white)](./packages/vue#readme)
 [![Mantine 9](https://img.shields.io/badge/Mantine-9-339af0?logo=mantine&logoColor=white)](./packages/react-mantine#readme)
 
 ## Quick Start
 
-Choose your framework. Server rendering and build tools require Node.js 22.12 or newer. The examples assume an existing application. Use the [installation guide](https://ai-markdown.github.io/docs/guides/getting-started/) for package versions and peer dependencies.
+For Node.js scripts and workers, see [Engine and Core without a framework](https://ai-markdown.github.io/docs/guides/engine-and-core/).
+
+These examples assume an existing application. Server rendering and build tools require Node.js 22.12 or newer. See the [package overview](https://ai-markdown.github.io/docs/guides/getting-started/) for versions and peer dependencies.
+
+Pass all text received so far as `text`. Set `done` to `true` when the stream finishes, stops or fails.
 
 <a name="installation"></a>
 <a name="react-any-ui-library"></a>
@@ -31,15 +35,15 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 export function Answer({ text, done }: { text: string; done: boolean }) {
   return <AIMarkdown content={text} streaming={!done} />;
 }
 ```
 
-[First render](https://ai-markdown.github.io/docs/guides/react-quick-start/) · [Streaming chat](https://ai-markdown.github.io/docs/guides/streaming-chat-example/) · [React props](https://ai-markdown.github.io/docs/guides/api/react-props/)
+[First render](https://ai-markdown.github.io/docs/guides/quick-start/?framework=react) · [Streaming chat](https://ai-markdown.github.io/docs/guides/chat/?framework=react) · [React props](https://ai-markdown.github.io/docs/guides/api/react-props/)
 
 <a name="vue-adapter"></a>
 <a name="vue-35"></a>
@@ -47,14 +51,14 @@ export function Answer({ text, done }: { text: string; done: boolean }) {
 ### Vue
 
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
 ```vue
 <script setup lang="ts">
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 defineProps<{ text: string; done: boolean }>();
 </script>
@@ -64,23 +68,28 @@ defineProps<{ text: string; done: boolean }>();
 </template>
 ```
 
-[First render](https://ai-markdown.github.io/docs/guides/vue-quick-start/) · [Streaming in Vue](https://ai-markdown.github.io/docs/guides/vue-streaming/) · [Vue props and composables](https://ai-markdown.github.io/docs/vue/)
+[First render](https://ai-markdown.github.io/docs/guides/quick-start/?framework=vue) · [Streaming in Vue](https://ai-markdown.github.io/docs/guides/chat/?framework=vue) · [Vue props and composables](https://ai-markdown.github.io/docs/vue/)
 
 <a name="mantine-integration"></a>
 
 ### Mantine
 
-For React applications using Mantine 9, follow the [Mantine quick start](https://ai-markdown.github.io/docs/guides/react-mantine-quick-start/). It includes the theme and highlighting providers, style imports and a complete component. Install matching versions of the React adapter and Mantine integration.
+For React applications using Mantine 9, follow the [Mantine quick start](https://ai-markdown.github.io/docs/guides/quick-start/?framework=mantine). It includes the theme and highlighting providers, style imports and a complete component. Install matching versions of the React adapter and Mantine integration.
 
-[Code blocks and diagrams](https://ai-markdown.github.io/docs/guides/mantine-code-blocks/) · [Mantine API](https://ai-markdown.github.io/docs/react/mantine/#props-api-reference)
+[Code blocks and diagrams](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine) · [Mantine API](https://ai-markdown.github.io/docs/react/mantine/#props-api-reference)
 
 <a name="features"></a>
 
 ## Why ai-markdown?
 
-- **Streaming.** Append decoded text to the current message. Set `streaming` to `false` on completion or cancellation. Both adapters enable incremental parsing by default. Smooth reveal and the cursor are opt-in.
-- **Markdown for AI responses.** Render GFM, KaTeX math, footnotes and mixed CJK text. Add syntax highlighting, Mermaid, image previews or table export through the [rich components](https://ai-markdown.github.io/docs/guides/rich-components/).
-- **Shared documents.** Render one message with one component. If an answer spans independently mounted sections, use `AIMarkdownDocuments` to share footnotes and reference definitions across those sections.
+- **Long messages stay fast.** Finished blocks are kept, and mainly the new end is parsed. For a 20,000-character message in 334 updates, this took 0.76 s in total in React and 0.79 s in Vue, against 3.6 s with block reuse off. See the [measurement](https://ai-markdown.github.io/docs/guides/verification/#block-reuse).
+- **Unfinished text is readable.** Formulas are typeset while they arrive. Bold text and links can be closed for display with an optional preprocessor.
+- **One message can have several parts.** Text before and after a tool card shares links and footnotes with `AIMarkdownDocuments`.
+- **Text appears at an even pace.** Smooth output and the streaming cursor are optional.
+- **Rich content.** GFM, KaTeX, footnotes and mixed CJK text. Code highlighting, Mermaid, image previews and table export are [optional components](https://ai-markdown.github.io/docs/guides/optional-components/).
+- **React and Vue.** Both use the same engine, with the same syntax and options.
+
+Other remark and rehype plugins cannot be added. The [introduction](https://ai-markdown.github.io/docs/) lists the requirements and limits.
 
 <a name="stream-from-an-llm"></a>
 <a name="render-chunked-chat-messages-with-cross-chunk-references"></a>
@@ -98,20 +107,20 @@ For React applications using Mantine 9, follow the [Mantine quick start](https:/
 
 ## Recipes
 
-| I want to…                                        | Start here                                                                                                                                                                  |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Handle incoming text, completion and cancellation | [Streaming input](https://ai-markdown.github.io/docs/guides/streaming-input/)                                                                                               |
-| Smooth bursty updates                             | [React](https://ai-markdown.github.io/docs/guides/smooth-streaming/) · [Vue](https://ai-markdown.github.io/docs/guides/vue-streaming/#smooth-the-visible-output)            |
-| Display the cursor                                | [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                             |
-| Share footnotes or localize accessible names      | [Documents and references](https://ai-markdown.github.io/docs/guides/documents-and-references/)                                                                             |
-| Replace Markdown elements                         | [React components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Vue components and slots](https://ai-markdown.github.io/docs/guides/vue-customization/) |
-| Render highlighted code and diagrams              | [Rich components](https://ai-markdown.github.io/docs/guides/rich-components/) · [Mantine](https://ai-markdown.github.io/docs/guides/mantine-code-blocks/)                   |
-| Read message metadata in a child                  | [React context](https://ai-markdown.github.io/docs/guides/metadata-context/) · [Vue slots](https://ai-markdown.github.io/docs/vue/#custom-vue-components-and-slots)         |
-| Enable plugins or strip frontmatter               | [Markdown features](https://ai-markdown.github.io/docs/guides/markdown-features/) · [Preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)       |
-| Customize typography                              | [CSS variables](https://ai-markdown.github.io/docs/guides/design-tokens/) · [Mixed-language text](https://ai-markdown.github.io/docs/guides/cjk-typography/)                |
-| Configure URL schemes and HTML handling           | [Links and HTML safety](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                        |
-| Coordinate several renderers                      | [React](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/) · [Vue](https://ai-markdown.github.io/docs/guides/vue-documents/)                              |
-| Render on the server                              | [React SSR](https://ai-markdown.github.io/docs/guides/react-ssr/) · [Vue SSR](https://ai-markdown.github.io/docs/guides/vue-ssr/)                                           |
+| I want to…                                        | Start here                                                                                                                                                                          |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Handle incoming text, completion and cancellation | [Streaming input](https://ai-markdown.github.io/docs/guides/streaming-input/)                                                                                                       |
+| Smooth bursty updates                             | [React](https://ai-markdown.github.io/docs/guides/smooth-streaming/?framework=react#usage) · [Vue](https://ai-markdown.github.io/docs/guides/smooth-streaming/?framework=vue#usage) |
+| Display the cursor                                | [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                     |
+| Share footnotes or localize accessible names      | [Documents and references](https://ai-markdown.github.io/docs/guides/documents-and-references/)                                                                                     |
+| Replace Markdown elements                         | [React](https://ai-markdown.github.io/docs/guides/custom-components/?framework=react) · [Vue](https://ai-markdown.github.io/docs/guides/custom-components/?framework=vue)           |
+| Render highlighted code and diagrams              | [Optional components](https://ai-markdown.github.io/docs/guides/optional-components/) · [Mantine](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine)         |
+| Read message metadata in a child                  | [React context](https://ai-markdown.github.io/docs/guides/metadata-context/) · [Vue slots](https://ai-markdown.github.io/docs/vue/#custom-vue-components-and-slots)                 |
+| Enable plugins or strip frontmatter               | [Markdown features](https://ai-markdown.github.io/docs/guides/markdown-features/) · [Preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)               |
+| Customize typography                              | [CSS variables](https://ai-markdown.github.io/docs/guides/design-tokens/) · [Mixed-language text](https://ai-markdown.github.io/docs/guides/cjk-typography/)                        |
+| Configure URL schemes and HTML handling           | [Links and HTML safety](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                |
+| Coordinate several renderers                      | [Split answers and shared references](https://ai-markdown.github.io/docs/guides/documents-and-references/)                                                                          |
+| Render on the server                              | [React SSR](https://ai-markdown.github.io/docs/guides/react-ssr/) · [Vue SSR](https://ai-markdown.github.io/docs/guides/vue-ssr/)                                                   |
 
 <a name="advanced-customization--extension"></a>
 <a name="aimarkdown-props"></a>

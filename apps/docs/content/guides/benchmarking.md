@@ -1,14 +1,18 @@
-# Benchmarking
+# Run benchmarks
 
-Measure the integration and workload you intend to change. The [July 2026 benchmark record](benchmark.md) is historical evidence, not a current latency promise.
+Use the repository's tools to check whether a change to AI Markdown affects rendering cost. Measure the integration and workload you intend to change.
+
+If you are measuring an app that uses AI Markdown, follow [Measure rendering costs](rendering-and-performance.md) instead. [Validation and measurements](verification.md) explains recorded results and their limits. The [July 2026 benchmark record](benchmark.md) is historical evidence, not a current latency promise.
 
 ## Choose the measuring tool
 
-| Tool                  | Use it for                                                                       | Limits                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `pnpm bench:unit`     | Isolated LaTeX preprocessing microbenchmarks                                     | Does not measure rendering, layout or document coordination                                       |
-| Storybook comparisons | Attributing parsing and React commit work                                        | Development-mode measurements are not production latency estimates                                |
-| `pnpm bench:web`      | Production browser integration, frame gaps, long tasks and DOM/viewport behavior | Current apps cover React, Mantine and a React text control; they do not establish Vue performance |
+| Tool                                           | Use it for                                                                       | Limits                                                                                                       |
+| ---------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `pnpm bench:unit`                              | Isolated LaTeX preprocessing microbenchmarks                                     | Does not measure rendering, layout or document coordination                                                  |
+| Storybook comparisons                          | Attributing parsing and React commit work                                        | Development-mode measurements are not production latency estimates                                           |
+| `pnpm bench:web`                               | Production browser integration, frame gaps, long tasks and DOM/viewport behavior | Current apps cover React, Mantine and a React text control; they do not establish Vue performance            |
+| `pnpm bench:sentinel`                          | Comparing React or Vue with an older build of the same adapter                   | Catches large slowdowns in four fixed workloads; does not cover network pacing, smooth output or input delay |
+| `node scripts/test-math-preview.mjs --measure` | Streaming formula previews in React, Vue and Mantine, including bundle size      | Preview timings use the candidate build alone; local results depend on the machine                           |
 
 ## Run a focused production scenario
 
@@ -23,6 +27,17 @@ pnpm bench:web --app react-core --scenario code-dense --repeats 5
 The self-test checks that the measuring instrument responds to injected work. It is not a library speed threshold. Results are written under the ignored `benchmarks/results/` directory. See the [browser harness guide](../../../../benchmarks/README.md) for scenario selection, comparison commands, timeouts and dispatch defaults.
 
 Do not infer smooth-reveal performance from a scenario that only supplies uniformly paced source updates. Verify which controller, coordination path and presentation features the scenario actually exercises.
+
+## Compare two builds of the same adapter
+
+Check out the older revision in a separate directory. Install its dependencies and build it there, then build the current one. Pass the older directory to either command:
+
+```bash
+pnpm bench:sentinel --baseline /path/to/built/baseline
+node scripts/test-math-preview.mjs --measure /path/to/built/baseline
+```
+
+Both commands exit with an error when a limit is exceeded or a comparison is inconclusive. Run them on an idle machine. The [renderer comparison](../../../../benchmarks/sentinel/README.md) and [formula check](../../../../benchmarks/runner/math-preview.md) guides explain their limits and reports.
 
 ## Re-measure a current change
 

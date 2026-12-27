@@ -1,3 +1,4 @@
+import { collectDefLabels } from '@ai-markdown/engine';
 import { expect, test } from 'vitest';
 import { buildContributionChain, deriveCoordinationPolicy, derivePhantomTargets } from './coordinationPreparation';
 const empty = { footnoteLabels: new Set<string>(), linkLabels: new Set<string>() };
@@ -49,4 +50,16 @@ test('contribution policy tracks every named body-affecting identity', () => {
   for (const key of Object.keys(input)) {
     expect(buildContributionChain({ ...input, [key]: Symbol(key) })).not.toEqual(before);
   }
+});
+
+test('a link label that reads as a footnote is supplied like any other', () => {
+  const labels = collectDefLabels('[a]: /a\n    [^b]: /b\n[^c d]: /c');
+  expect([...labels.linkLabels].sort()).toEqual(['A', '^B', '^C D']);
+  const { missingFootnotes, missingLinks } = derivePhantomTargets({
+    content: 'see [a], [^b] and [^c d]',
+    ownLabels: { footnoteLabels: new Set(), linkLabels: new Set() },
+    labels,
+  });
+  expect([...missingFootnotes]).toEqual([]);
+  expect([...missingLinks].sort()).toEqual(['A', '^B', '^C D']);
 });

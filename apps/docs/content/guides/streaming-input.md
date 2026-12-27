@@ -1,39 +1,100 @@
 # Streaming input
 
-React and Vue accept the complete current Markdown string on every update. Your application receives and decodes transport data, accumulates the source, and tells the renderer whether the producer is still running.
+Pass all text received so far as `content` on every update, and set `streaming` to `true` while more is coming.
 
-## Use one renderer per message
+- **Reuse the component** - a network packet can end inside a word, a code block or a formula. Keep updating the same component.
+- **Complete text** - use one component per message. With [split rendering](documents-and-references.md), pass each component all text received so far for its section.
+- **Any source** - Fetch, an SDK or a WebSocket. Requests, decoding, cancellation and retries stay in your application.
 
-For an ordinary chat answer, start with an empty string and append decoded text to application state. Pass that accumulated string as `content`. A network packet can end inside a word, code fence or formula; it is not a new Markdown component.
+<span id="use-one-renderer-per-message"></span>
 
-| Term               | Meaning                                                             |
-| ------------------ | ------------------------------------------------------------------- |
-| Transport delta    | Newly received text after your transport has decoded and framed it  |
-| Accumulated source | All text received for the current message; the renderer's `content` |
-| Visible prefix     | The portion currently displayed when smooth reveal is enabled       |
-| Markdown unit      | One independently parsed renderer; usually the entire message       |
-| Logical document   | One or more Markdown units that intentionally share references      |
+## Usage
 
-The renderer does not implement Fetch, SSE framing, UTF-8 decoding, cancellation or retries. In particular, a Fetch reader's byte chunks are not necessarily complete SSE events. The [React chat recipe](streaming-chat-example.md) includes transport framing and cancellation.
+<!-- framework-tabs -->
 
-## Separate producer state from displayed state
+**React**
 
-`streaming` describes whether the producer is active. Incremental parsing is controlled separately by `incrementalParse`, which defaults to `true` in both adapters on the client.
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
-The base renderer displays the current source directly. A smooth renderer can still have text to reveal after the producer finishes. Its rendered streaming state remains active until that backlog drains. Drive your transport's completion state from the transport; drive a custom reveal UI from the smooth hook or composable's returned state.
+export function Message({ content, streaming }: { content: string; streaming: boolean }) {
+  return <AIMarkdown content={content} streaming={streaming} />;
+}
+```
 
-Smooth rendering shows initial content immediately, including server output and remounts. Later appends can animate; replacements snap to the new source. Mount a new message empty if its future appends should reveal progressively. Do not expect mounting an already completed answer to replay it.
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+defineProps<{ content: string; streaming: boolean }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="streaming" />
+</template>
+```
+
+**React + Mantine**
+
+```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import '@ai-markdown/react-mantine/styles.css';
+
+export function Message({ content, streaming }: { content: string; streaming: boolean }) {
+  return <MantineAIMarkdown content={content} streaming={streaming} />;
+}
+```
+
+<!-- /framework-tabs -->
+
+- Start with an empty string. Append deltas and replace the text with each snapshot.
+- For a complete component with a request, see [Streaming chat](chat.md). To decode a response yourself, see [Read SSE events](reading-sse.md).
+
+<span id="tell-deltas-from-snapshots"></span>
+
+## Deltas and snapshots
+
+Check how the SDK defines each field. For example, in the [Vercel AI SDK](chat.md#vercel-ai-sdk), append the `delta` of each `text-delta` event. With `useChat`, use `part.text` directly as a snapshot of that text part.
+
+| Form     | First update | Second update | How to update                   |
+| -------- | ------------ | ------------- | ------------------------------- |
+| Delta    | `Rain `      | `today`       | Append with `content += update` |
+| Snapshot | `Rain `      | `Rain today`  | Replace with `content = update` |
+
+Logs alone can be ambiguous. The same two values, `a` and `aa`, produce `aaa` as deltas and `aa` as snapshots.
 
 ## Finish, cancel and start again
 
-On completion, set the input `streaming` state to `false`. On cancellation, abort your transport and stop further updates, then clear that state. Already received text can still drain through a smooth renderer. Decide in application code whether cancellation should retain or discard that text.
+| Event       | `content`                                      | `streaming` |
+| ----------- | ---------------------------------------------- | ----------- |
+| Completed   | Keep                                           | `false`     |
+| Failed      | Keep the text received so far                  | `false`     |
+| Stopped     | Abort the request, then keep or clear the text | `false`     |
+| Regenerated | Set to an empty string                         | `true`      |
 
-Replacing `content` is supported. When a new message also needs a fresh coordinated turn, give it a new component registration; a coordinator's completion is sticky within the current registration lifetime. See [documents and references](documents-and-references.md).
+- Ignore updates from an aborted request.
+- You can replace `content` at any time. The new text appears immediately unless the section is still queued. A queued section reveals the new text when its turn starts.
+- When you [reveal sections one after another](documents-and-references.md#reveal-sections-one-after-another), give the sections of a new message new keys.
 
-## Choose the framework recipe
+<span id="separate-producer-state-from-displayed-state"></span>
 
-- **React:** [end-to-end chat](streaming-chat-example.md), [smooth rendering](smooth-streaming.md), [cursor](streaming-cursor.md).
-- **Vue** — [chat over SSE](vue-streaming.md#stream-a-chat-response-over-sse), [smooth rendering](vue-streaming.md#smooth-the-visible-output), [cursor](streaming-cursor.md).
-- **Mantine:** [smooth streaming](../reference/react-mantine.md#smooth-streaming) and [code display cadence](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work).
+## Producer state and displayed state
 
-Use a cursor component or slot instead of appending a cursor character to the Markdown source. This keeps the indicator out of parsing, copying and saved content.
+`streaming` describes the source. With [smooth output](smooth-streaming.md), text can still be appearing after the source has ended.
+
+- Use your request state to save the message or allow the next request.
+- For controls that wait for the last visible text, check the [completion state](smooth-streaming.md#completion-state). Queued sections also return `streaming: false`.
+- [Incremental parsing](rendering-and-performance.md#append-only) is independent of `streaming`. In the browser, React and Vue enable it by default. Setting either `incrementalParse` or `blockMemo` to `false` disables it.
+
+<span id="choose-the-framework-recipe"></span>
+
+## Related pages
+
+- [Smooth output](smooth-streaming.md)
+- [Streaming cursor](streaming-cursor.md)
+- [Incomplete Markdown](incomplete-markdown.md)
+- [Mantine code blocks while streaming](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work)

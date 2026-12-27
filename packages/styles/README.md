@@ -1,88 +1,264 @@
 # @ai-markdown/styles
 
-[Documentation](https://ai-markdown.github.io/docs/) · [Examples](https://ai-markdown.github.io/examples/) · [Website](https://ai-markdown.github.io/)
+[Documentation](https://ai-markdown.github.io/docs/styles/) · [Examples](https://ai-markdown.github.io/examples/) · [Website](https://ai-markdown.github.io/)
 
 [![@ai-markdown/styles stable](https://img.shields.io/npm/v/@ai-markdown/styles?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles?activeTab=versions)
 [![@ai-markdown/styles monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/styles?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-Framework-independent stylesheets for ai-markdown: the default typography and the look of the built-in rich components. The package contains only CSS; it has no JavaScript and no type declarations.
+Stylesheets for the default typography and the optional components.
 
-Import `@ai-markdown/styles/markdown.css` for the default React and Vue typography. Rich components have their own optional stylesheet entries below. Mantine includes the generating-image rules and streaming cursor animation in `@ai-markdown/react-mantine/styles.css`.
+- **CSS only** - no JavaScript, no type declarations and no root entry. Import one of the paths below.
+- **Framework-independent** - React and Vue share the same files.
+- **Themeable** - sizes, spacing, fonts and colors are CSS variables.
+- **Split by component** - load only the rules you use.
 
-## Who installs it
+<span id="who-installs-it"></span>
 
-An application that imports one of the entries below installs it next to its framework package, whichever framework that is. It is not a dependency of `@ai-markdown/react`, `@ai-markdown/vue` or `@ai-markdown/react-mantine`; React and Vue declare it as an optional peer of their own version, so install the same version as the adapter. Adapter authors install it to reuse the default look.
+## Install
 
 ```bash
-npm install @ai-markdown/styles
+pnpm add @ai-markdown/styles
 ```
 
-## Typography
-
-| Export                                     | Contents                                                                                                                                                                                              |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css`, `image-generating.css` and `cursor.css`.                                                                                        |
-| `@ai-markdown/styles/tokens.css`           | Shared design tokens: sizes, spacing and fonts on every `[data-aimd-variant]` root, the light colors on every `[data-aimd-color-scheme]` root and the dark ones on `[data-aimd-color-scheme="dark"]`. |
-| `@ai-markdown/styles/typography.css`       | The element rules (headings, paragraphs, lists, tables, code and the rest) on `.aimd-typography-root`. They read the tokens and declare none of their own.                                            |
-| `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` chip shown while an image is still being generated.                                                                                                                      |
-| `@ai-markdown/styles/cursor.css`           | Blink, spin, transitions and reduced-motion styles for the React and Vue streaming cursor.                                                                                                            |
-
-The cursor is opt-in in both React and Vue. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation. Import `markdown.css` to include the default typography. Import individual stylesheets when you compose your own typography, for example your own tokens with the default element rules.
-
-## Components
-
-| Export                                       | Contents                                                                                            | JavaScript entry                                                 |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `@ai-markdown/styles/components.css`         | Every rich component: imports the four files below.                                                 | `components`                                                     |
-| `@ai-markdown/styles/components/code.css`    | Code block and its toolbar, plus the diagram styles, because a diagram renders inside a code block. | `components/code`, including `code/plain` and `code/independent` |
-| `@ai-markdown/styles/components/table.css`   | Table and its toolbar.                                                                              | `components/table`                                               |
-| `@ai-markdown/styles/components/image.css`   | Image, its loading and error states, the fullscreen preview and the generating chip.                | `components/image`                                               |
-| `@ai-markdown/styles/components/diagram.css` | Diagram viewport and controls.                                                                      | `components/diagram`                                             |
-
-Each component stylesheet is self-contained: it imports `tokens.css` (the panels use `--aimd-color-border`, `--aimd-color-surface` and `--aimd-color-surface-text`), and the toolbar and the generating chip it needs, by relative path. `components.css` only aggregates the four files. The classes are scoped to `aimd-*`.
-
-See [design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) for the token reference and [rich components](https://ai-markdown.github.io/docs/guides/rich-components/) for the component classes and their variables.
+- Install the same version as `@ai-markdown/react` or `@ai-markdown/vue`. Both declare it as an optional peer dependency and do not install it.
+- Skip this package if you write all styles yourself. [Mantine](#mantine) uses it for optional tables, images and custom language previews.
 
 ## Usage
 
-The default typography:
+Import the default typography once in your application. For formulas, load the KaTeX stylesheet first so that `--aimd-katex-font-size` takes effect.
 
 ```ts
+import 'katex/dist/katex.min.css'; // only when you show math
 import '@ai-markdown/styles/markdown.css';
 ```
 
-Every rich component:
+<span id="css-entries"></span>
+<span id="what-each-entry-contains"></span>
+<span id="choose-styles"></span>
+<span id="choose-your-imports"></span>
+
+## Import paths
+
+### Typography
+
+| Import path                                | Contents                                                                                             |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `@ai-markdown/styles/markdown.css`         | Default typography: all four files below                                                             |
+| `@ai-markdown/styles/tokens.css`           | The CSS variables                                                                                    |
+| `@ai-markdown/styles/typography.css`       | The element rules. They read the variables and declare none                                          |
+| `@ai-markdown/styles/image-generating.css` | The placeholder of an image that is still being written                                              |
+| `@ai-markdown/styles/cursor.css`           | The animation of the [streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/) |
+
+### Components
+
+| Import path                                  | Contents                                            | Component entries of React and Vue                                        |
+| -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `@ai-markdown/styles/components.css`         | All four files below                                | `components`                                                              |
+| `@ai-markdown/styles/components/code.css`    | Code block, toolbar and the diagrams inside it      | `components/code`, `components/code/plain`, `components/code/independent` |
+| `@ai-markdown/styles/components/table.css`   | Table and toolbar                                   | `components/table`                                                        |
+| `@ai-markdown/styles/components/image.css`   | Image, loading and error states, fullscreen preview | `components/image`                                                        |
+| `@ai-markdown/styles/components/diagram.css` | Diagram viewport and controls                       | `components/diagram`                                                      |
+
+- Each component stylesheet works without `markdown.css`.
+- `markdown.css` and `components.css` already contain their parts. Do not import those again.
+- A stylesheet never registers a component, and a component never loads its stylesheet.
+
+<span id="using-both-collections"></span>
+
+### Typography and all components
 
 ```ts
+import '@ai-markdown/styles/markdown.css';
 import '@ai-markdown/styles/components.css';
 ```
 
-One rich component, with its own stylesheet:
+<span id="load-only-the-rules-you-use"></span>
+
+### Selected files
+
+The default typography without the cursor animation:
 
 ```ts
-import { MarkdownTable } from '@ai-markdown/react/components/table';
-import '@ai-markdown/styles/components/table.css';
+import '@ai-markdown/styles/image-generating.css';
+import '@ai-markdown/styles/tokens.css';
+import '@ai-markdown/styles/typography.css';
 ```
 
-The `aimd-typography-root` class enables the element rules. Variant and scheme attributes select the tokens on each themed root. The default size anchor is `0.9375rem`. React and Vue set it inline from `fontSize` on the typography shell and on each rich-component root. An adapter can emit the same markup:
+<span id="table-example"></span>
+<span id="add-copy-and-csv-download-to-a-table"></span>
+<span id="react"></span>
+<span id="vue"></span>
+<span id="check-the-result"></span>
+
+## Component styles
+
+Register the component, then import its stylesheet. This example adds copy and CSV download buttons to tables:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { MarkdownTable } from '@ai-markdown/react/components/table';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/table.css';
+
+const components = { table: MarkdownTable };
+const content = '| Route | Minutes |\n| --- | --- |\n| A | 15 |\n| B | 24 |';
+
+export function RouteTable() {
+  return <AIMarkdown content={content} customComponents={components} />;
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import { MarkdownTable } from '@ai-markdown/vue/components/table';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/table.css';
+
+const components = { table: MarkdownTable };
+const content = '| Route | Minutes |\n| --- | --- |\n| A | 15 |\n| B | 24 |';
+</script>
+
+<template>
+  <AIMarkdown :content="content" :custom-components="components" />
+</template>
+```
+
+<!-- /framework-tabs -->
+
+See [optional components](https://ai-markdown.github.io/docs/guides/optional-components/) for the other components.
+
+<span id="custom-typography"></span>
+<span id="keep-your-own-typography-and-colors"></span>
+
+## Customization
+
+<span id="change-a-few-values"></span>
+
+### Override variables
+
+Keep `markdown.css` and set variables in your own stylesheet:
+
+```css
+[data-aimd-variant='default'] {
+  --aimd-h2-font-size: calc(var(--aimd-font-size-root) * 1.4);
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 0.6);
+}
+[data-aimd-color-scheme='light'] {
+  --aimd-color-anchor: #c2255c;
+}
+```
+
+Set them on the `data-aimd-*` attributes, not on `:root`. See [design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) for every variable and its default.
+
+<span id="supply-all-the-values"></span>
+
+### Replace all variables
+
+Import `typography.css` without `tokens.css` and define the variables yourself. Missing spacing variables can reset margins to `0`. Each optional component stylesheet also imports `tokens.css`, so override those defaults on the matching attributes.
+
+<span id="the-markup-the-rules-need"></span>
+
+### Required markup
+
+The default components render this element. A [custom typography component](https://ai-markdown.github.io/docs/guides/custom-typography/) that reuses the rules needs the same attributes:
 
 ```html
 <div
   class="aimd-typography-root"
   data-aimd-variant="default"
   data-aimd-color-scheme="light"
-  style="--aimd-font-size-root: 16px"
+  style="width: 100%; font-size: 16px; --aimd-font-size-root: 16px"
 >
   …
 </div>
 ```
 
-The stylesheets use relative `@import`s. A bundler resolves them; if you serve the files directly, keep the package's directory layout.
+| Attribute                | Effect                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `aimd-typography-root`   | Turns on the element rules                                                   |
+| `data-aimd-variant`      | Selects sizes, spacing and fonts                                             |
+| `data-aimd-color-scheme` | Selects colors                                                               |
+| `font-size`              | Body text size. React and Vue set it from `fontSize` (default `0.9375rem`)   |
+| `--aimd-font-size-root`  | Base for headings, spacing and code. Set it to the same value as `font-size` |
+
+The optional components set both `data-aimd-*` attributes and `--aimd-font-size-root` on their own root elements.
+
+<span id="add-only-the-cursor-animation"></span>
+
+### Cursor animation only
+
+For your own typography with the built-in cursor:
+
+```ts
+import '@ai-markdown/styles/cursor.css';
+```
+
+<span id="mantine-css"></span>
+<span id="react-and-mantine"></span>
+
+## Mantine
+
+Load `@ai-markdown/react-mantine/styles.css` after Mantine's stylesheets for Markdown spacing, diagrams and the cursor animation.
+
+```ts
+import 'highlight.js/styles/github.css'; // only with the highlight.js adapter
+import '@mantine/core/styles.css';
+import '@mantine/code-highlight/styles.css';
+import '@ai-markdown/react-mantine/styles.css';
+import 'katex/dist/katex.min.css'; // only when you show math
+```
+
+- Colors and fonts come from your Mantine theme. Sizes and spacing follow the `fontSize` prop.
+- Import a highlight.js theme before the Mantine stylesheets.
+- To use `MarkdownTable` or `MarkdownImage`, install `@ai-markdown/styles` and import `components/table.css` or `components/image.css`.
+- [Custom language previews](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine#extend-a-code-language) use the React toolbar. Import `@ai-markdown/styles/components/code.css` for it.
+- A custom `pre` component replaces the Mantine code block and needs its own stylesheet.
+
+Override a heading size or paragraph spacing in a stylesheet loaded after the package:
+
+```css
+.aimd-mantine-extra-styles {
+  --mantine-h1-font-size: 1.5rem;
+}
+.aimd-mantine-extra-styles p {
+  margin-bottom: 0.5rem;
+}
+```
+
+<span id="missing-styles"></span>
+<span id="when-styles-are-missing"></span>
+
+## FAQ
+
+| Symptom                                    | Solution                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Text looks like the rest of the page       | Import `markdown.css` and check that the root element has the class `aimd-typography-root`                   |
+| A table has no buttons                     | Map `table` to `MarkdownTable`. In Vue, a `table` slot takes precedence                                      |
+| Buttons have no toolbar layout             | Import the stylesheet of that component                                                                      |
+| A variable override has no effect          | Set it on the element with the `data-aimd-*` attribute, and outside `@layer`                                 |
+| A font size override has no effect         | Set the `fontSize` prop. It writes `--aimd-font-size-root` inline                                            |
+| The cursor does not move                   | Import `cursor.css`, `markdown.css` or the Mantine stylesheet, and check the system's reduced-motion setting |
+| Formulas are misaligned                    | Import `katex/dist/katex.min.css` and check that its fonts load                                              |
+| Styles are missing after deployment        | The files use relative `@import`. Bundle them, or keep the directory layout                                  |
+| TypeScript reports TS2882 for a CSS import | Include your bundler's CSS types, such as `vite/client`, or add `declare module '*.css';`                    |
+
+<span id="for-adapter-authors"></span>
+
+## Other frameworks
+
+Render the [required markup](#required-markup) and import these stylesheets. All class names start with `aimd-`. See [Build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
 
 ## Versioning
 
-This package is on the release train: it has the same version as `@ai-markdown/engine`, `@ai-markdown/core`, `@ai-markdown/react`, `@ai-markdown/vue` and `@ai-markdown/react-mantine`. It is first published with 3.8.0.
+Released together with engine, core, react, vue and react-mantine at the same version. First published with 3.8.0.
 
 ## License
 

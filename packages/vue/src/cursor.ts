@@ -9,12 +9,11 @@ import {
   toRaw,
   watchEffect,
 } from 'vue';
-import { footnoteSafeId } from '@ai-markdown/engine';
+import { detectAnchorTextNode } from '@ai-markdown/core';
 import {
   cursorPlacement,
   cursorIndicatorGeometry,
   cursorIndicatorState,
-  cursorMayEnter,
   scheduleCursorStall,
 } from '@ai-markdown/core/components';
 import { onActiveMount } from './activeMount';
@@ -128,13 +127,6 @@ const shellStyle: CSSProperties = {
 };
 const holderStyle: CSSProperties = { position: 'absolute', top: 0, pointerEvents: 'none' };
 
-/** Whether a child can hold the tail: visible text, or an element that is not cursor or footnote furniture. */
-function isTail(child: ChildNode, marker: Element): boolean {
-  if (child === marker || child.nodeType === Node.COMMENT_NODE) return false;
-  if (child.nodeType === Node.TEXT_NODE) return !!child.textContent?.trim();
-  return child instanceof Element && !child.matches('[data-footnotes], [data-footnote-backref], [data-aimd-tail-kind]');
-}
-
 /** Vue owns layout observation; engine/core never read browser globals. */
 export const AIMarkdownStreamingCursor = defineComponent({
   name: 'AIMarkdownStreamingCursor',
@@ -170,33 +162,11 @@ export const AIMarkdownStreamingCursor = defineComponent({
       const marker = shell.value;
       const positioned = holder.value;
       if (!marker || !positioned || !root) return;
-      const signal = root.querySelector<HTMLElement>(':scope > [data-aimd-tail-kind]');
-      if (signal?.dataset.aimdTailKind === 'invisible-def') return hide();
-      let target: Element = root;
-      if (signal?.dataset.aimdTailKind === 'footnote-def') {
-        const id = `${signal.dataset.aimdClobberPrefix}fn-${footnoteSafeId(signal.dataset.aimdTailLabel ?? '')}`;
-        const li = Array.from(root.querySelectorAll(':scope > [data-footnotes] > ol > li')).find(
-          (node) => node.id === id
-        );
-        if (!li) return hide();
-        target = li;
-      }
-      // Follow only the actual trailing branch. A code/math/image tail hides
-      // the cursor rather than pointing at an earlier paragraph.
-      let node: Node | undefined = target;
-      while (node?.nodeType === Node.ELEMENT_NODE) {
-        const element = node as Element;
-        // The content root is where the walk starts, not an element it
-        // decides to enter: only the elements below the root are asked.
-        if (element !== root && !cursorMayEnter(element)) return hide();
-        let last: ChildNode | null = element.lastChild;
-        while (last && !isTail(last, marker)) last = last.previousSibling;
-        node = last ?? undefined;
-      }
-      if (!node || node.nodeType !== Node.TEXT_NODE) return hide();
+      const node = detectAnchorTextNode(root, marker) as Text | null;
+      if (!node) return hide();
       const doc = node.ownerDocument;
       const win = doc?.defaultView;
-      const data = (node as Text).data;
+      const data = node.data;
       const end = data.trimEnd().length;
       if (!doc || !win || !end) return hide();
       // Range offsets count UTF-16 units. Keep a trailing surrogate pair together.

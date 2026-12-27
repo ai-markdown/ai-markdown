@@ -9,7 +9,7 @@ import { renderToString } from 'react-dom/server';
 import { createRemendPreprocessor } from '@ai-markdown/engine';
 import { AIMarkdown, AIMarkdownStreamingCursor } from '@ai-markdown/react';
 import { MarkdownImage, createMarkdownImage } from '@ai-markdown/react/components/image';
-import { detectAnchorTextNode } from './detectAnchor';
+import { detectAnchorTextNode } from '@ai-markdown/core';
 
 const preprocessors = [createRemendPreprocessor()];
 

@@ -27,7 +27,7 @@
 import type { InlineCode, Parent, Root, Text } from 'mdast';
 import { retext } from 'retext';
 import retextSmartypants from 'retext-smartypants';
-import { SKIP, visit } from 'unist-util-visit';
+import { SKIP, visitTree } from './visitTree';
 
 /** The blocks whose children are phrasing content. `defListTerm` is
  *  `remark-definition-list`'s term. */
@@ -84,7 +84,7 @@ function smartenBlock(leaves: readonly Leaf[]): void {
 
 export default function remarkSmartypants() {
   return (tree: Root): void => {
-    visit(tree, (node, index, parent) => {
+    visitTree(tree, (node, index, parent) => {
       if (PHRASING_BLOCKS.has(node.type)) {
         const leaves: Leaf[] = [];
         collectLeaves(node as Parent, leaves);

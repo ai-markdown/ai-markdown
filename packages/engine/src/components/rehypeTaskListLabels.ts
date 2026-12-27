@@ -1,11 +1,11 @@
 import { defaultAccessibilityLabels, type AIMarkdownAccessibilityLabels } from './accessibilityLabels';
 import type { Element, ElementContent, Root } from 'hast';
-import { visit } from 'unist-util-visit';
+import { visitTree } from './visitTree';
 
 /** Name task status controls from their own item, excluding nested lists. */
 export default function rehypeTaskListLabels(labels?: AIMarkdownAccessibilityLabels) {
   return (tree: Root) => {
-    visit(tree, 'element', (item: Element) => {
+    visitTree(tree, 'element', (item: Element) => {
       if (
         item.tagName !== 'li' ||
         !Array.isArray(item.properties.className) ||

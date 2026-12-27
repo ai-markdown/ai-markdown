@@ -314,6 +314,25 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     stable(paired + row + end);
   });
 
+  test.each([
+    ['- <i title="> [l](/$a$)"', 'e>'],
+    ['- $$">[l](/$a$)', '\\(x'],
+  ])('a list can interrupt a quoted HTML attribute (seed 3000011, %j)', (item, append) => {
+    for (const nl of ['\n', '\r\n']) {
+      const pad = 'a'.repeat(512) + nl;
+      const start = '<span title="multi' + nl + item + nl;
+      const stage = createIncrementalLatexPreprocessor();
+      for (const input of [pad + start, pad + start + append]) {
+        const streamed = preprocessAIMDFrame(input, { streaming: true, latexPreprocessor: stage });
+        const full = preprocessAIMDFrame(input, { streaming: true });
+        expect(streamed.text).toBe(full.text);
+        expect(streamed.tail?.source).toBe(full.tail?.source);
+      }
+      replay([start, append]);
+      replaySized(start + append, 1);
+    }
+  });
+
   test.each(['\n', '\r\n'])('an inline span changes the protected split across a cut (seed 1331600405, %j)', (nl) => {
     const line = 'settled prose with $x^2$ and \\(y\\) inline, nothing open.';
     const doc = [line, '$$', '\t$$', ' \t`', '$$ E = mc^2', '`', '', ''].join(nl);
@@ -1192,5 +1211,196 @@ describe('an indented $$ opener bounded by its container: both entry points agre
     replaySized('- Item\r\n\r\n  $$\r\n  x\r\n\r\nAfter the list.', 1);
     replaySized('- Item\n\n  $$\n  x\n\n  \n  \nAfter', 1);
     replaySized('- Item\n\n  $$\n  x\n\n\tAfter', 1);
+  });
+});
+
+describe('text the tokenizer can still read in two ways stays out of the frozen prefix', () => {
+  test.each(['\n', '\r\n'])('text math cannot pair across a heading after markup (seed 597635113, %j)', (nl) => {
+    const pad = 'settled prose with $x^2$ and \\(y\\) inline, nothing open.' + nl;
+    const before = ['     $$', '<b>$$x</b>', 'a $$ b'].join(nl) + nl;
+    const after = '<b>$$x</b>' + nl;
+    const link = ['x <i title="> [l](/$a$)"', 'prose text with $x^2$ inline', ''].join(nl);
+    const closer = '<a href=/x/y title="$$">' + nl;
+    for (const heading of ['===', '---', '  # next']) {
+      const head = before + heading + nl + after;
+      replay([pad, head, link, closer]);
+      replay([pad + head + link, closer]);
+      replaySized(pad + head + link + closer, 1);
+    }
+  });
+
+  test.each(['\n', '\r\n'])('a lazy list continuation cannot open a table (seed 1518992336, %j)', (nl) => {
+    const pad = ('settled prose with $x^2$ and \\(y\\) inline, nothing open.' + nl).repeat(10);
+    const rows = ['| a |', '| - |', '| $$ |', 'a | b', '- | -', 'c | $$', '| --- | --- |', ''].join(nl);
+    const link = '[l](/u?$a$b) and $y$' + nl;
+    const doc = pad + rows + link + '$20. Note \\textbf{Let $n$ be}' + nl;
+    for (const options of [{ freezeThreshold: 0, backoff: false }, { freezeThreshold: 0 }, {}]) {
+      const stage = createIncrementalLatexPreprocessor(options);
+      for (const source of scheduleSnapshots(doc, [5, 1, 13, 74, 13])) {
+        expect(preprocessAIMDFrame(source, { streaming: true, latexPreprocessor: stage })).toEqual(
+          preprocessAIMDFrame(source, { streaming: true })
+        );
+      }
+    }
+    replay([pad, rows, link, '$$z$$']);
+    replay([pad + rows + link, '$$z$$']);
+  });
+
+  test.each(['\n', '\r\n'])('a list marker can look like a table divider (seed 1658388727, %j)', (nl) => {
+    // The list interrupts the paragraph. Its lazy continuation opens text
+    // math that can swallow the link when a preview or real closer arrives.
+    const head = ['# a $$ b', 'a | b', '- | -', 'c | $$', '[l](/u?$a$b) and $y$', ''].join(nl);
+    const doc = head + '$\\fbox{if $x$ costs $5 or $50\\%$}$' + nl.repeat(2);
+    for (const backoff of [false, true]) {
+      const stage = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff });
+      for (const source of scheduleSnapshots(doc, [2, 2, 1, 1])) {
+        expect(preprocessAIMDFrame(source, { streaming: true, latexPreprocessor: stage })).toEqual(
+          preprocessAIMDFrame(source, { streaming: true })
+        );
+      }
+    }
+    replay([head, '$$z$$']);
+    // The divider can already be frozen. Its pipes still matter to the
+    // LaTeX transform, but they do not prove a Markdown table continues.
+    for (const rows of [['- | -'], ['--- | ---', '- | -'], ['--- | ---', '> new | t']]) {
+      replay([
+        ['# h $x$', 'a | b', ...rows, ''].join(nl),
+        ['c | <b>$$x</b>', '[l](/u?$a$b) and $y$', ''].join(nl),
+        '$$z$$',
+      ]);
+    }
+    const stage = createIncrementalLatexPreprocessor();
+    for (const source of [head, head + '$\\alpha' + 'x'.repeat(100)]) {
+      expect(preprocessAIMDFrame(source, { streaming: true, latexPreprocessor: stage })).toEqual(
+        preprocessAIMDFrame(source, { streaming: true })
+      );
+    }
+  });
+
+  test.each(['\n', '\r\n'])('a container can end before an apparent math closer (seed 9210900, %j)', (nl) => {
+    // The definition's flow ends on dedent. The second $$ can open text
+    // math that swallows a link when a preview or a real closer arrives.
+    const line = 'settled prose with $x^2$ and \\(y\\) inline, nothing open.' + nl;
+    const head = line.repeat(10);
+    const prefix = head + [':   $$', '\\text{a_b}', '\t$$', '[l](/u?$a$b) and $y$', ''].join(nl);
+    const doc = prefix + '$\\ce{Fe_{$x$}O}$ and $\\text{if $n$ is even}$' + nl.repeat(2);
+    for (const backoff of [false, true]) {
+      const latexPreprocessor = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff });
+      for (const snapshot of scheduleSnapshots(doc, [2, 2, 25, 2])) {
+        expect(preprocessAIMDFrame(snapshot, { streaming: true, latexPreprocessor })).toEqual(
+          preprocessAIMDFrame(snapshot, { streaming: true })
+        );
+      }
+    }
+
+    // Exercise the production threshold as well as a cut before the opener.
+    for (const marker of [': ', '- ', '1. ', '> ', ': term' + nl + '  ', '- item' + nl.repeat(2) + '\t']) {
+      const start = head + marker + '$$' + nl + 'x$$[]($)$' + nl;
+      const stage = createIncrementalLatexPreprocessor();
+      for (const source of [start, start + '$', start + '$$z$$']) {
+        expect(preprocessAIMDFrame(source, { streaming: true, latexPreprocessor: stage })).toEqual(
+          preprocessAIMDFrame(source, { streaming: true })
+        );
+      }
+      replay([head, start.slice(head.length), '$$z$$']);
+      if (marker.includes(nl)) {
+        const cut = head.length + marker.lastIndexOf(nl) + nl.length;
+        replay([start.slice(0, cut), start.slice(cut), '$$z$$']);
+      }
+    }
+
+    let frozen = 0;
+    const stage = createIncrementalLatexPreprocessor({
+      freezeThreshold: 0,
+      backoff: false,
+      onAttempt: ({ frozenBytes }) => (frozen += frozenBytes),
+    });
+    stage(prefix);
+    expect(frozen).toBeLessThan(prefix.length);
+    const settled = prefix + nl + 'after $x$' + nl;
+    expect(stage(settled)).toBe(preprocessLaTeX(settled));
+    expect(frozen).toBe(settled.length);
+  });
+
+  test.each([
+    ['a masked $$ in a paired tag, closed by a later $$', '<b>$$x</b>\n[l](/u?$a$b) and $y$\n$$\\int$$\n'],
+    ['the same with CRLF', '<b>$$x</b>\r\n[l](/u?$a$b) and $y$\r\n$$\\int$$\r\n'],
+    ['a masked $$ in a code element', 'a <code>$$x</code>\n[l](/$a$) $y$\nafter $$\n'],
+    ['an escaped tag', '\\<b>$$x</b>\n<https://e.com/$a$> $y$\r\n<i a="$$">\n'],
+    ['a quoted attribute holding a `>`', '<span title="multi\nsee https://e.com/$a$b $y$\n</pre>\nline $5">\n'],
+    ['a single-quoted attribute', '<b title=\'it\n<i a="$$">\n`code $x$`\nsee https://e.com/$a$b $y$\nx\' > y\n'],
+    ['a tag open after its attribute', 'x <i title="> [l](/$a$)"\ndata-x=y> $y$\n'],
+    ['an empty comment before an open tag', 'x <!--> <i title="-->\n[l](/$a$) $y$\nend "> z\n'],
+    ['a tag a nonbreaking space breaks', 'x <b\u00a0title="$$">\n[l](/$a$) $y$\nafter $$\n'],
+    ['a code span in a code element', 'x <code>`$$`$$</code>\n[l](/$a$) $y$\nafter $$\n'],
+    ['a heading between dollars', '# What does $$ mean?\nIt expands $$ to x.\n[l](/$a$) $y$\nUse $$ too.\n'],
+    ['a setext heading between dollars', 'What does $$ mean?\n===\nIt expands $$ to x.\n[l](/$a$) $y$\nUse $$ too.\n'],
+    ['dollars in a link title', '[tips](/b "Using $$ in Bash")\nIt expands $$ to x.\n[l](/$a$) $y$\nUse $$ too.\n'],
+    ['a heading inside display math', 'x $$\n# a\n[l](/$a$) $y$\n$$\n'],
+    ['a backtick in an autolink', '<https://e.com/`>$$x`\n[l](/u?$a$b) and $y$\nafter $$\n'],
+    ['dollars in a table row', '| a |\n| - |\n| $$ |\nx $$ [l](/$a$) $y$\nz $$\n'],
+    ['an escaped backtick', 'a literal \\`, use `curl\n[l](/$a$) $y$\n` in the shell\n'],
+    ['a slash in an unquoted value', '<a href=/x/y title="$$">z</a>\n[l](/$a$) $y$\nafter $$\n'],
+    ['a declaration', 'x <!FOO\n[l](/$a$) $y$\nend >\n'],
+    ['a comment', 'text <!-- open\nsee https://e.com/$a$b $y$\n`code $x$`\nend -->\n'],
+    ['an instruction', 'x <?php\nsee https://e.com/$a$b $y$\n`code $x$`\n?> y\n'],
+    ['a closed pair whose lines become terms', '<b>$$x</b>\n    [l](/u?$a$b) $y$\n<i a="$$">\n: desc\n'],
+    ['dollars before a list item', 'e $$\n- $$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before an ordered item', 'e $$\n1. $$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a quote', 'e $$\n> $$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a thematic break', 'e $$\n***\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before an empty description', 'e $$\n:\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a term description', 'e $$\n: desc\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a script', 'e $$\n<script></script>\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a comment', 'e $$\n<!--c-->\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before an empty heading', 'e $$\n##\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a footnote definition', 'e $$\n[^n]: $$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before an html block', 'e $$\n<div>\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['a backtick before a list item', 'e `$$x\n- `[l](/$a$) $y$\nafter `\n'],
+    ['a line-leading U+FEFF before a definition', '\uFEFF[l]: /u?$a$\n'],
+    ['a line-leading U+FEFF before a fence', '\uFEFF```\n    [l](/u?$a$b)\n'],
+    // Every pair of cuts takes seconds on a CI runner.
+  ])('%s', { timeout: 30_000 }, (_name, tail) => {
+    const doc = 'a $x$ b\n\n' + tail;
+    replaySized(doc, 1);
+    replay(doc.split(/(?<=\n)/));
+    // Every pair of cuts, with a frame one byte past the second one.
+    const full = Array.from({ length: doc.length + 1 }, (_, end) => preprocessLaTeX(doc.slice(0, end)));
+    for (let a = 9; a < doc.length; a++) {
+      for (let b = a + 1; b < doc.length; b++) {
+        const incremental = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+        for (const end of [a, b, b + 1, doc.length]) {
+          const part = doc.slice(0, end);
+          const output = incremental(part);
+          if (output !== full[end]) expect(output, JSON.stringify([a, b, part])).toBe(full[end]);
+        }
+      }
+    }
+  });
+
+  test('table rows after a frozen part of the table still freeze', () => {
+    const frozen: number[] = [];
+    const incremental = createIncrementalLatexPreprocessor({
+      freezeThreshold: 0,
+      backoff: false,
+      onAttempt: ({ frozenBytes }) => frozen.push(frozenBytes),
+    });
+    const head = 'Cuisine | Price\n--- | ---\n';
+    const row = 'Pizza | $\nBistro | $$\nSteakhouse | $$$\n';
+    for (const doc of [head, head + row, head + row + row]) expect(incremental(doc)).toBe(preprocessLaTeX(doc));
+    // The first frame holds no trigger to freeze anything for.
+    expect(frozen).toEqual([head.length + row.length, row.length]);
+  });
+
+  test('a paragraph with links and closed math still freezes', () => {
+    const frozen: number[] = [];
+    const incremental = createIncrementalLatexPreprocessor({
+      freezeThreshold: 0,
+      backoff: false,
+      onAttempt: ({ frozenBytes }) => frozen.push(frozenBytes),
+    });
+    const line = 'see [l](https://e.com/a) <b>z</b> and $$y$$ $x$\n';
+    for (let n = 1; n <= 4; n++) expect(incremental(line.repeat(n))).toBe(preprocessLaTeX(line.repeat(n)));
+    expect(frozen).toEqual([line.length, line.length, line.length, line.length]);
   });
 });

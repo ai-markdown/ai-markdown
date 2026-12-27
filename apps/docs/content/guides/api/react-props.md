@@ -1,131 +1,254 @@
-# React props reference
+# React props
 
-Use these props with `<AIMarkdown>`. The [React quick start](../react-quick-start.md) covers installation; the [component reference](../../reference/react.md) covers smooth streaming, document providers and exported types.
+All props of `<AIMarkdown>`. `<AIMarkdownSmoothStream>` accepts them too. Only `content` is required.
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+
+export function ChatMessage({ content, done }: { content: string; done: boolean }) {
+  return <AIMarkdown content={content} streaming={!done} colorScheme="dark" />;
+}
+```
 
 ## Props and defaults
 
-The component accepts `AIMarkdownProps<TMetadata>`.
+| Group                         | Props                                                                                                                                                                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Content and streaming state   | [`content`](#content) · [`streaming`](#streaming) · [`streamingCursor`](#streamingcursor)                                                                                                                                               |
+| Parsing and safety            | [`math`](#math) · [`enginePlugins`](#engineplugins) · [`contentPreprocessors`](#contentpreprocessors) · [`sanitizeSchema`](#sanitizeschema) · [`urlTransform`](#urltransform) · [`preserveOrphanReferences`](#preserveorphanreferences) |
+| Components and styling        | [`customComponents`](#customcomponents) · [`metadata`](#metadata) · [`Typography`](#typography) · [`ExtraStyles`](#extrastyles) · [`fontSize`](#fontsize) · [`variant`](#variant) · [`colorScheme`](#colorscheme)                       |
+| Document ID and accessibility | [`documentId`](#documentid) · [`documentIndex`](#documentindex) · [`accessibilityLabels`](#accessibilitylabels)                                                                                                                         |
+| Performance                   | [`blockMemo`](#blockmemo) · [`incrementalParse`](#incrementalparse)                                                                                                                                                                     |
 
-Configuration uses **flat props**. A non-null value overrides the shipped default; `undefined` and `null` use the default. This also preserves defaults when serialization produces `null` for omitted options.
+- `undefined` and `null` both select the default. The types accept `null` only for `urlTransform`.
+- Create objects, arrays, functions and components outside render. See [Performance](../rendering-and-performance.md#keep-options-stable).
+- Wrapper components share this namespace. Mantine, for example, adds `codeBlock`. Check the names before adding a prop to your own.
+- To define options outside a component, see [which function takes which props](../typescript-generics.md#check-configuration-with-satisfies).
 
-Wrapper authors should check this **prop-name registry** and the wrappers they extend before adding a prop. All wrapper layers share the same namespace; for example, Mantine adds `codeBlock`. A conflicting type fails a TypeScript interface extension, while plain JavaScript can silently override the existing value.
+<span id="input-and-progress"></span>
+
+## Content and streaming state
 
 ### `content`
 
-Type: `string`. Default: **(required)**.
+Type: `string`. Required.
 
-Raw markdown content to render.
+All text received so far, not the latest piece. Passing only the new text replaces what is on screen.
 
 ### `streaming`
 
 Type: `boolean`. Default: `false`.
 
-Whether content is actively being streamed (e.g. from an LLM).
+Whether content is still arriving. It controls the cursor, the preview of unfinished formulas and images, and the `streaming` state in custom components. Set it to `false` on completion, errors and stop. It does not control incremental parsing.
 
 ### `streamingCursor`
 
-Type: `ComponentType`. Default: `undefined`.
+Type: `ComponentType`. Default: none.
 
-Streaming cursor slot. While `streaming === true`, the given component is rendered after the markdown content and unmounted when streaming stops. Pass the exported `AIMarkdownStreamingCursor` for the built-in inline cursor. Compared by identity — define at module scope. Definition-aware: while a footnote definition streams, the cursor follows the text into its footer entry; it hides for tails it cannot truthfully point at (a streaming link-reference definition, which renders nothing; a definition whose footer entry lives in another chunk under cross-chunk coordination).
+A component mounted after the content while `streaming` is `true`. Pass `AIMarkdownStreamingCursor` for the built-in [streaming cursor](../streaming-cursor.md).
 
-### `fontSize`
+```tsx
+<AIMarkdown content={content} streaming streamingCursor={AIMarkdownStreamingCursor} />
+```
 
-Type: `number | string`. Default: `'0.9375rem'`.
+<span id="parsing-and-output-policy"></span>
 
-Base font size. Numbers are treated as pixels.
+## Parsing and safety
 
-### `variant`
+### `math`
 
-Type: `AIMarkdownVariant`. Default: `'default'`.
+Type: `boolean`. Default: `true`.
 
-Typography variant name.
+Renders formulas with KaTeX, including mhchem. With `false`, a `math` fence becomes an ordinary code block. The bundle size stays the same.
 
-### `colorScheme`
+```tsx
+<AIMarkdown content={content} math={false} />
+```
 
-Type: `AIMarkdownColorScheme`. Default: `'light'`.
+### `enginePlugins`
 
-Color scheme name (`'light'`, `'dark'`, or custom).
+Type: `readonly AIMarkdownEnginePlugin[]`. Default: `defaultEnginePlugins`, all five plugins.
 
-### `metadata`
+The enabled [optional plugins](../markdown-features.md). The array replaces the default set. GFM and sanitization are always on, and [`math`](#math) controls formulas. This list affects none of them. Other remark or rehype plugins are ignored.
 
-Type: `TMetadata`. Default: `undefined`.
+```tsx
+import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
 
-Arbitrary data passed to custom components via a dedicated context. Deliberately never stabilized by the library — stabilization is the consumer's responsibility.
+const plugins = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+
+<AIMarkdown content={content} enginePlugins={plugins} />;
+```
 
 ### `contentPreprocessors`
 
-Type: `AIMDContentPreprocessor[]`. Default: `undefined`.
+Type: `AIMDContentPreprocessor[]`. Default: none.
 
-Additional preprocessors run after the built-in LaTeX preprocessor. An optional `createRemendPreprocessor()` factory (streaming tail repair — unterminated `**bold`/`` `code `` render styled mid-stream) ships with the package; its effect is opt-in; actual bundle elimination depends on the emitted package and consumer bundler.
+Functions that change the text before parsing, in array order, after the built-in LaTeX step. The functions also run when `streaming` is `false`. See [Content preprocessing](../content-preprocessors.md).
 
-### `customComponents`
+```tsx
+const preprocessors = [createRemendPreprocessor()];
 
-Type: `AIMarkdownCustomComponents`. Default: `undefined`.
+<AIMarkdown content={content} streaming={pending} contentPreprocessors={pending ? preprocessors : undefined} />;
+```
 
-React component overrides for specific HTML elements. Components receive the converted element props and the source HAST `node`; omit `node` when forwarding props to a DOM element.
+### `sanitizeSchema`
 
-### `Typography`
+Type: `SanitizeSchema`. Default: library schema.
 
-Type: `AIMarkdownTypographyComponent`. Default: `DefaultTypography`.
-
-Outermost typography wrapper. In coordinated documents, attach the supplied `ref` to the element wrapping the content for automatic ordering. See [Custom typography](../custom-typography.md).
-
-### `ExtraStyles`
-
-Type: `AIMarkdownExtraStylesComponent`. Default: `undefined`.
-
-Optional extra style wrapper rendered between typography and content.
-
-### `documentId`
-
-Type: `string`. Default: auto via `useId()`.
-
-Stable id for the _logical markdown document_ this `<AIMarkdown>` is rendering. Used as the id namespace for clobberable attributes (`id`, hash hrefs) so two documents on the same page do not cross-link (footnote `[^1]` in message A won't scroll to `[^1]` in message B). When one document is split into chunks rendered by multiple `<AIMarkdown>` instances, pass the SAME `documentId` to every chunk so prefixes align. The value is passed through `encodeURIComponent` before being injected into HTML attributes, so any string is safe (React's `useId()` output, your own opaque ids, user-supplied UUIDs — even ill-formed UTF-16 from a string truncated mid-emoji, which is hashed into the prefix and warns in dev builds). Long ids (>16 chars, e.g. UUIDs) are hashed via MurmurHash3 to a short Base62 form **inside the rendered `id="…"`/`href="#…"` prefix only** to keep HTML compact; the `documentId` exposed by `useAIMarkdownDocument()` and registry keying via `useDocumentRegistry` stay raw, so deep linking and any consumer code reading `documentId` are unaffected.
-
-### `documentIndex`
-
-Optional `number`. Sets this chunk’s position in a coordinated document. By default the registry uses connected DOM order at registration, including for remounted rows. For layouts that need an explicit order, set the index on every chunk. See [Cross-chunk coordination](../../reference/react.md#chunks-that-mount-out-of-order-virtualized-lists).
-
-### `accessibilityLabels`
-
-Optional `AIMarkdownAccessibilityLabels`. Set accessible names for the footnote section, references, backlinks and tasks without text. Omitted fields keep their English defaults. See [Documents and references](../documents-and-references.md#accessible-names).
+The allowed tags, attributes and protocols. Build it with [`extendSanitizeSchema`](../url-sanitization.md#extend-the-html-allowlist). A new protocol also needs [`urlTransform`](#urltransform).
 
 ### `urlTransform`
 
 Type: `UrlTransform | null`. Default: `defaultUrlTransform`.
 
-Override the URL allowlist applied to `href`, `src`, and similar attributes. The default mirrors GitHub: `http`, `https`, `irc`, `ircs`, `mailto`, `xmpp`. Pass a function defined at module scope (or memoized) to permit additional schemes — see [Custom URL Schemes and Sanitization](../../reference/react.md#custom-url-schemes-and-sanitization).
+Checks or rewrites each address that passed the schema. `null` selects the default and does not turn the check off. See [Links and HTML safety](../url-sanitization.md).
 
-### `sanitizeSchema`
+```tsx
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+});
+const urlTransform: UrlTransform = (url, key, node) =>
+  key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
 
-Type: `SanitizeSchema`. Default: library default.
-
-Override the `rehype-sanitize` schema. Build with [`extendSanitizeSchema`](../../reference/react.md#custom-url-schemes-and-sanitization) so the library's cross-chunk tag and KaTeX className allowlists survive — hand-rolling silently drops them.
-
-### `enginePlugins`
-
-Type: `readonly AIMarkdownEnginePlugin[]`. Default: `defaultEnginePlugins`.
-
-Sealed engine-plugin selection — accepts React-exported plugin objects from `@ai-markdown/react/plugins` only. Absent → all five shipped plugins; passing an array replaces the set wholesale. See [Engine Plugins](../../reference/react.md#engine-plugins).
-
-### `math`
-
-This boolean defaults to `true`. Use `defineBehaviors({ math: false })` to disable [formula rendering and streaming preview](../markdown-features.md#math-and-incomplete-input) for a renderer.
-
-### `blockMemo`
-
-Type: `boolean`. Default: `true`.
-
-Block-level memoization. Output-invariant in standalone rendering — flipping it changes no rendered byte; under `<AIMarkdownDocuments>` it is the path cross-chunk coordination runs on (`false` leaves cross-chunk refs literal). See [Behavior Props](../../reference/react.md#behavior-props).
-
-### `incrementalParse`
-
-Type: `boolean | 'conservative'` (`IncrementalParseMode`). Default: `true`.
-
-Prefix-freeze incremental parsing for streaming. Output-invariant; effective only while `blockMemo` is `true`. `true` includes the optimistic strategies, which freeze first and check afterwards (a `[1]` citation without a definition does not stop the frozen prefix). `'conservative'` keeps only the freeze rules that need no after-the-fact check; `false` parses every frame in full. See [Behavior Props](../../reference/react.md#behavior-props).
+<AIMarkdown content={content} sanitizeSchema={schema} urlTransform={urlTransform} />;
+```
 
 ### `preserveOrphanReferences`
 
 Type: `boolean`. Default: `true`.
 
-Protect orphan footnote/link definitions in incomplete streaming documents. Affects output. See [Behavior Props](../../reference/react.md#behavior-props).
+Keeps footnote definitions without a reference, because the reference may still arrive. `false` drops them. Inside `<AIMarkdownDocuments>`, the prop of the document wrapper applies instead.
+
+<span id="elements-and-appearance"></span>
+
+## Components and styling
+
+### `customComponents`
+
+Type: `AIMarkdownCustomComponents`. Default: none.
+
+Maps HTML elements to React components. Each receives the props of the element and the source `node`. An entry set to `undefined` keeps the default. See [Custom components](../custom-components.md).
+
+```tsx
+const components: AIMarkdownCustomComponents = {
+  a: ({ node, ...props }) => <a className="link" {...props} />,
+};
+
+<AIMarkdown content={content} customComponents={components} />;
+```
+
+### `metadata`
+
+Type: `TMetadata`. Default: none.
+
+Application data for custom components, read with `useAIMarkdownMetadata()`. A new object updates the components that read it, without parsing again. See [Metadata](../metadata-context.md) and [React types](../typescript-generics.md).
+
+```tsx
+<AIMarkdown content={message.text} metadata={message} />
+```
+
+### `Typography`
+
+Type: `AIMarkdownTypographyComponent`. Default: `DefaultTypography`.
+
+The root element around the content. A replacement renders `children`, merges `style` and attaches `ref`. See [Styling](../custom-typography.md).
+
+### `ExtraStyles`
+
+Type: `AIMarkdownExtraStylesComponent`. Default: none.
+
+A component between the typography root and the content, for a CSS scope or a theme provider. It has to render `children` unchanged.
+
+### `fontSize`
+
+Type: `number | string`. Default: `'0.9375rem'`.
+
+The base font size. A number is in pixels. A string needs a unit: `'14px'`, not `'14'`.
+
+```tsx
+<AIMarkdown content={content} fontSize={14} />;
+<AIMarkdown content={content} fontSize="1rem" />;
+```
+
+### `variant`
+
+Type: `AIMarkdownVariant`. Default: `'default'`.
+
+The value of `data-aimd-variant` on the root element. Use your own name with matching CSS.
+
+### `colorScheme`
+
+Type: `AIMarkdownColorScheme`. Default: `'light'`.
+
+`'light'`, `'dark'` or your own name, written to `data-aimd-color-scheme`. It does not follow the system or the page theme. A custom name starts from the light colors.
+
+<span id="document-identity-and-accessible-names"></span>
+
+## Document ID and accessible names
+
+### `documentId`
+
+Type: `string`. Default: generated with `useId()`.
+
+The prefix for footnote IDs and links. Set it for stable anchors, or to share references between sections. See [Split rendering](../documents-and-references.md#the-documentid-rule).
+
+```tsx
+<AIMarkdownDocuments>
+  <AIMarkdown content={first} documentId={message.id} />
+  <AIMarkdown content={second} documentId={message.id} />
+</AIMarkdownDocuments>
+```
+
+- An empty string counts as missing.
+- IDs longer than 16 characters appear as a hash in the HTML. Read the prefix from `clobberPrefix` in [`useAIMarkdownDocument()`](react-hooks.md#useaimarkdowndocument).
+
+### `documentIndex`
+
+Type: `number`. Default: page order.
+
+The position of a section in a shared document. Set it on every section if the layout order differs from the DOM order. It does not change the order of smooth output. See [chunks that mount out of order](../../reference/react.md#chunks-that-mount-out-of-order-virtualized-lists).
+
+### `accessibilityLabels`
+
+Type: `AIMarkdownAccessibilityLabels`. Default: English labels.
+
+Names for the footnote section, references, return links and tasks. Missing fields keep the English text. Use the same labels in every section of a document. See [accessible names](../interface-text.md#accessible-names).
+
+```tsx
+<AIMarkdown content={content} accessibilityLabels={{ footnotes: 'Sources' }} />
+```
+
+<span id="rendering-strategy"></span>
+
+## Performance options
+
+Keep both on for streaming. Turning them off preserves the final static output of a standalone message.
+
+### `blockMemo`
+
+Type: `boolean`. Default: `true`.
+
+Reuses unchanged blocks. Setting it to `false` disables `incrementalParse` and [shared references](../documents-and-references.md). While a footnote or link definition streams, the [cursor](../streaming-cursor.md#footnotes) then follows the end of the main text.
+
+### `incrementalParse`
+
+Type: `boolean | 'conservative'`. Default: `true`.
+
+On append, the parser reuses the stable prefix and reparses the rest when possible. This requires `blockMemo`. Replacing the content and rendering on the server always trigger a full parse.
+
+| Value            | Behavior                                                                        |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `true`           | Reuses text early and checks it afterwards, for example with an undefined `[1]` |
+| `'conservative'` | Reuses only text that needs no later check                                      |
+| `false`          | Parses the whole content on every update                                        |
+
+## Props of other components
+
+| Prop                                                                     | Component                     | Reference                                                              |
+| ------------------------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------- |
+| `smoothPacing`, `onSmoothDrained`, `smoothCoordination`, `smoothWaiting` | `<AIMarkdownSmoothStream>`    | [Smooth output](../../reference/react.md#aimarkdownsmoothstream)       |
+| `smoothTurnTaking`, `preserveOrphanReferences`                           | `<AIMarkdownDocuments>`       | [Document wrapper](../../reference/react.md#aimarkdowndocuments-props) |
+| `indicator`                                                              | `<AIMarkdownStreamingCursor>` | [Streaming cursor](../../reference/react.md#aimarkdownstreamingcursor) |
+| `codeBlock`                                                              | `<MantineAIMarkdown>`         | [Mantine](../../reference/react-mantine.md)                            |
+
+`onDrained` is an option of the [smooth output hooks](react-hooks.md#smooth-output-hooks).

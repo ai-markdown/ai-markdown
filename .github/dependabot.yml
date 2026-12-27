@@ -86,7 +86,7 @@ updates:
         update-types: [minor, patch]
       # The engine's parsing chain. A merged bump here changes the engine
       # dependency graph in pnpm-lock.yaml, which makes the next release
-      # require a full engine soak (scripts/soak/impact.mjs), so this group
+      # require a full soak (scripts/soak/impact.mjs), so this group
       # is merged together with a release, never on its own.
       engine-parsing:
         patterns:

@@ -1,14 +1,72 @@
-# Release history
+# Release notes
 
 This document records the user-visible changes, implementation fixes, and verification evidence for each release. Entries are grouped by release line and listed newest first. Use the [Git history](https://github.com/ai-markdown/ai-markdown/commits/main/) for individual commits and the [releases page](https://github.com/ai-markdown/ai-markdown/releases) for published release records.
 
-Read an entry as a statement about that version. Older configuration names, dependency choices, default values, soak sizes, and performance measurements remain here so an upgrade can be understood in context. For the current API, use the [React](../reference/react.md), [Vue](../reference/vue.md) and [Mantine](../reference/react-mantine.md) references and the [guide directory](index.md); for a 1.x upgrade, start with the [migration mapping](migrating-to-v2.md).
+Read an entry as a statement about that version. Older configuration names, dependency choices, default values, soak sizes, and performance measurements remain here so an upgrade can be understood in context. For the current API, use the [React](../reference/react.md), [Vue](../reference/vue.md) and [Mantine](../reference/react-mantine.md) references and the [introduction](../index.md); for a 1.x upgrade, start with the [migration mapping](migrating-to-v2.md).
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
-## 3.13.3 — Math inside text and chemistry
+## Check before you upgrade
+
+1. Find your installed version:
+
+   ```sh
+   pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/react-mantine
+   ```
+
+2. Read every entry above your version, up to and including your target version.
+3. Start with the releases below that match your application. The table lists changes that commonly need work. The entries themselves are complete.
+
+| Release                                                                          | Act if you                                                    | What to do                                                                                                                        |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [3.13.3](#3133--streaming-math-and-vue-upgrade)                                  | Use Vue                                                       | Upgrade to Vue 3.5.13 or later in the 3.x line and check how slots and custom components update                                   |
+| [3.13.0](#3130--progressive-math-while-streaming)                                | Doubled backslashes before chemistry commands                 | Remove the workaround and check your KaTeX macros                                                                                 |
+| [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | Style `.aimd-image-trigger img`                               | Update the selector                                                                                                               |
+| [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | Use Vue or have saved footnote links                          | Check [Vue migration](framework-transition.md#vue-adapter-migration) and [Footnote links](framework-transition.md#footnote-links) |
+| [3.10.0](#3100--render-math-with-the-applications-katex)                         | Use any adapter                                               | Install `katex` in the application, even without math                                                                             |
+| [3.9.0](#390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts)     | Use Vue or Mermaid                                            | Read the [Vue](#vue-upgrade-notes) and [Mermaid 12](#mermaid-12-upgrade-notes) notes                                              |
+| [3.8.0](#380--one-style-system-for-react-and-vue)                                | Import stylesheets, override `--aim-*` variables or use Vue   | Install `@ai-markdown/styles` and rename the selectors                                                                            |
+| [3.6.1](#361--node-2212-floor-and-per-block-smartypants)                         | Run a Node version before 22.12 on the server or in the build | Upgrade Node                                                                                                                      |
+| [3.5.0](#350--shared-highlighting-and-optional-diagram-engines)                  | Show Mermaid diagrams with Mantine                            | Install `mermaid` in the application                                                                                              |
+| [3.4.0](#340--shared-code-pipeline-headless-image-preview-and-configurable-text) | Customize the image preview or build on the component tools   | Read the breaking changes in that entry                                                                                           |
+| [3.2.0](#320)                                                                    | Use Mantine’s `codeBlock.highlightJs`                         | Remove `highlightJs` and check calls to `preloadMantineCodeAssets`                                                                |
+| [3.0.0](#300--stable-release-and-final-candidate)                                | Import from `@ai-react-markdown/*`                            | [Change the package names](framework-transition.md)                                                                               |
+| [2.0.0](#200--propsconfig-api-v2-flat-props-sealed-engine-plugins-five-contexts) | Use 1.x                                                       | [Upgrade from 1.x](migrating-to-v2.md)                                                                                            |
+
+For older 2.x lines, use the [overview of 1.x and 2.x releases](#find-the-release-line-relevant-to-your-upgrade).
+
+**Unreleased changes** are merged in the repository but are not part of any published version. For example, `@ai-markdown/vue@3.13.2` accepts Vue `^3.5.0`. Starting with 3.13.3, the minimum is Vue 3.5.13. To see what a published version requires, ask the registry:
+
+```sh
+pnpm view @ai-markdown/vue@3.13.2 peerDependencies
+```
+
+## Unreleased
+
+No pending changes.
+
+## 3.13.3 — Streaming math and Vue upgrade
 
 ### 3.13.3
+
+**Changes for Vue applications.** Vue now follows React's rules for updating finished blocks, so an append no longer converts the whole message when you use a slot or a custom `urlTransform`. Check these when you upgrade:
+
+- **Vue version.** The minimum is now Vue 3.5.13. On earlier 3.5 releases, unmounting `AIMarkdownSmoothStream` could throw.
+- **Slots and `urlTransform`.** Finished blocks no longer call them again while they stay the same. The [Vue reference](https://ai-markdown.github.io/docs/reference/vue/) lists the template slots that Vue replaces on every parent render. Reactive data they read still updates the blocks that use it. If they read a plain variable, make it a `ref` or pass a new function when it changes.
+- **`customComponents`.** Editing a plain object in place is no longer noticed. Pass a new object, or use a reactive one. A new object with equal component definitions now keeps the mounted instances.
+- **`streaming` and `metadata`.** A change renders only the components that declare these props, and updates the slots that read them. Declare `props` on functional components that do not need them. A component that declares them is now rendered through a wrapper. If a parent puts a `ref` on it, or matches its name with `KeepAlive`, remove these props and read the values with `useAIMarkdownState()` and `useAIMarkdownMetadata()` instead.
+- **Shared documents.** Inside `AIMarkdownDocuments`, footnote marks and reference links and images now update by themselves. A slot around them receives a wrapper instead of the final `sup`, `a` or `img`. Use a slot or component for that tag to change it.
+- **Component state.** When a block changes its tag, such as a paragraph that becomes a heading, a component mapped to both tags now mounts again, as in React.
+
+**First render.** Long messages appear sooner in React and Vue, because walking the syntax tree now costs less. In a Chromium test with 300 blocks, the first render took about 15% less time in React and 5–10% less in Vue.
+
+**Vue after server rendering.** When a component hid and showed its content again, or changed the element around it, nested components could disappear in a hydrated page. They now stay. The state of a component inside the footnotes also no longer moves to another document's footnotes when a chunk changes its `documentId`.
+
+**Streaming cursor.** React and Vue now find the end of the text by the same rules. In React, the cursor no longer disappears when a component renders the footnotes in an element other than `section`. In Vue, it follows text that a component writes with another window's document.
+
+**Core.** `detectAnchorTextNode`, `reuseBlocks`, `createBlockCache`, `displayPlan` and `scopedFormalTree` are new exports for [adapter authors](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
+
+**Engine.** Plugin authors can now import `visitTree`, `SKIP` and `EXIT` from `@ai-markdown/engine` to walk syntax trees.
 
 A formula can now hold math inside a text or chemistry argument, as in `$\text{if $x > 0$}$` and `$\ce{A ->[$k$] B}$`. Earlier versions paired the inner dollar signs with the outer ones and broke the formula. These formulas render in finished messages and in the preview while a message streams.
 
@@ -18,9 +76,11 @@ A formula can now hold math inside a text or chemistry argument, as in `$\text{i
 - Server-rendered formulas containing `‼` show their content again.
 - With `createRemendPreprocessor`, an unfinished image keeps its loading placeholder when its address contains a pair of parentheses, instead of briefly showing its source.
 
+**Streaming.** Chunk boundaries near lists, tables and headings no longer change how the parser pairs math delimiters. When raw HTML moves a formula to a different block, the preview no longer shows it twice. An unfinished formula in a footnote definition no longer replaces a finished formula in the body.
+
 **Packages**
 
-The six main packages share version `3.13.3`. `@ai-markdown/rehype-katex` moves to `1.0.1` and `@ai-markdown/remark-mark-highlight` to `1.0.8`. `@ai-markdown/code-language-detector` stays at `1.1.4`. No configuration changes are needed.
+The six main packages share version `3.13.3`. The independent packages move to `@ai-markdown/rehype-katex@1.0.1`, `@ai-markdown/remark-mark-highlight@1.0.8` and `@ai-markdown/code-language-detector@1.1.5`.
 
 ## 3.13.2 — Streaming math and source positions
 
@@ -89,7 +149,7 @@ The styles, engine, core, React, Vue and React Mantine packages share version `3
 **Rendering fixes in both adapters**
 
 - Reopening a streamed answer preserves display math, the following text and indented code, even when a LaTeX `\verb` contains `$$`. Appending indented lines reuses prior block parsing.
-- Repeated and nested footnotes have distinct reference IDs and matching backlinks across chunks. Update hand-written links for labels ending in a repeat suffix such as `-2`. For example, the definition ID for `[^note-2]` now ends in `fn-note%2d2`.
+- Repeated and nested footnotes have distinct reference IDs and matching backlinks across chunks. Check hand-written [footnote links](framework-transition.md#footnote-links) for labels ending in a repeat suffix such as `-2` or containing percent escapes. For example, the definition ID for `[^note-2]` now ends in `fn-note%2d2`.
 - Code blocks recover evicted highlighting resources without a text edit. If your custom adapter implements `isReady`, make sure it returns `true` for the request when `prepare` resolves. Otherwise the block reports a preparation error until you retry or change the target.
 - An open image preview follows the selected image when its gallery changes order.
 
@@ -164,7 +224,7 @@ This minor aligns styles, engine, core, React, Vue and Mantine at `3.9.0`. The h
 
 #### Mermaid theme and look options
 
-- New code block options `mermaidTheme` and `mermaidLook` in React, Vue and Mantine. `mermaidTheme` takes a family (`redux-color`, `redux`, `neo`, `base`) that follows the color scheme, or `{ light, dark }` with a theme name or `{ theme, themeVariables }` per side. `mermaidLook` takes `classic`, `handDrawn` or `neo`. Precedence, highest first: the diagram's frontmatter or `%%{init}%%` directive, then these options, then Mermaid's per-type defaults. Without `mermaidTheme`, light mode keeps Mermaid 12's per-type themes and dark mode pairs them (`redux-color` with `redux-dark-color`, the others with `dark`). See [Mermaid theme and look](rich-components.md#mermaid-theme-and-look).
+- New code block options `mermaidTheme` and `mermaidLook` in React, Vue and Mantine. `mermaidTheme` takes a family (`redux-color`, `redux`, `neo`, `base`) that follows the color scheme, or `{ light, dark }` with a theme name or `{ theme, themeVariables }` per side. `mermaidLook` takes `classic`, `handDrawn` or `neo`. Precedence, highest first: the diagram's frontmatter or `%%{init}%%` directive, then these options, then Mermaid's per-type defaults. Without `mermaidTheme`, light mode keeps Mermaid 12's per-type themes and dark mode pairs them (`redux-color` with `redux-dark-color`, the others with `dark`). See [Mermaid theme and look](diagrams.md#theme-and-look).
 - Core exports `openDiagramStage`, `mermaidAppearanceKey` and `resolveMermaidAppearance`, and the `DiagramAnchor`, `DiagramStage`, `MermaidTheme`, `MermaidThemeName`, `MermaidThemeSide`, `MermaidLook` and `MermaidAppearance` types. `DiagramRequest` and `DiagramInput` take `theme`, `look` and `anchor`; `ensureMermaidInitialized` writes the configuration on every call. React's and Vue's `/components` entries also export `DiagramAnchor`, `MermaidTheme`, `MermaidThemeName`, `MermaidThemeSide` and `MermaidLook`; Mantine's root and `/components` entries export the four appearance types.
 
 #### Mermaid rendering fixes
@@ -239,7 +299,7 @@ This minor aligns six packages at `3.8.0`: the new CSS-only `@ai-markdown/styles
   | `.aimd-vue` (Vue's fixed root)                                                         | `.aimd-typography-root` (Vue's default shell)                                               |
   | `.aimd-vue-cursor`, `.aimd-vue-waiting`                                                | removed                                                                                     |
 
-  The token names after the prefix are otherwise unchanged; `tokens.css` adds `--aimd-color-surface`, `--aimd-color-surface-text` and `--aimd-color-blockquote-text`. Apply these replacements in order to stylesheets, templates and components. They are Perl-compatible regular expressions:
+  The token names after the prefix are otherwise unchanged; `tokens.css` adds `--aimd-color-surface`, `--aimd-color-surface-text` and `--aimd-color-blockquote-text`. The table records the 3.8.0 Perl replacement rules for reference.
 
   | #   | Find                                                 | Replace with                                         |
   | --- | ---------------------------------------------------- | ---------------------------------------------------- |
@@ -254,19 +314,10 @@ This minor aligns six packages at `3.8.0`: the new CSS-only `@ai-markdown/styles
   | 9   | `\.aimd-image\[data-status=(['"])generating\1\]`     | `.aimd-image-generating`                             |
   | 10  | `\.aimd-vue(?![\w-])`                                | `.aimd-typography-root`                              |
 
+  **Known limitation** - The original `perl -pi` command can break single-quoted JavaScript strings and miss part of a compound selector. Search tracked files and edit the matches individually. For instance, change `.aim-typography-root.default.dark` to `.aimd-typography-root[data-aimd-variant=default][data-aimd-color-scheme=dark]`.
+
   ```sh
-  perl -pi -e '
-    s/--aimd-border(?![\w-])/--aimd-color-border/g;
-    s/--aimd-surface(?![\w-])/--aimd-color-surface/g;
-    s/--aimd-text(?![\w-])/--aimd-color-surface-text/g;
-    s/--aim-/--aimd-/g;
-    s/\.aim-typography-root\.default(?![\w-])/.aimd-typography-root[data-aimd-variant=\x27default\x27]/g;
-    s/\.aim-typography-root\.(light|dark)(?![\w-])/.aimd-typography-root[data-aimd-color-scheme=\x27$1\x27]/g;
-    s/(?<![\w-])aim-(typography-root|mantine-)/aimd-$1/g;
-    s/(\.aimd-(?:code|table|image))\[data-color-scheme/$1\[data-aimd-color-scheme/g;
-    s/\.aimd-image\[data-status=([\x27"])generating\1\]/.aimd-image-generating/g;
-    s/\.aimd-vue(?![\w-])/.aimd-typography-root/g;
-  ' $(git ls-files '*.css' '*.scss' '*.less' '*.vue' '*.ts' '*.tsx' '*.js' '*.jsx')
+  git grep -nE 'aim-|--aimd-(border|surface|text)|aimd-vue|data-color-scheme|data-status' -- '*.css' '*.scss' '*.less' '*.vue' '*.ts' '*.tsx' '*.js' '*.jsx'
   ```
 
   Rules 5 and 6 keep the old selectors' scope and specificity. Because `tokens.css` declares every token at zero specificity, an override no longer depends on load order, and a bare `[data-aimd-color-scheme='dark']` reaches the typography and the rich components at once. Check by hand what the expressions cannot see: a typography class written before `aim-typography-root` (`.dark.aim-typography-root`), a custom variant or scheme class such as `.aim-typography-root.compact`, and a custom typography shell that built the class string from `variant` and `colorScheme`. Such a shell now renders `className="aimd-typography-root"` with `data-aimd-variant={variant}` and `data-aimd-color-scheme={colorScheme}`; see [reusing the default stylesheet with a custom wrapper](custom-typography.md#reusing-the-default-stylesheet-with-a-custom-wrapper). Rule 10 applies only if you keep Vue's default shell.
@@ -350,7 +401,7 @@ This is a fix: 3.7.0's Vue adapter had no theme props, no theme context and no r
 - Rich components read the scheme, variant, size and streaming state from context.
 - `@ai-markdown/vue` adds `RemendPreprocessorOptions` and `AIMarkdownEnginePluginName`; `@ai-markdown/vue/components` adds `loadMermaid`, `CodeBlockInput` and `CodeBlockSnapshot`, as React exports them.
 
-See [Vue custom rendering and styling](vue-customization.md) and the [Vue reference](../reference/vue.md).
+See [Vue custom rendering and styling](custom-components.md?framework=vue) and the [Vue reference](../reference/vue.md).
 
 #### One streaming cursor
 
@@ -396,7 +447,7 @@ With the remend preprocessor, an image whose URL is still arriving renders a "Ge
 - remend moves from `1.3.1` to `1.5.1`, the version that marks unfinished image destinations.
 - Vue's `dist/styles.css` and the component stylesheet are now bundled into single files without a package `@import`, so they load through a plain `<link>`.
 
-See [content preprocessors](content-preprocessors.md) and [rich components](rich-components.md).
+See [content preprocessors](content-preprocessors.md) and [rich components](optional-components.md).
 
 #### Cursor entry for custom elements
 
@@ -614,10 +665,10 @@ This release aligns engine, core, React, Vue and Mantine at `3.5.0`. The indepen
 Mantine now declares Mermaid as an optional peer instead of installing it as a runtime dependency. Applications using the default diagram renderer, or Mermaid fallback from another renderer, must install `mermaid` explicitly. Upgrade `@ai-markdown/react` and `@ai-markdown/react-mantine` together; Mantine requires React adapter `^3.5.0`.
 
 ```sh
-pnpm add @ai-markdown/react@3.5.0 @ai-markdown/react-mantine@3.5.0 mermaid
+pnpm add --save-exact @ai-markdown/react@3.5.0 @ai-markdown/react-mantine@3.5.0 mermaid@^11.17.2
 ```
 
-Applications that intentionally omit Mermaid can use the documented independent entries with an explicit alternative engine loader or `mermaidEngine: false`. See the [diagram setup and independent-entry examples](rich-components.md) before changing imports.
+Applications that intentionally omit Mermaid can use the documented independent entries with an explicit alternative engine loader or `mermaidEngine: false`. See [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out). For 3.9.0 and later, see [Mermaid 12 upgrade notes](#mermaid-12-upgrade-notes).
 
 #### Highlighting
 
@@ -731,7 +782,7 @@ The neutral React and Vue components now run the state machine Mantine used. Man
 
 #### Text
 
-- **Every component's text is an option of that component.** Toolbar text, status messages and accessible names were English literals. Each component now has its own labels type and English defaults: `CodeBlockLabels`, `DiagramLabels`, `ImageLabels` and `TableLabels`. There is no shared dictionary, and no translations are bundled. `createMarkdownCodeBlock` takes `labels` and `diagramLabels`, `createMarkdownImage` takes `labels`, and the new `createMarkdownTable` takes `labels`, in React and Vue alike. A value is a partial object, or a function that returns one and is called on every render; in React that function may call hooks, so it can read an i18n context. See [text and translation](rich-components.md#text-and-translation).
+- **Every component's text is an option of that component.** Toolbar text, status messages and accessible names were English literals. Each component now has its own labels type and English defaults: `CodeBlockLabels`, `DiagramLabels`, `ImageLabels` and `TableLabels`. There is no shared dictionary, and no translations are bundled. `createMarkdownCodeBlock` takes `labels` and `diagramLabels`, `createMarkdownImage` takes `labels`, and the new `createMarkdownTable` takes `labels`, in React and Vue alike. A value is a partial object, or a function that returns one and is called on every render; in React that function may call hooks, so it can read an i18n context. See [text and translation](interface-text.md).
 - **Mantine** takes `labels` and `mermaidLabels` in the `codeBlock` options, typed as `MantineCodeBlockLabels` and `MantineMermaidLabels`.
 - Default output is unchanged for the supplied components with mermaid: every default is the string that was there before. Two fallbacks that only other callers reach read differently: a custom `DiagramEngine` whose `parse` resolves to a falsy value now shows "Mermaid could not render this diagram.", and a table whose projection fails unexpectedly shows "Table source is unavailable".
 
@@ -742,7 +793,7 @@ The neutral React and Vue components now run the state machine Mantine used. Man
 
 #### `@ai-markdown/core/components`
 
-Core now holds the logic of the optional components: for code, append detection, the display throttle, language detection, the JSON scanner, the Mermaid state machine, and `createCodeBlockSession`, which assembles the first four into what one code block shows; for images, the gallery and `createImagePreviewController`. The React, Vue and Mantine code blocks read that session and keep option resolution, highlighter language names and markup; React exposes it as `useCodeBlock`. Mantine's own copies are removed. The new [Build a renderer or an adapter](rich-components.md#build-a-renderer-or-an-adapter) section documents this entry.
+Core now holds the logic of the optional components: for code, append detection, the display throttle, language detection, the JSON scanner, the Mermaid state machine, and `createCodeBlockSession`, which assembles the first four into what one code block shows; for images, the gallery and `createImagePreviewController`. The React, Vue and Mantine code blocks read that session and keep option resolution, highlighter language names and markup; React exposes it as `useCodeBlock`. Mantine's own copies are removed. The new [Build a renderer or an adapter](component-toolkit.md#build-a-renderer-or-an-adapter) section documents this entry.
 
 - **Breaking changes in a minor release.** They ship in `3.4.0` by maintainer decision rather than waiting for a major version. An application that only registers the supplied components is affected by the first two.
   - The React image preview is a native `<dialog>` with the markup the Vue preview already had, in place of the `@rc-component/image` elements. The layout classes (`aimd-image-preview`, `-mask`, `-body`, `-img`, `-close`, `-switch`, `-footer`, `-progress`, `-actions`) are unchanged. Two classes the React preview used are gone: the `aimd-image-preview-surface` wrapper around the image, and `aimd-image-sr-only`, since the buttons are now named by `aria-label`. In React and Vue alike, the `aimd-image-fade-*` transition classes are replaced by `data-phase="opening|open|closing"` on the dialog. Styles written against the old transition classes or against `z-index` stacking need a look: a modal dialog is in the browser's top layer.
@@ -791,7 +842,7 @@ This minor release aligns engine, core, React, Mantine and Vue at `3.3.0`. `@ai-
 
 #### Code, image and table components
 
-- **New optional entries register directly on Markdown.** `@ai-markdown/react/components` and `@ai-markdown/vue/components` export `MarkdownCodeBlock`, `MarkdownImage` and `MarkdownTable`. React passes them through `customComponents`, Vue through `components`; no AST wrapper or extra provider is involved. `@ai-markdown/react-mantine/components` exports the same three names on top of Mantine's existing code block. Base Markdown rendering does not import any of them. See [code blocks, diagrams, images and tables](rich-components.md).
+- **New optional entries register directly on Markdown.** `@ai-markdown/react/components` and `@ai-markdown/vue/components` export `MarkdownCodeBlock`, `MarkdownImage` and `MarkdownTable`. React passes them through `customComponents`, Vue through `components`; no AST wrapper or extra provider is involved. `@ai-markdown/react-mantine/components` exports the same three names on top of Mantine's existing code block. Base Markdown rendering does not import any of them. See [code blocks, diagrams, images and tables](optional-components.md).
 - **Code blocks.** `createMarkdownCodeBlock` takes a per-language renderer map, an optional `highlight(code, language)` callback, and JSON formatting options. Mermaid is a built-in renderer selected by an explicit `mermaid` fence and loaded on the client. `mermaid@^11.17.2` is an optional peer of React and Vue, needed only by the default code entry; `components/code/plain`, `components/image` and `components/table` resolve without it. Copy always uses the latest raw source.
 - **Images.** Server-rendered images stay visible before JavaScript loads. After hydration the component shows loading and error states and opens a keyboard-operable fullscreen preview with flip, rotate and zoom. Loaded images in one Markdown root form a gallery by default. `createMarkdownImage` configures the thumbnail and toolbar icons, the grouping boundary (`group`) and whether a preview is offered (`preview`).
 - **Tables.** The wrapper adds keyboard-focusable horizontal scrolling, Copy table (TSV) and Download CSV. Export reads the committed sanitized table and follows Markdown semantics for links, inline code, images and math. Tables with merged cells stay visible with export disabled.
@@ -1016,7 +1067,7 @@ Four corrections to how a chunk publishes its footnote and link definitions to t
 
 #### Known performance limits
 
-Very large GFM tables retain an upstream quadratic parsing cost. Task-list checkboxes can conservatively prevent incremental prefix reuse; rendering stays correct. See [streaming and performance](streaming-and-performance.md) for guidance.
+Very large GFM tables retain an upstream quadratic parsing cost. Task-list checkboxes can conservatively prevent incremental prefix reuse; rendering stays correct. See [streaming and performance](rendering-and-performance.md) for guidance.
 
 ## 3.0.0 — Stable release and final candidate
 
@@ -1042,10 +1093,10 @@ The [RC release workflow](https://github.com/ai-markdown/ai-markdown/actions/run
 
 | Release line | Main changes                                                                                                | Current guide                                                                            |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 2.12–2.13    | Reference fidelity, source-preserving JSON, waiting slots, code-display coalescing, selective notifications | [Cross-chunk coordination](cross-chunk-coordination.md), Mantine README                  |
+| 2.12–2.13    | Reference fidelity, source-preserving JSON, waiting slots, code-display coalescing, selective notifications | [Cross-chunk coordination](documents-and-references.md), Mantine README                  |
 | 2.10–2.11    | Deadline pacing and LaTeX soft-atom handling; private-tag provenance                                        | [Smooth streaming](smooth-streaming.md), [preprocessors](content-preprocessors.md)       |
 | 2.5–2.9      | Grammar coverage, scanner correctness, oracle and soak improvements                                         | [Architecture](architecture.md), [soak coverage](soak-coverage.md)                       |
-| 2.4          | Repository-wide correctness review, SSR and cache fixes, lazy code assets                                   | [URL policy](url-sanitization.md), [streaming performance](streaming-and-performance.md) |
+| 2.4          | Repository-wide correctness review, SSR and cache fixes, lazy code assets                                   | [URL policy](url-sanitization.md), [streaming performance](rendering-and-performance.md) |
 | 2.0–2.3      | Flat configuration, cursor and smoothing surfaces, engine package split                                     | [Migration](migrating-to-v2.md), [cursor](streaming-cursor.md)                           |
 | 1.2–1.8      | Initial integration, coordination, customization, incremental parsing rollout                               | Historical entries below; use current guides for implementation                          |
 
@@ -1936,7 +1987,7 @@ Seven engine fixes (six reachable in shipped 2.0.1; none are 2.0.1 regressions),
 - `config.incrementalParseEnabled` flips from opt-in to on-by-default, and drops its EXPERIMENTAL label. The promotion criteria were met by the 1.6.1 verification campaign and its soak record (50k fuzz samples, 20k direction-battery prefixes, exhaustive K=4 census — all clean): append-only streaming now freezes the stable document prefix and re-parses only the tail out of the box, cutting per-frame parse/transform cost by 83–94% on the benchmark payloads.
 - No rendered output changes. The engine's contract — spliced trees deep-equal to a full parse, positions included — is enforced per-frame by the splice-equivalence suite, and every unsafe frame still silently falls back to the ordinary full parse (non-append changes, no freeze-safe boundary, container-nested definitions, SSR).
 - Opting out: pass `config={{ incrementalParseEnabled: false }}`. Note for sub-package authors: the field stays optional in `AIMarkdownRenderConfig`, and a custom `defaultConfig` that omits it still resolves to `false` at the engine gate — set it explicitly to `true` to match the new library default.
-- Docs updated throughout (READMEs, `apps/docs/content/guides/streaming-and-performance.md`, `apps/docs/content/guides/benchmark.md`); historical entries below keep their original default-`false` wording.
+- Docs updated throughout (READMEs, `apps/docs/content/guides/rendering-and-performance.md`, `apps/docs/content/guides/benchmark.md`); historical entries below keep their original default-`false` wording.
 
 ---
 
@@ -1947,7 +1998,7 @@ Seven engine fixes (six reachable in shipped 2.0.1; none are 2.0.1 regressions),
 - New `streamingCursor` slot on `<AIMarkdown>` plus an exported `AIMarkdownStreamingCursor` shell: while `streaming === true`, an indicator renders right after the **last streamed character** and stays visibly alive through token stalls — the user can tell "still generating" from "stuck" even when no new content arrives. Everything happens at the DOM layer (a whitelist walk to the last text node, Range measurement of its final character — surrogate-pair aware — and an imperative `transform` kept in sync by a pre-paint MutationObserver plus ResizeObserver/`fonts.ready`), so the content string, the parse pipeline, and the block-memo cache are untouched: incremental parsing keeps its append gate, pinned by a dedicated browser regression story. The previously documented `content + '▍'` pattern is retired for exactly that reason — it silently forced a full parse every frame.
 - The default indicator is a blinking dot sized to the current line that cross-fades into a two-tone spinner ring after 5 s of silence and springs back when tokens resume — pure CSS (opacity/transform only, no layout properties), `prefers-reduced-motion` aware, `aria-hidden`, copy-safe (never inside the text flow), with keyframes deduped into one `document.head` tag via `useInsertionEffect`. Custom visuals plug in through the `indicator` contract (`{ width, height, lastMutationAt }`). Un-anchorable tails (code fences, KaTeX output, SVG, raw HTML, void elements — or empty content before the first token) hide the cursor for those frames; it reappears when a text tail returns. RTL anchors on the correct side, ancestor `transform: scale` is compensated, and SSR emits only an inert wrapper (no hydration jump).
 - Hardened by three review rounds before merge: an RTL overlap, a layout snap from the typography `:last-child` margin trim (the rule is now a separate Baseline-2023-safe ruleset in core and mantine so the last real block stays margin-free while the zero-height cursor wrapper is mounted), and a sub-millisecond Chromium timer early-fire that could permanently suppress the stall state (found via a flaky story, fixed by re-check-and-re-arm with deadline stamping) were all closed; an empirical browser torture pass (concurrent instances, morphing tails, 1 ms streams, mid-stream resets) found no further defects. Seven browser smokes ship as permanent regression fixtures alongside the node-environment suites.
-- Docs: `apps/docs/content/guides/streaming-and-performance.md`'s "Variant: streaming cursor" section now documents the built-in slot (with a warning on why appending a cursor character breaks incremental parsing), and the end-to-end chat example adopts it.
+- Docs: `apps/docs/content/guides/rendering-and-performance.md`'s "Variant: streaming cursor" section now documents the built-in slot (with a warning on why appending a cursor character breaks incremental parsing), and the end-to-end chat example adopts it.
 
 ---
 
@@ -1968,7 +2019,7 @@ Seven engine fixes (six reachable in shipped 2.0.1; none are 2.0.1 regressions),
 - **Footnotes splice** instead of forcing per-frame full parses. Footnote numbering, footer membership/order, and backref ids are whole-document state inside mdast-util-to-hast, so the engine replays the prefix's footnote event sequence (definitions and references ×occurrence, in document order) at the tail head — the tail run rebuilds that state exactly, regenerates the complete document footer, and the footer's positions are rewritten back into document coordinates by a dual rule (injected-def segments per segment, tail-native the ordinary shift). The withDefs benchmark corpus flips from "measures the fallback" to >50% spliced frames; a footnote-heavy browser smoke pins live-DOM equality under StrictMode.
 - **Cross-chunk (`<AIMarkdownDocuments>`) documents splice** too. Each chunk's registry-driven phantom-definition suffix is handed to the engine as an always-tail input: the append gate and boundary scan see the chunk's own text alone, so phantom churn (labels arriving/leaving as sibling chunks stream) re-parses only the tail. The reference taint is the correctness backstop — a phantom's definition is never in the chunk's own text, so phantom-resolved refs never enter the frozen prefix. A dedicated `CrossChunkIncrementalCompare` story and a coordinated browser smoke ship alongside the arbiter's suffix-churn scenarios.
 - **Sanitize-stripped prefix nodes splice** (HTML comments, `<?…?>` bogus comments, `<script>`): their orphaned wrap separators are re-derived by a separator-run alignment model instead of tripping a full-parse fallback (which used to fire on every frame whose frozen prefix held one).
-- Every frame still re-checks a gate chain and silently falls back to the ordinary full parse when it can't prove safety: non-append content changes, no freeze-safe boundary yet, a container-nested definition that can't be re-injected verbatim, or a hast layout outside the alignment model. SSR always takes the full path. See the new "Incremental parse (prefix-freeze)" section in `apps/docs/content/guides/streaming-and-performance.md`.
+- Every frame still re-checks a gate chain and silently falls back to the ordinary full parse when it can't prove safety: non-append content changes, no freeze-safe boundary yet, a container-nested definition that can't be re-injected verbatim, or a hast layout outside the alignment model. SSR always takes the full path. See the new "Incremental parse (prefix-freeze)" section in `apps/docs/content/guides/rendering-and-performance.md`.
 - New opt-in `createRemendPreprocessor()` — streaming tail repair built on Vercel Streamdown's zero-dependency `remend` engine: unterminated `**bold`/`` `code ``/`~~strike~~`/links render styled mid-stream instead of literal. Exposed as an optional helper (actual bundle inclusion depends on the package build and consumer bundler), no-op on well-formed text (final frames identical), `linkMode` defaults to text-only under our URL sanitizer, math completion permanently off (the built-in LaTeX preprocessor owns `$`). Composes freely with block-memo; with incremental parsing, only the frames inside an unterminated construct fall back. See `apps/docs/content/guides/content-preprocessors.md`.
 - Dev stage telemetry gains an `ai-markdown:stage:scan` measure (the boundary detector), and `parse`/`transform` now report tail-only time when a frame spliced. The `BlockMemoComparison` benchmark story gains an `incremental` toggle on the block-memo side.
 - Hardened before release by a recall-biased multi-angle review plus a same-day polishing pass: six probe-confirmed detector corners closed (indented-code merges, def-shaped continuation lines, blockquote-nested definitions, mid-line `$$`, backtick-bearing fence info strings, html block types 3–5) and every one turned into a permanent arbiter fixture; the v1-era footnote bypass became fence/code-span aware (later removed entirely when v2's injection replay made footnotes splice); the detector gained checkpoint incremental scanning (scan stage 9→4 ms at 4×, 84→13 ms at 16×) with a resume-vs-fresh equivalence property test; the plugin chain was single-sourced (`pluginChain.ts`) with a directional consistency pin against the experiment record; and `apps/docs/content/guides/benchmark.md` ships recalibrated real-browser numbers (84%/94% pipeline savings, boost p50 32→7.5 ms — unchanged by the hardening).
@@ -2068,7 +2119,7 @@ The 1.3 line introduced the largest feature in the library to date: coordinated 
 - Aggregate footnote footer renders once at the **last** chunk of the document; reorders automatically as chunks mount/unmount during streaming.
 - Per-document id namespace via `documentId` prop (auto-generated via `useId()` when omitted) — prevents footnote backref collisions when multiple `<AIMarkdown>` instances render on the same page.
 
-> See [Cross-chunk Coordination](cross-chunk-coordination.md) for the full model.
+> See [Cross-chunk Coordination](documents-and-references.md) for the full model.
 
 ### 1.3.0 — Block-level memoization
 
@@ -2078,7 +2129,7 @@ Shipped alongside cross-chunk in the same minor bump:
 - Output is **byte-identical** to the disabled path — verified by a `byteEquivalence.test.tsx` harness covering every plugin permutation.
 - The pipeline was refactored into **three independent stages** (parse, plan, render) so memoization could intercept between stages without modifying the upstream `react-markdown` API.
 
-> See [Streaming & Performance](streaming-and-performance.md) for the consumer-side reference-stability rules.
+> See [Streaming & Performance](rendering-and-performance.md) for the consumer-side reference-stability rules.
 
 ---
 

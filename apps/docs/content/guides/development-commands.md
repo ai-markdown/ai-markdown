@@ -1,6 +1,29 @@
 # Development commands
 
-Run these commands from the repository root after `pnpm install --frozen-lockfile`. Public packages live under `packages/*`; Storybook apps, shared tooling, corpus and benchmark workspaces are private. Scripts are grouped by purpose in the root `package.json`.
+Run every command here from the repository root. If you only want to use AI Markdown in an application, start with the [introduction](../index.md) instead.
+
+## Set up the checkout
+
+Use the Node version in `.nvmrc` and the pnpm version in the `packageManager` field of `package.json`, then install:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium firefox webkit
+```
+
+The second command is needed only for browser suites and the full preflight. Docker is needed only for visual regression. Public packages live under `packages/*`; Storybook apps, documentation, shared tooling, corpus and benchmarks are private workspaces.
+
+## Start from your change
+
+Run the smallest check that can fail for your change, then widen it before you open a pull request.
+
+| Change                                                           | Run first                                                                                                 | Where to look                                                                                                                               | Then                                                                                                                                                                                     |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text in a Chinese guide                                          | `pnpm build:docs`, then `pnpm test:docs`                                                                  | The terminal names the page and the broken link or anchor. Read the result with `pnpm preview:docs`                                         | `pnpm format:check`. No package build is needed                                                                                                                                          |
+| A shared session, such as `packages/core/src/pipelineSession.ts` | `pnpm test:core-contracts`                                                                                | A failed sequence prints its seed, path and shortest steps; see [core testing](core-testing.md#reproducing-failures-and-extending-coverage) | `pnpm build`, then `pnpm --filter @ai-markdown/react test` and `pnpm --filter @ai-markdown/vue test`. After committing, `pnpm check:soak-impact` names the soak legs a release will need |
+| A rich component, such as `packages/react/src/rich/table.tsx`    | `pnpm storybook:react`, then `pnpm build` and `pnpm --filter @ai-markdown/react exec vitest run src/rich` | Try the component in **Customization/Rich Components**. Test failures print the DOM                                                         | `pnpm test:storybook:react` and `pnpm test:rich-components`. If you changed shared code in `packages/core/src/components`, run the Vue tests too                                         |
+
+If a public export or type changed, also run `pnpm build` and `pnpm check:public-api`, and update the [public option docs](documentation-site.md#when-a-public-option-changes).
 
 ## Everyday development
 
@@ -34,8 +57,34 @@ Run these commands from the repository root after `pnpm install --frozen-lockfil
 | `pnpm test:rich-components`     | Check packed React and Vue components in Chromium and verify host KaTeX styles, fonts and layout in Chromium, Firefox and WebKit. Requires a build and dependency installation access.                   |
 | `pnpm test:document-lifetime`   | React concurrent document ownership and garbage-collection regression in Chromium.                                                                                                                       |
 | `pnpm test:vue-browser`         | Vue SSR, hydration and browser adapter regressions in Chromium.                                                                                                                                          |
+| `pnpm check:corpus`             | Validate the corpus documents against the built engine. Requires a build.                                                                                                                                |
+| `pnpm check:diagram-boundaries` | Independent diagram and code entries never import an optional engine. Requires a build.                                                                                                                  |
+| `pnpm test:benchmark-control`   | Cleanup of preview servers and browsers used by the benchmark runners.                                                                                                                                   |
+| `pnpm test:perf-control`        | Comparison rules of the bounded performance check. Does not open a browser.                                                                                                                              |
 
 For the full browser suite, install the browsers with `pnpm exec playwright install chromium firefox webkit`. Adapter browser checks require built package dependencies; the Vue check also reads its generated CSS.
+
+## Single packages
+
+| Package                | Command                                                               | Notes                                                                                                                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| core                   | `pnpm --filter @ai-markdown/core test`                                | Build first, because the distribution tests load the built files. The [architecture](architecture.md) lists the source files                                                                             |
+| engine                 | `pnpm --filter @ai-markdown/engine fuzz:splice`                       | Compares incremental results with full parses. Every known difference is kept as a fixed test. The numbers in `src/experiments/prefixFreeze/README.md` describe the first study, not the current scanner |
+| remark-mark-highlight  | `pnpm --filter @ai-markdown/remark-mark-highlight test`               | Compares 50 cases with the original package, without GFM. Add a parsing and a round-trip example to every syntax change                                                                                  |
+| remark-mark-highlight  | `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` | Checks the writer on generated input. Build first                                                                                                                                                        |
+| code-language-detector | See [Language detection rules](language-detection-rules.md)           | Benchmarks and new rules                                                                                                                                                                                 |
+
+## Documentation
+
+| Command             | What it runs                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `pnpm dev:docs`     | Development server for the documentation site.                                          |
+| `pnpm check:docs`   | Astro content and configuration diagnostics.                                            |
+| `pnpm build:docs`   | Static site and search index in `apps/docs/dist/`.                                      |
+| `pnpm test:docs`    | Source and navigation tests, then links and anchors in the existing build. Build first. |
+| `pnpm preview:docs` | Serve the existing build, including search.                                             |
+
+None of these needs a package build. See [documentation site](documentation-site.md) for page sources and deployment.
 
 ## Storybook validation and export
 
@@ -49,7 +98,7 @@ For the full browser suite, install the browsers with `pnpm exec playwright inst
 | `pnpm test:storybook:site`                              | Verify an existing static export under a nested deployment path, including navigation, Controls and isolated iframes.                                                                                |
 | `pnpm test:storybook:visual`                            | Compare reviewed screenshots in a pinned Linux Playwright container (requires Docker and a static Storybook build).                                                                                  |
 
-For a public documentation export, use `STORYBOOK_DOCS_EXPORT=1 pnpm build:storybook`. See [Storybook](storybook.md) for catalog structure and deployment details.
+For a public documentation export, use `STORYBOOK_DOCS_EXPORT=1 pnpm build:storybook`.
 
 ## Full local preflight
 
@@ -59,45 +108,57 @@ pnpm preflight
 
 Preflight stops at the first failed step. It checks configuration and, on a release candidate, compares committed independent package versions with npm. After lint and formatting checks, it builds public packages once and immediately runs `check:corpus` against the built engine. This catches stale corpus documents before the longer tests.
 
-Preflight then checks types and public API snapshots, runs control and unit tests, and validates packed distributions and external consumers. It runs browser stories, exports and verifies the static site, checks development mode and runs the React lifetime and Vue browser regressions.
+Preflight then checks types, public API snapshots and diagram entry boundaries, runs control and unit tests, and validates packed distributions and external consumers. It runs browser stories, exports and verifies the static Storybook, checks development mode, and runs the React lifetime, rich-component and Vue browser regressions, the last also in Firefox and WebKit.
+
+It does not build or test the documentation site, run the dark-theme story suites or compare screenshots. CI does. Run `pnpm build:docs`, `pnpm test:docs`, `STORYBOOK_TEST_THEME=dark pnpm test:storybook` or `pnpm test:storybook:visual` yourself when your change concerns them.
 
 The build, workspace typecheck and unit steps cover the same core checks as the standalone core gate without rebuilding and rerunning core. CI retains a separate core-only job to verify that this package can be validated independently. Release validation uses the shared unit and typecheck commands too.
 
-Preflight requires installed Chromium, free Storybook ports, an idle checkout and access to the npm registry. It does not install dependencies, change versions, publish packages, run performance benchmarks or start a long soak. It is not a substitute for the release workflow's soak decision and approval.
+Preflight requires installed Chromium, Firefox and WebKit, free Storybook ports, an idle checkout and access to the npm registry. It does not install dependencies, change versions, publish packages, run performance benchmarks or start a long soak. It is not a substitute for the release workflow's soak decision and approval.
 
-## Engine soak
+## Soak
 
-| Command                                            | Purpose                                                                                                             |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `pnpm check:soak-coverage`                         | Validate the soak coverage map.                                                                                     |
-| `pnpm check:soak-impact`                           | Report whether changes since the preceding train tag require soak; accepts `--base` and `--head` for custom audits. |
-| `pnpm check:release-soak --evidence <run-dir>...`  | Validate the clean release candidate and, when required, local release-profile evidence.                            |
-| `pnpm check:reused-versions [ref]`                 | Fail when an independently versioned package changed since the version already on npm; `ref` defaults to `HEAD`.    |
-| `pnpm check:reused-versions:candidate [ref]`       | The same check, run by preflight, only when `ref`'s train version is not on npm yet; skipped otherwise.             |
-| `pnpm --filter @ai-markdown/engine soak`           | Start the engine soak runner.                                                                                       |
-| `pnpm --filter @ai-markdown/engine soak:watch`     | Read soak progress.                                                                                                 |
-| `pnpm --filter @ai-markdown/engine soak:aggregate` | Aggregate and validate run results.                                                                                 |
-| `pnpm --filter @ai-markdown/engine fuzz:splice`    | Run the focused splice fuzz test.                                                                                   |
+Run these from the repository root. Substitute the IDs printed by `run` or `status`.
 
-Use [soak coverage](soak-coverage.md) for profiles and evidence requirements. Engine's `soak:coverage` is a package-local entry for the coverage-map check.
+| Command                                         | Purpose                                                                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check:soak-coverage`                      | Validate the coverage map.                                                                                                                        |
+| `pnpm test:soak-smoke`                          | Check all 11 legs with fixed inputs after building the packages.                                                                                  |
+| `pnpm check:soak-impact`                        | Explain changes since the previous train tag. Use `--base` and `--head` for a custom audit.                                                       |
+| `pnpm soak plan`                                | Preview affected suites, reusable evidence and blockers offline.                                                                                  |
+| `pnpm soak run`                                 | Prepare an isolated checkout and run the required plans. Add `--workers 8` to cap local workers or `--host infra:6` to opt in a trusted SSH host. |
+| `pnpm soak status --watch`                      | Observe this project's batches across worktrees. Use `--json` with `pnpm --silent` for scripts.                                                   |
+| `pnpm soak pause --batch BATCH_ID`              | Stop new dispatches and drain active work. Add `--now` to interrupt those tasks.                                                                  |
+| `pnpm soak resume --batch BATCH_ID`             | Reconcile attempts and continue the original work. Specify any SSH hosts again.                                                                   |
+| `pnpm soak verify RUN_ID`                       | Check one package's archive offline.                                                                                                              |
+| `pnpm soak replay --failure FAILURE_ID`         | Reproduce a recorded failure.                                                                                                                     |
+| `pnpm check:release-soak --tag TAG`             | Check release evidence and outstanding issues. Repeat with `--check CHECK_ID` before approval.                                                    |
+| `pnpm check:reused-versions [ref]`              | Check independently versioned packages against npm. The default reference is `HEAD`.                                                              |
+| `pnpm check:reused-versions:candidate [ref]`    | Run the reuse check when the train version has not yet been published.                                                                            |
+| `pnpm --filter @ai-markdown/engine fuzz:splice` | Run the focused splice fuzz test.                                                                                                                 |
+
+See [soak coverage](soak-coverage.md) for budgets, failure handling, remote workers, backups and approval.
 
 ## Performance and versions
 
-| Command                           | Purpose                                                                                                                                                                                                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm bench:unit`                 | Vitest microbenchmarks; currently the LaTeX preprocessor.                                                                                                                                                                                   |
-| `pnpm bench:web`                  | Production browser benchmark scenarios.                                                                                                                                                                                                     |
-| `pnpm bench:web:selftest`         | Validate the browser benchmark harness itself.                                                                                                                                                                                              |
-| `pnpm bench:web:scale`            | Document-size scaling with delivery every 24 characters.                                                                                                                                                                                    |
-| `pnpm bench:web:scale:cold`       | Document-size scaling with one complete update.                                                                                                                                                                                             |
-| `pnpm bench:web:scale:steps`      | Document-size scaling with exactly 100 updates.                                                                                                                                                                                             |
-| `pnpm version-packages <version>` | Rewrite the root and six release-train package versions and related references. The highlight plugin, rehype-katex and code language detector have independent versions. Does not publish; follow with lockfile synchronization and review. |
+| Command                                | Purpose                                                                                                                                                                                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm bench:unit`                      | Vitest microbenchmarks; currently the LaTeX preprocessor.                                                                                                                                                                                   |
+| `pnpm bench:web`                       | Production browser benchmark scenarios.                                                                                                                                                                                                     |
+| `pnpm bench:web:selftest`              | Validate the browser benchmark harness itself.                                                                                                                                                                                              |
+| `pnpm bench:web:scale`                 | Document-size scaling with delivery every 24 characters.                                                                                                                                                                                    |
+| `pnpm bench:web:scale:cold`            | Document-size scaling with one complete update.                                                                                                                                                                                             |
+| `pnpm bench:web:scale:steps`           | Document-size scaling with exactly 100 updates.                                                                                                                                                                                             |
+| `pnpm bench:streaming`                 | Focused React and Vue streaming measurements against built packages.                                                                                                                                                                        |
+| `pnpm bench:code-prefix`               | Node microbenchmark for growing JSON code blocks.                                                                                                                                                                                           |
+| `pnpm bench:sentinel --baseline <dir>` | Compare the current React and Vue packages with another built checkout on this machine.                                                                                                                                                     |
+| `pnpm version-packages <version>`      | Rewrite the root and six release-train package versions and related references. The highlight plugin, rehype-katex and code language detector have independent versions. Does not publish; follow with lockfile synchronization and review. |
 
-See the [browser benchmark guide](../../../../benchmarks/README.md) before interpreting performance results. Actual npm publication belongs to the release workflow.
+Choose a tool with [Run benchmarks](benchmarking.md), and read the [browser benchmark guide](../../../../benchmarks/README.md) before interpreting results. Publishing to npm belongs to the [release workflow](releasing.md).
 
 ## Compatibility aliases
 
-Existing commands remain supported. New documentation and CI use these canonical names:
+These older names still work. Use the canonical names in new documentation and CI:
 
 | Existing command      | Canonical command     |
 | --------------------- | --------------------- |
