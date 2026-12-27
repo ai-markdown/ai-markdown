@@ -239,6 +239,19 @@ test.each(['\n\n ', '\n\n y'])('an edited math fence keeps its literal %j', (lit
   expect(view.children).toEqual([{ type: 'text', value: literal }]);
 });
 
+// Core session seed 274342646. The literal belongs to an open HTML pre.
+test.each(['x + y\n`', '\n\n '])('a math fallback in pre keeps the exact literal %j', (literal) => {
+  const prefix = 'x    >\n    ```\t<pre>\n\n```m\n```\n';
+  const { text, tail } = preprocessAIMDFrame(prefix + '```math\n' + literal, { streaming: true });
+  expect(tail?.kind).toBe('fence');
+  const options = { ...config(), content: text };
+  const formal = createPipelineSession().parse(options);
+  const view = createMathPreviewSession(sanitizeSchema, 'test-').project(options, formal, tail);
+  const pre = view.children.at(-1);
+  if (pre?.type !== 'element' || pre.tagName !== 'pre') throw new Error('Expected an open pre');
+  expect(pre.children.at(-1)).toEqual({ type: 'text', value: literal });
+});
+
 // Core session seed 296898075. A note may render in a footer or not at all.
 // Its unfinished formula must never displace the last display in the body.
 test.each([false, true])('an open display in a note preserves the body (referenced=%s)', (referenced) => {
