@@ -690,11 +690,15 @@ const NOTE_MARK = /<sup \{\}><a [^>]*"dataFootnoteRef"[^>]*>[^<]*<\/a><\/sup>|<f
  * its footnotes and the white space between blocks. */
 const outline = (tree: HastRoot): string => tidy(untidy(tree));
 
+// Outside pre, a whitespace-only text node containing a line break is
+// invisible. Apply this before joining nodes, including a flow's fallback.
+const proseText = (value: string) => (/^\s*\n\s*$/.test(value) ? '' : value);
+
 function untidy(tree: HastRoot): string {
   const print = (node: HastRoot | RootContent, inPre: boolean): string => {
     if (node.type === 'text') {
       if (inPre) return node.value.replaceAll(' ', '␠').replaceAll('\n', '␊');
-      return /^\s*\n\s*$/.test(node.value) ? '' : node.value;
+      return proseText(node.value);
     }
     if (node.type === 'root') return node.children.map((child) => print(child, false)).join('');
     if (node.type !== 'element' || isFooter(node)) return '';
@@ -734,7 +738,7 @@ function withLiteral({ mdast, hast }: PipelineTrees, text: string, tail: MathPre
   const end = page.lastIndexOf('\0');
   if (literal === undefined || end === -1) return [tidy(page)];
   const start = page.lastIndexOf('\0', end - 1);
-  const protectedPage = tidy(page.slice(0, start) + literal + page.slice(end + 1));
+  const protectedPage = tidy(page.slice(0, start) + proseText(literal) + page.slice(end + 1));
   return open.length ? [protectedPage, tidy(page)] : [protectedPage];
 }
 

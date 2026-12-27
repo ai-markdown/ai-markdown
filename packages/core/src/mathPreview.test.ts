@@ -190,6 +190,25 @@ test.each(['<a href="/h">\n\n```math\nx', '- [a](/h)\n- b $x_i', '> [a](/h)\n> \
   }
 );
 
+// Core session seed 1085638449. Editing the body invalidates the previous
+// preview. Even an invisible fallback must preserve the exact source text.
+test.each(['\n\n ', '\n\n y'])('an edited math fence keeps its literal %j', (literal) => {
+  const base = config(false, false);
+  const parser = createPipelineSession();
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  const frame = (body: string) => {
+    const { text, tail } = preprocessAIMDFrame('```math\n' + body, { streaming: true });
+    if (!tail?.marker) throw new Error('Expected an open math fence');
+    const options = { ...base, content: text };
+    return { options, formal: parser.parse(options), tail };
+  };
+  const previous = frame('x ');
+  preview.project(previous.options, previous.formal, previous.tail, previous.tail);
+  const { options, formal, tail } = frame(literal);
+  const view = preview.project(options, formal, tail, previous.tail);
+  expect(view.children).toEqual([{ type: 'text', value: literal }]);
+});
+
 test('opening a display after blank lines keeps the settled prefix and rebuilds the formal tail', () => {
   const prefix = 'Keep $z_i$.\n\n' + 'A **stable** [link](/doc).\n\n'.repeat(24);
   for (const tex of ['\\begin{aligned}\nx_i &= 1\\end{aligned}', '\\ce{NaCl}']) {
