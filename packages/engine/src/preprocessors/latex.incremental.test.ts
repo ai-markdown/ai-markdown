@@ -1215,6 +1215,20 @@ describe('an indented $$ opener bounded by its container: both entry points agre
 });
 
 describe('text the tokenizer can still read in two ways stays out of the frozen prefix', () => {
+  test.each(['\n', '\r\n'])('text math cannot pair across a heading after markup (seed 597635113, %j)', (nl) => {
+    const pad = 'settled prose with $x^2$ and \\(y\\) inline, nothing open.' + nl;
+    const before = ['     $$', '<b>$$x</b>', 'a $$ b'].join(nl) + nl;
+    const after = '<b>$$x</b>' + nl;
+    const link = ['x <i title="> [l](/$a$)"', 'prose text with $x^2$ inline', ''].join(nl);
+    const closer = '<a href=/x/y title="$$">' + nl;
+    for (const heading of ['===', '---', '  # next']) {
+      const head = before + heading + nl + after;
+      replay([pad, head, link, closer]);
+      replay([pad + head + link, closer]);
+      replaySized(pad + head + link + closer, 1);
+    }
+  });
+
   test.each(['\n', '\r\n'])('a lazy list continuation cannot open a table (seed 1518992336, %j)', (nl) => {
     const pad = ('settled prose with $x^2$ and \\(y\\) inline, nothing open.' + nl).repeat(10);
     const rows = ['| a |', '| - |', '| $$ |', 'a | b', '- | -', 'c | $$', '| --- | --- |', ''].join(nl);

@@ -80,7 +80,7 @@ export interface IndentCache {
   paragraphEnd?: number;
   probedParagraphEnd?: number;
   /** Offsets within the most recent protected-region scan, before line endings. */
-  probedTableEnds?: Set<number>;
+  probedBlockEnds?: Set<number>;
   /** Scheduling hint only. A completed cut must pass the same grammar checks. */
   expensiveRegions?: boolean;
   /** The last protected-region scan used a reversible display pairing. */
@@ -316,21 +316,21 @@ function destinationContext(preceding: string, slice: string, cache: IndentCache
   return preceding.slice(scan.boundary);
 }
 
-// A delimiter can matter before the first link arrives. Only pay for a
-// separate parse when a freeze candidate actually needs a table boundary
+// A heading or table can matter before the first link arrives. Only pay for a
+// separate parse when a freeze candidate actually needs a block boundary
 // and its protected-region scan skipped destination tokenization.
-export function confirmedTableDivider(
+export function confirmedBlockEnd(
   end: number,
   slice: string,
   preceding: string,
   projectDisplays: (text: string) => string,
   state: IndentCache
 ) {
-  if (!state.probedTableEnds) {
-    state.probedTableEnds = new Set();
+  if (!state.probedBlockEnds) {
+    state.probedBlockEnds = new Set();
     scanDestinations(slice, preceding, projectDisplays, state);
   }
-  return state.probedTableEnds.has(end);
+  return state.probedBlockEnds.has(end);
 }
 
 export function destinationRanges(
@@ -339,17 +339,17 @@ export function destinationRanges(
   projectDisplays: (text: string) => string,
   cache?: IndentCache
 ): Range[] {
-  if (cache) delete cache.probedTableEnds;
+  if (cache) delete cache.probedBlockEnds;
   if (!possibleDestination(slice)) return [];
   const state = cache ?? createIndentCache();
-  if (cache && slice.includes('|')) cache.probedTableEnds = new Set();
+  if (cache) cache.probedBlockEnds = new Set();
   const ranges: Range[] = [];
   scanDestinations(slice, preceding, projectDisplays, state, ranges);
   return ranges;
 }
 
 // GFM adds token names beyond micromark's built-in TokenTypeMap.
-const tableDelimiter: string = 'tableDelimiterRow';
+const blockEnds = new Set(['tableDelimiterRow', 'atxHeading', 'setextHeading', 'thematicBreak']);
 
 function scanDestinations(
   slice: string,
@@ -387,7 +387,7 @@ function scanDestinations(
     state.probedParagraphEnd = preceding.length + slice.length;
   for (const [action, token] of tokens) {
     if (action !== 'enter') continue;
-    if (token.type === tableDelimiter) state.probedTableEnds?.add(token.end.offset + shift);
+    if (blockEnds.has(token.type)) state.probedBlockEnds?.add(token.end.offset + shift);
     if (!ranges || !destinations.has(token.type)) continue;
     const end = token.end.offset + shift;
     if (end <= 0) continue;

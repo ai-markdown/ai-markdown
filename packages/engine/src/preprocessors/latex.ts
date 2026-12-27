@@ -27,7 +27,7 @@ import {
   createIndentCache,
   indentedCodeRanges,
   containerFence,
-  confirmedTableDivider,
+  confirmedBlockEnd,
   destinationRanges,
   possibleDestination,
   needsIndentScan,
@@ -3777,7 +3777,7 @@ function textCheckpoint(
   segments: readonly Segment[],
   afterTableRow: boolean,
   hasContainer: boolean,
-  isDivider: (end: number) => boolean
+  isBlockEnd: (end: number) => boolean
 ) {
   const raw = segments.map(({ text }) => text).join('');
   // Only code blocks are settled: the transform pairs backticks its own way.
@@ -3794,7 +3794,7 @@ function textCheckpoint(
   let start = 0;
   let inTable = false;
   const settle = (from: number, to: number): void => {
-    const lines = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow, from, isDivider);
+    const lines = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow, from, isBlockEnd);
     inTable = lines.inTable;
     const end = lines.end;
     if (end === 0) return;
@@ -3821,25 +3821,23 @@ function textCheckpoint(
 // Where the last heading or table row of a block without blank lines ends. Such
 // a line is a block of its own: no construct reaches into it or out of it. Text
 // above it that could be raw HTML or display math makes it no heading at all.
-function settledLinesEnd(block: string, inTable: boolean, offset: number, isDivider: (end: number) => boolean) {
+function settledLinesEnd(block: string, inTable: boolean, offset: number, isBlockEnd: (end: number) => boolean) {
   let end = 0;
-  let previous = 0;
   for (const { 0: line, index } of block.matchAll(/[^\r\n]*(?:\r\n?|\n)/g)) {
     const text = line.trim();
     // A list or quote can interrupt even an established table. In "- | -"
     // the bullet takes precedence over a divider, and a $$ in the item's
     // lazy continuation can still pair across a link on a later line.
     const isRow = text.includes('|') && !/^(?:>|\[\^|(?:[-+*:]|\d{1,9}[.)]|#{1,6})[ \t])/.test(text);
-    // Even a well-formed divider following the right number of cells can
-    // be lazy paragraph text inside a list. Ask the destination grammar.
-    const isTable = !inTable && isRow && dividerColumns(text) > 0 && isDivider(offset + index + line.search(/[\r\n]/));
-    const above = isTable ? previous : index;
-    if (isTable || (inTable && isRow) || /^ {0,3}(?:#{1,6}[ \t\r\n]|(?:=+|-+)[ \t]*[\r\n])/.test(line)) {
-      if (!inTable && /<|^\W*\$\$/m.test(block.slice(end, above))) break;
-      end = index + line.length;
-      inTable = isTable || (inTable && isRow);
-    } else inTable = false;
-    previous = index;
+    // A lazy continuation can look like a table. A line of === can
+    // underline a heading or belong to an open display. Skipping a real
+    // boundary lets the inline scan pair dollars across two paragraphs.
+    const row = inTable && isRow;
+    const divider = !inTable && isRow && dividerColumns(text) > 0;
+    const heading = /^ {0,3}(?:#{1,6}[ \t\r\n]|(?:=+|-+)[ \t]*[\r\n])/.test(line);
+    const boundary = (divider || heading) && isBlockEnd(offset + index + line.search(/[\r\n]/));
+    inTable = row || (divider && boundary);
+    if (inTable || boundary) end = index + line.length;
   }
   return { end, inTable };
 }
@@ -4173,7 +4171,7 @@ export function createIncrementalLatexPreprocessor(options?: {
           candidate.quiescent &&
           !indentCache.tentativeIndent &&
           textCheckpoint(prefixSegments, afterTableRow, hasContainer, (end) =>
-            confirmedTableDivider(end, prefix, preceding, destinationView, indentCache)
+            confirmedBlockEnd(end, prefix, preceding, destinationView, indentCache)
           );
         if (checkpoint && sameProtectedPrefix(scanned, prefixSegments) && preservesListContext(prefix, candidate.out)) {
           afterTableRow = checkpoint.inTable;
