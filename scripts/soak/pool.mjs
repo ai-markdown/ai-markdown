@@ -1,14 +1,14 @@
-/* global AbortController,AbortSignal */
+/* global AbortController */
 import { rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { prepareLocal, toolchain } from './prepare.mjs';
-import { sampleResources, capacity } from './resources.mjs';
+import { sampleResources } from './resources.mjs';
 import { prepareRemote, cleanupRemote, openHost, executeTask } from './transport.mjs';
-import { adjust, calibrated, configure, eta, limitHost } from './scheduler.mjs';
+import { configure, eta, flushHistory, limitHost } from './scheduler.mjs';
 import { Controller, remaining, pending } from './controller.mjs';
 import { makePlan, commitPlans, exportPlan } from './planning.mjs';
-import { digest, requirements, verifyAttempt } from './evidence.mjs';
+import { digest, requirements } from './evidence.mjs';
 import { id } from './ledger.mjs';
 import { buildDigest } from './build.mjs';
 import { DOM_NODE_RANGE, NODE_RANGE, supportsNode } from './runtime.mjs';
@@ -32,35 +32,34 @@ async function canary(root, batch, host, stateDir, signal) {
     hostEpoch: host.hostEpoch,
   };
   const dir = join(stateDir, 'diagnostic', identity.attemptId);
-  const result = await executeTask({ root: host.root, plan, task, identity, dir, timeoutMs: 60000, signal, host });
+  let verified;
+  const result = await executeTask({
+    root: host.root,
+    plan,
+    task,
+    identity,
+    dir,
+    signal,
+    host,
+    onVerified: (record) => {
+      verified = record;
+    },
+  });
   if (signal?.aborted && result.groupGone && ['interrupted', 'neverStarted'].includes(result.status)) {
     rmSync(dir, { recursive: true, force: true });
     return null;
   }
   if (result.status !== 'passed') throw Error('Host probe ' + result.status + ' ' + (result.error ?? dir));
-  const { report, runtime } = verifyAttempt(plan, task, identity, dir);
+  const { report, runtime, receipt } = verified;
   const signature = digest([runtime.coverage, report.files[0].tests.map((t) => [t.names, t.state])]);
+  host.release?.(receipt);
   rmSync(dir, { recursive: true, force: true });
   return signature;
 }
 
-export function finishCalibration(host, lowMs, highMs, results, expired) {
-  // An expired speed test must not mask a differing signature, failed
-  // assertion, unconfirmed stop or invalid evidence from the other probe.
-  const error = results.find((r) => r.status === 'rejected');
-  if (error) throw error.reason;
-  if (expired || results.length !== 2) {
-    host.suggestion = 1;
-    host.slots = Math.min(host.slots, 1);
-    host.reason = 'calibration timed out';
-    return;
-  }
-  calibrated(host, { ms: lowMs, slots: 1 }, { ms: highMs, slots: 2 });
-}
-
 export class Pool {
-  constructor({ ledger, batch, root, paths, runId, development = false, cacheMode, onChange, calibrate = false }) {
-    Object.assign(this, { ledger, batch, root, paths, development, cacheMode, onChange, calibrate });
+  constructor({ ledger, batch, root, paths, runId, development = false, cacheMode, onChange }) {
+    Object.assign(this, { ledger, batch, root, paths, development, cacheMode, onChange });
     this.hosts = new Map();
     this.opening = new Map();
     this.plans = new Map(batch.runs.map((r) => [r.runId, ledger.plan(r.runId)]));
@@ -68,7 +67,7 @@ export class Pool {
     this.controller = new Controller(ledger, batch, this.plans);
     if (runId) this.controller.selected = new Set([runId]);
     this.unavailable = [];
-    this.lastSave = 0;
+    this.lastSnapshot = 0;
   }
   snapshot() {
     const hosts = [...this.hosts.values()];
@@ -107,9 +106,12 @@ export class Pool {
       )
         ? null
         : eta(remaining(this.batch, this.plans, this.controller.selected), hosts);
-    this.controller.save();
-    this.lastSave = Date.now();
+    this.lastSnapshot = Date.now();
     this.onChange?.(this.batch);
+  }
+  live() {
+    if (!this.closing) this.snapshot();
+    return { ...this.batch, updatedAt: Date.now() };
   }
   add({ alias, limit }) {
     if (this.hosts.has(alias) || this.opening.has(alias)) throw Error('Duplicate host ' + alias);
@@ -169,7 +171,6 @@ export class Pool {
       signal,
       onEvent: (event) => {
         if (!host) return;
-        if (event.resources) adjust(host, event.resources);
         if (event.closed) {
           host.admitted = false;
           host.reason = event.error || 'Host channel closed';
@@ -197,41 +198,16 @@ export class Pool {
     if (!host.suites.length)
       throw Error('Found Node ' + host.node + ', expected ' + (supportsNode(host.node) ? DOM_NODE_RANGE : NODE_RANGE));
     if (batch.buildDigest && batch.buildDigest !== host.buildDigest) throw Error('Inconsistent build on ' + alias);
+    if (!Number.isSafeInteger(host.slots) || host.slots < 1)
+      throw Error('Insufficient resources to start a soak worker on ' + alias);
     let signature;
     if (!this.development) {
-      const run = async (s) => {
-        const observed = await canary(root, batch, host, paths.stateDir, s);
-        if (observed === null) return;
-        if ((signature && signature !== observed) || (batch.signature && batch.signature !== observed))
-          throw Error('Behavior changed on ' + alias);
-        signature = observed;
-      };
-      const start = Date.now();
-      await run(signal);
+      signature = await canary(root, batch, host, paths.stateDir, signal);
       signal.throwIfAborted();
-      const ms = Date.now() - start;
-      if (
-        !host.cacheHit &&
-        !limit &&
-        capacity(host.resources) >= 2 &&
-        (batch.profile === 'release' || this.calibrate)
-      ) {
-        if (ms >= 30000) finishCalibration(host, ms, 0, [], true);
-        else {
-          const deadline = AbortSignal.timeout(30000 - ms);
-          const combined = AbortSignal.any([signal, deadline]);
-          const at = Date.now();
-          const results = await Promise.allSettled([run(combined), run(combined)]);
-          signal.throwIfAborted();
-          finishCalibration(host, ms, Date.now() - at, results, deadline.aborted);
-        }
-      }
+      if (batch.signature && batch.signature !== signature) throw Error('Behavior changed on ' + alias);
     }
-    signal.throwIfAborted();
     if (batch.stopped || batch.paused) return;
     if (!host.ready) throw Error('Lost host lease during admission');
-    // A different host may have finished calibration while we were probing.
-    if (signature && batch.signature && batch.signature !== signature) throw Error('Behavior changed on ' + alias);
     if (!this.plans.size) {
       const plans = commitPlans(this.ledger, batch.batchId, root, host.buildDigest);
       Object.assign(batch, this.ledger.batch(batch.batchId));
@@ -247,6 +223,7 @@ export class Pool {
     host.admitted = true;
     batch.phase = 'running';
     this.snapshot();
+    controller.save(); // Commit the checkout and admission before dispatch.
   }
   async discard(host) {
     try {
@@ -269,9 +246,11 @@ export class Pool {
   }
   async close(host) {
     host.admitted = false;
+    flushHistory(host);
     this.hosts.delete(host.alias);
     try {
       await host.close();
+      for (const issue of host.cleanup ?? []) (this.batch.cleanup ??= []).push({ alias: host.alias, ...issue });
       if (this.development) return;
       const owned = (this.batch.checkouts ?? []).filter(
         (c) => c.hostId === host.hostId && c.local === (host.alias === 'local') && c.hostEpoch <= host.hostEpoch
@@ -306,6 +285,7 @@ export class Pool {
       } else throw Error('Unknown host command');
     } else this.controller.change(opts, approved);
     this.snapshot();
+    if (command === 'host') this.controller.save();
   }
   async run(hosts) {
     const { batch, controller } = this;
@@ -321,7 +301,7 @@ export class Pool {
             this.unavailable.push({ alias: host.alias, status: 'removed' });
           }
         if (this.plans.size) controller.dispatch([...this.hosts.values()]);
-        if (Date.now() - this.lastSave >= 1000) this.snapshot();
+        if (this.onChange && Date.now() - this.lastSnapshot >= 1000) this.snapshot();
         if (!controller.inflight.size) {
           if (
             (batch.stopped || batch.paused) &&
@@ -339,7 +319,11 @@ export class Pool {
             const work = remaining(batch, this.plans, controller.selected);
             if (!ready.length) {
               if (!this.unavailable.some((h) => h.status === 'removed')) break;
-              batch.phase = 'waiting';
+              if (batch.phase !== 'waiting') {
+                batch.phase = 'waiting';
+                this.snapshot();
+                controller.save();
+              }
             } else if (work.length && !work.some(({ plan }) => ready.some((h) => h.suites.includes(plan.suite)))) {
               // A mixed batch may outlive its only DOM-capable host. Leave
               // the remaining tasks untouched for a compatible resume.
@@ -351,6 +335,7 @@ export class Pool {
         await sleep(100);
       }
     } finally {
+      this.closing = true;
       for (const item of this.opening.values()) item.stop.abort();
       await Promise.allSettled([...this.opening.values()].map((o) => o.done));
       controller.abort();

@@ -18,6 +18,24 @@ import { digest } from './evidence.mjs';
 
 export const id = (prefix) => prefix + '-' + randomUUID();
 export const readJSON = (file) => JSON.parse(readFileSync(file, 'utf8'));
+// A committed transition may coincide with a heartbeat. Keep the recovery
+// record independent of in-memory display counters even in that case.
+function batchState(batch) {
+  return JSON.stringify({
+    ...batch,
+    remainingMinutes: undefined,
+    hosts: batch.hosts?.map((host) => ({
+      ...host,
+      lastRoundTripAt: undefined,
+      rate: undefined,
+      ...(host.slots === undefined ? {} : { active: 0 }),
+    })),
+    runs: batch.runs.map((run) => ({
+      ...run,
+      attempts: run.attempts.map((a) => ({ ...a, progress: undefined, progressAt: undefined })),
+    })),
+  });
+}
 export function atomic(file, data) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const temp = file + '.' + randomUUID();
@@ -115,7 +133,7 @@ export class Ledger {
     }
   }
   create(batch) {
-    this.db.prepare('INSERT INTO batches VALUES(?,?,1)').run(batch.batchId, JSON.stringify(batch));
+    this.db.prepare('INSERT INTO batches VALUES(?,?,1)').run(batch.batchId, batchState(batch));
   }
   batches() {
     return (
@@ -133,9 +151,8 @@ export class Ledger {
   save(batch) {
     batch.updatedAt = Date.now();
     if (
-      !this.db
-        .prepare('UPDATE batches SET state=?,version=version+1 WHERE id=?')
-        .run(JSON.stringify(batch), batch.batchId).changes
+      !this.db.prepare('UPDATE batches SET state=?,version=version+1 WHERE id=?').run(batchState(batch), batch.batchId)
+        .changes
     )
       throw Error('Missing batch');
   }

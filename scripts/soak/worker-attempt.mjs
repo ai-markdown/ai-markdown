@@ -9,6 +9,8 @@ import {
   readFileSync,
   readSync,
   readdirSync,
+  unlinkSync,
+  rmdirSync,
   watch,
   writeFileSync,
 } from 'node:fs';
@@ -19,11 +21,37 @@ import { isDeepStrictEqual } from 'node:util';
 import { taskEnvironment, TASK_FILES, legSuite } from './soak-contract.mjs';
 import { writeRecord } from './reporter.mjs';
 import { verifyAttempt, verifyResults, digest } from './evidence.mjs';
-import { supervise } from './supervisor.mjs';
+import { supervise, TASK_STALL_MS } from './supervisor.mjs';
 import { dispatch } from './worker-state.mjs';
 
 const sidecars = ['failure.json', 'reporter-failure.json', 'counterexample.json'];
-export const originals = ['events.jsonl', 'task.log', 'runtime.json', 'vitest.json', ...sidecars];
+const passedFiles = ['events.jsonl', 'task.log', 'runtime.json', 'vitest.json'];
+export const originals = [...passedFiles, ...sidecars];
+// The controller acknowledges only a verified, committed success. Keep the
+// dispatch row as a fence against duplicate execution, even after collection.
+export function releaseOriginals(stateDir, host, { identity, seal }) {
+  const parent = join(stateDir, 'worker-attempts');
+  const dir = join(parent, digest(identity.attemptId));
+  if (!host.completed(identity, dir) || !lstatSync(parent).isDirectory() || !lstatSync(dir).isDirectory())
+    throw Error('Unconfirmed remote attempt');
+  const receipt = JSON.parse(readFileSync(join(dir, 'attempt.json'), 'utf8'));
+  if (
+    !isDeepStrictEqual(receipt.identity, identity) ||
+    !receipt.groupGone ||
+    receipt.status !== 'passed' ||
+    digest(receipt) !== seal
+  )
+    throw Error('Unconfirmed remote receipt');
+  const files = passedFiles;
+  if (
+    !isDeepStrictEqual(receipt.files.map((f) => f.path).sort(), files.toSorted()) ||
+    !isDeepStrictEqual(readdirSync(dir).sort(), [...files, 'attempt.json'].sort())
+  )
+    throw Error('Unexpected remote evidence');
+  for (const name of [...files, 'attempt.json']) unlinkSync(join(dir, name));
+  rmdirSync(dir);
+}
+
 export function indexFile(dir, path) {
   const file = join(dir, path);
   const stat = lstatSync(file);
@@ -58,27 +86,6 @@ export function taskEnv(environment, context) {
   };
 }
 
-function progressReader(path) {
-  let offset = 0,
-    rest = '';
-  return () => {
-    const stat = lstatSync(path);
-    if (stat.size === offset) return;
-    // Only the tail is display data. The full, unmodified log remains on disk.
-    const tail = Buffer.allocUnsafe(Math.min(65536, stat.size - offset));
-    const fd = openSync(path, 'r');
-    try {
-      const n = readSync(fd, tail, 0, tail.length, stat.size - tail.length);
-      const lines = (rest + tail.toString('utf8', 0, n)).split('\n');
-      offset = stat.size - tail.length + n;
-      rest = lines.pop().slice(-1024);
-      return lines.findLast((line) => line.startsWith('[hb] '))?.slice(0, 1024);
-    } finally {
-      closeSync(fd);
-    }
-  };
-}
-
 function failureFile(dir, identity) {
   for (const path of sidecars) {
     const f = join(dir, path);
@@ -90,7 +97,7 @@ function failureFile(dir, identity) {
 }
 
 export async function perform(request, control) {
-  const { plan, task, identity, dir, root, buildDigest, pnpm, timeoutMs } = request;
+  const { plan, task, identity, dir, root, buildDigest, pnpm, stallMs = TASK_STALL_MS } = request;
   if (
     identity.runId !== plan.runId ||
     identity.planDigest !== digest(plan) ||
@@ -153,10 +160,18 @@ export async function perform(request, control) {
     }
     record('accepted');
     const environment = taskEnvironment(plan, task.leg, task.shard, task.segment);
-    const context = { identity, environment, dir, task, buildDigest, pnpm, output: join(dir, 'runtime.json') };
+    const context = {
+      identity,
+      environment,
+      dir,
+      task,
+      buildDigest,
+      buildStamp: request.buildStamp,
+      pnpm,
+      output: join(dir, 'runtime.json'),
+    };
     const pkg = 'packages/' + legSuite(task.leg);
     const report = resolve(root, 'scripts/soak/reporter.mjs');
-    const nextProgress = progressReader(log);
     let failure, problem;
     const check = () => {
       if (failure || problem) return;
@@ -169,19 +184,19 @@ export async function perform(request, control) {
         control.abort();
       }
     };
-    const files = watch(dir, check);
+    const files = watch(dir, (_, name) => {
+      if (!name || sidecars.includes(name)) check();
+    });
     files.on('error', () => {}); // Periodic scan also covers coalesced/dropped events.
     const monitor = setInterval(() => {
       check();
       try {
         if (!ticket.current()) control.abort();
-        const line = nextProgress();
-        if (line) send({ identity, kind: 'progress', line });
       } catch (error) {
         problem = error;
         control.abort();
       }
-    }, 250);
+    }, 1000);
     let result;
     try {
       await control.permission();
@@ -199,7 +214,8 @@ export async function perform(request, control) {
         ],
         env: taskEnv(environment, context),
         log,
-        timeoutMs,
+        stallMs,
+        onProgress: (line) => send({ identity, kind: 'progress', line }),
         signal: control.signal,
         onStart: (details) => {
           // The launcher cannot run its command until these writes succeed.

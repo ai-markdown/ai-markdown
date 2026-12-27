@@ -90,7 +90,7 @@ function describeBatch(row) {
         : h.active +
           '/' +
           h.slots +
-          ' slots    suggested ' +
+          ' slots    capacity ' +
           h.suggestion +
           '    max ' +
           (h.limit ?? 'auto') +

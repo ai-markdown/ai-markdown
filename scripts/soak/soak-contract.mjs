@@ -211,10 +211,10 @@ export function taskEnvironment(plan, leg, shard, segment = 0) {
     NODE_ENV: 'test',
     SOAK_PROFILE: plan.profile,
     SOAK_HEARTBEAT: '30',
+    SOAK_SUPERVISED: '1',
     FALLBACK_ORACLE_SAMPLE: String(p.fallbackOracleSample),
     INCREMENTAL_REFERENCES: p.references,
   };
-  if (plan.profile === 'release' || plan.profile === 'baseline') environment.SOAK_SUPERVISED = '1';
   if (leg === 'census') {
     return {
       ...environment,

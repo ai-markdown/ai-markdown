@@ -1,9 +1,50 @@
-/* global process, performance, setTimeout, clearTimeout */
+/* global process, performance, setTimeout, clearTimeout, Buffer */
 import { fork } from 'node:child_process';
-import { openSync, closeSync, fsyncSync } from 'node:fs';
+import { openSync, closeSync, fsyncSync, lstatSync, readSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { URL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
+
+// Independent of workload estimates. Allow long individual inputs, startup and teardown.
+export const TASK_STALL_MS = 15 * 60_000;
+
+// Each phase has its own counter. Repeated output, timestamps and SSH traffic
+// cannot keep a stalled task alive. Consume complete lines, including partial
+// writes and beats followed by a large burst of diagnostic output.
+export function progressReader(path) {
+  const counts = new Map();
+  const chunk = Buffer.allocUnsafe(65536);
+  let offset = 0,
+    rest = '';
+  return () => {
+    const { size } = lstatSync(path);
+    if (size <= offset) return;
+    let latest;
+    const fd = openSync(path, 'r');
+    try {
+      while (offset < size) {
+        const n = readSync(fd, chunk, 0, Math.min(chunk.length, size - offset), offset);
+        if (!n) break;
+        offset += n;
+        const lines = (rest + chunk.toString('utf8', 0, n)).split('\n');
+        rest = lines.pop().slice(0, 1024);
+        for (const line of lines) {
+          const match = /^\[hb\] phase=([\w-]+) done=(\d+)(?:\/(\d+))?(?: |$)/.exec(line);
+          if (!match) continue;
+          const [, phase, value, total] = match;
+          const done = Number(value);
+          if (!Number.isSafeInteger(done) || done <= (counts.get(phase) ?? 0) || (total && done > Number(total)))
+            continue;
+          counts.set(phase, done);
+          latest = line.slice(0, 1024);
+        }
+      }
+    } finally {
+      closeSync(fd);
+    }
+    return latest;
+  };
+}
 
 function signalGroup(pid, signal) {
   try {
@@ -34,13 +75,19 @@ export async function supervise({
   env,
   log,
   timeoutMs,
+  stallMs,
+  onProgress,
   signal,
   onStart,
   onStop,
   graceMs = 5000,
 }) {
   if (!['linux', 'darwin'].includes(process.platform)) throw Error('Process groups require Linux or macOS');
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw Error('A positive task timeout is required');
+  // Preparation commands have fixed limits. Tests have only an inactivity limit.
+  const limit = stallMs ?? timeoutMs;
+  if (!Number.isFinite(limit) || limit <= 0 || (stallMs !== undefined && timeoutMs !== undefined))
+    throw Error('Specify one positive command timeout or task inactivity limit');
+  const progress = stallMs === undefined ? null : progressReader(log);
   const stopped = { status: 'interrupted', exitCode: null, signal: null, groupGone: true };
   if (signal?.aborted) return stopped;
   const fd = openSync(log, 'a', 0o600);
@@ -89,11 +136,23 @@ export async function supervise({
     escalation = setTimeout(() => kill('SIGKILL'), graceMs);
   }
   const abort = () => stop('interrupted');
-  const deadline = performance.now() + timeoutMs;
+  let lastAdvance = performance.now();
   function tick() {
-    const remaining = deadline - performance.now();
+    if (reason) return;
+    try {
+      const line = progress?.();
+      if (line) {
+        lastAdvance = performance.now();
+        onProgress?.(line);
+      }
+    } catch (error) {
+      failure ??= error;
+      stop('invalid');
+      return;
+    }
+    const remaining = limit - (performance.now() - lastAdvance);
     if (remaining <= 0) stop('timeout');
-    else alarm = setTimeout(tick, Math.min(remaining, 2147483647));
+    else alarm = setTimeout(tick, Math.min(remaining, progress ? Math.min(2000, limit / 4) : 2147483647));
   }
   signal?.addEventListener('abort', abort, { once: true });
   try {

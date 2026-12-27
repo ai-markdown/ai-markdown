@@ -10,7 +10,7 @@ import { repository, preferLocalNode } from './prepare.mjs';
 import { verifyArchive } from './planning.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-preferLocalNode(root);
+preferLocalNode(root, SUITES);
 const folder = join(root, '.soak-smoke');
 mkdirSync(folder, { recursive: true });
 const stateDir = mkdtempSync(join(folder, 'development-'));

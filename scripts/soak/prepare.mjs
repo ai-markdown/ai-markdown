@@ -4,8 +4,7 @@ import { accessSync, constants, statSync, mkdtempSync, readFileSync, rmSync, rea
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { buildDigest } from './build.mjs';
+import { buildDigest, freezeBuild } from './build.mjs';
 import { sampleResources } from './resources.mjs';
 import { runCommand } from './supervisor.mjs';
 import { NODE_RANGE, supportsNode } from './runtime.mjs';
@@ -60,12 +59,14 @@ export async function toolchain(root, signal, env = process.env) {
   }
 }
 
-// Switch only this process to the CI installation if it is already available.
-export function localNode(root) {
+// Honor the selected runtime. The installed CI pin is a fallback only.
+export function localNode(root, versionInUse = process.version, suites = []) {
+  const usable = (v) => supportsNode(v) && suites.every((suite) => supportsNode(v, suite));
+  if (usable(versionInUse)) return process.execPath;
   const home = process.env.HOME;
   if (!home) return process.execPath;
   const version = readFileSync(join(root, '.nvmrc'), 'utf8').trim().replace(/^v/, '');
-  if (!supportsNode(version)) return process.execPath;
+  if (!usable(version)) return process.execPath;
   for (const path of [
     join(home, '.local/share/mise/installs/node', version, 'bin/node'),
     join(home, '.nvm/versions/node', 'v' + version, 'bin/node'),
@@ -82,9 +83,9 @@ export function localNode(root) {
 
 // An IPC child inherits the launcher's selected runtime. Re-executing the
 // child would discard the handover channel. Resolve symlinks before exec.
-export function preferLocalNode(root) {
+export function preferLocalNode(root, suites) {
   if (process.connected) return;
-  const node = localNode(root);
+  const node = localNode(root, process.version, suites);
   if (realpathSync(node) === realpathSync(process.execPath)) return;
   process.execve(node, [node, ...process.argv.slice(1)], {
     ...process.env,
@@ -92,7 +93,7 @@ export function preferLocalNode(root) {
   });
 }
 
-export async function prepare(root, signal, log) {
+export async function prepare(root, signal, log, { isolated = false } = {}) {
   const input = repository(root);
   if (input.dirty) throw Error('Expected a clean, isolated checkout');
   const env = Object.fromEntries(
@@ -110,8 +111,6 @@ export async function prepare(root, signal, log) {
     LANG: 'C',
     LC_ALL: 'C',
   });
-  const sample = sampleResources();
-  const passive = sleep(3000).then(() => sampleResources(sample));
   const versions = await toolchain(root, signal, env);
   for (const args of [['install', '--frozen-lockfile'], ['build']]) {
     const result = await runCommand({ root, command: 'pnpm', args, env, signal, log, timeoutMs: 1200000 });
@@ -122,7 +121,8 @@ export async function prepare(root, signal, log) {
   }
   const after = repository(root);
   if (after.dirty || after.commit !== input.commit) throw Error('Build changed checkout');
-  return { ...versions, buildDigest: buildDigest(root), resources: await passive, ...after };
+  const build = isolated ? freezeBuild(root) : { buildDigest: buildDigest(root) };
+  return { ...versions, ...build, resources: sampleResources(), ...after };
 }
 
 export async function prepareLocal({ root, commit, batchId, stateDir, signal }) {
@@ -148,7 +148,7 @@ export async function prepareLocal({ root, commit, batchId, stateDir, signal }) 
           unresolved: !result.groupGone,
         });
     }
-    const build = await prepare(checkout, signal, log);
+    const build = await prepare(checkout, signal, log, { isolated: true });
     if (build.commit !== commit) throw Error('Checkout drift');
     return { ...build, root: checkout, stateDir };
   } catch (error) {

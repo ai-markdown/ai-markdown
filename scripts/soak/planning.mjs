@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual as same } from 'node:util';
 import { digest, requirements, verifyPlan } from './evidence.mjs';
@@ -70,12 +70,10 @@ export function attempts(stateDir, run) {
 }
 
 export function archive(stateDir, plan, run) {
-  const records = verifyPlan(plan, attempts(stateDir, run));
-  const index = run.attempts.map(({ identity, status }) => ({
-    identity,
-    status,
-    seal: digest(readJSON(join(attemptDirectory(stateDir, identity), 'attempt.json'))),
-  }));
+  const index = [];
+  const records = verifyPlan(plan, attempts(stateDir, run), (receipt) => {
+    index.push({ identity: receipt.identity, status: receipt.status, seal: digest(receipt) });
+  });
   const evidence = {
     schemaVersion: 3,
     plan,
@@ -109,13 +107,11 @@ export function verifyArchive(stateDir, runId, run) {
       ))
   )
     throw Error('Archive does not match ledger');
-  const items = evidence.index.map(({ identity, status, seal }) => {
-    const dir = attemptDirectory(stateDir, identity);
-    if (seal !== digest(JSON.parse(readFileSync(join(dir, 'attempt.json'), 'utf8'))))
-      throw Error('Attempt receipt changed');
-    return { identity, status, dir };
+  const items = attempts(stateDir, { attempts: evidence.index });
+  let next = 0;
+  const records = verifyPlan(plan, items, (receipt) => {
+    if (evidence.index[next++].seal !== digest(receipt)) throw Error('Attempt receipt changed');
   });
-  const records = verifyPlan(plan, items);
   if (
     !same(
       evidence.coverage,

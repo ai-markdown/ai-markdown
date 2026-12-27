@@ -12,9 +12,8 @@ const sink = () => (globalThis as { __aimdSoak?: Sink }).__aimdSoak;
 const env = (process as unknown as { env: Record<string, string | undefined> }).env;
 
 export function soakTimeout(ordinary: number): number {
-  // The task supervisor uses a separate event loop and can interrupt a synchronous loop.
-  const fullBudget = env.SOAK_PROFILE === 'release' || env.SOAK_PROFILE === 'baseline';
-  return sink() && fullBudget && env.SOAK_SUPERVISED === '1' ? 0 : ordinary;
+  // All supervised profiles have a separate process watching actual progress.
+  return sink() && env.SOAK_SUPERVISED === '1' ? 0 : ordinary;
 }
 
 export function recordCoverage(record: object): void {

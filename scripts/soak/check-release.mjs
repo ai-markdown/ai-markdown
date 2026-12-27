@@ -92,7 +92,7 @@ async function main() {
   let ledger;
   try {
     const opts = options();
-    preferLocalNode(root);
+    preferLocalNode(root, SUITES);
     try {
       ledger = new Ledger(paths.stateDir, true);
     } catch (error) {

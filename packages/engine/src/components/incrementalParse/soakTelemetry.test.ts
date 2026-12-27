@@ -15,15 +15,39 @@ function observe() {
   return { coverage, failure };
 }
 
-test('only a supervised full-budget run disables the Vitest timeout', () => {
-  vi.stubEnv('SOAK_PROFILE', 'release');
+test('slow inputs report advances without waiting for a group of 16', async () => {
+  vi.stubEnv('SOAK_HEARTBEAT', '30');
+  vi.resetModules();
+  const { soakBeat } = await import('./soakHeartbeat');
+  const stderr = (process as unknown as { stderr: { write(text: string): void } }).stderr;
+  const output = vi.spyOn(stderr, 'write').mockImplementation(() => {});
+  let now = 0;
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+  try {
+    const beat = soakBeat('slow', 20);
+    for (let i = 1; i <= 15; i++) {
+      now += 60_000;
+      beat.tick();
+      expect(output).toHaveBeenLastCalledWith(expect.stringContaining('done=' + i + '/20 '));
+    }
+    beat.tick();
+    expect(output).toHaveBeenCalledTimes(15);
+  } finally {
+    clock.mockRestore();
+    output.mockRestore();
+    vi.resetModules();
+  }
+});
+
+test('only an installed supervisor disables the Vitest timeout, including smoke and probe', () => {
   vi.stubEnv('SOAK_SUPERVISED', '1');
   expect(soakTimeout(42)).toBe(42);
   observe();
-  expect(soakTimeout(42)).toBe(0);
-  vi.stubEnv('SOAK_PROFILE', 'baseline');
-  expect(soakTimeout(42)).toBe(0);
-  vi.stubEnv('SOAK_PROFILE', 'smoke');
+  for (const profile of ['release', 'baseline', 'smoke', 'probe']) {
+    vi.stubEnv('SOAK_PROFILE', profile);
+    expect(soakTimeout(42)).toBe(0);
+  }
+  vi.stubEnv('SOAK_SUPERVISED', undefined);
   expect(soakTimeout(42)).toBe(42);
 });
 

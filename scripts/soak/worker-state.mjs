@@ -87,6 +87,12 @@ export function claimHost(dir, batchId) {
     return {
       hostId: id,
       hostEpoch: epoch,
+      completed(identity, location) {
+        const row = db.prepare('SELECT * FROM dispatch WHERE id=? AND done=1').get(identity.attemptId);
+        return (
+          identity.hostId === id && row?.location === location && isDeepStrictEqual(JSON.parse(row.identity), identity)
+        );
+      },
       refresh(expires, healthy) {
         return transaction(db, () => {
           const ready = healthy && pending(db) === 0;

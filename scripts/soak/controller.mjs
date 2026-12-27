@@ -3,7 +3,7 @@ import { isDeepStrictEqual as same } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { attemptDirectory, id } from './ledger.mjs';
-import { verifyAttempt, verifyReceipt } from './evidence.mjs';
+import { confirmedFailure, verifyAttempt, verifyReceipt } from './evidence.mjs';
 import { archive } from './planning.mjs';
 import { estimate, observe, select } from './scheduler.mjs';
 import { executeTask, reconcileTask } from './transport.mjs';
@@ -56,7 +56,7 @@ export function issueFor(batch, run, attempt, kind, message) {
 // A failure may reach disk just before the worker loses its reporting pipe.
 // Only evidence bound to this dispatch can stop the batch. This read never
 // certifies a successful result or authorizes a retry.
-function localFailure(dir, identity) {
+function localFailure(dir, identity, verifiedJournal = false) {
   for (const name of ['failure.json', 'reporter-failure.json', 'counterexample.json']) {
     const file = join(dir, name);
     if (!existsSync(file)) continue;
@@ -67,6 +67,7 @@ function localFailure(dir, identity) {
       /* The original attempt remains subject to full verification. */
     }
   }
+  if (verifiedJournal) return;
   const journal = join(dir, 'events.jsonl');
   if (existsSync(journal)) {
     for (const line of readFileSync(journal, 'utf8').split('\n').slice(0, -1)) {
@@ -130,7 +131,9 @@ export function remaining(batch, plans, selected) {
     const unavailable = new Set(
       run.attempts.filter((a) => pending(a) || a.status === 'passed').map((a) => a.identity.taskId)
     );
-    for (const task of plan.tasks) if (!unavailable.has(task.taskId)) work.push({ plan, task });
+    const retryHosts = new Map(run.attempts.filter(retryable).map((a) => [a.identity.taskId, a.identity.hostId]));
+    for (const task of plan.tasks)
+      if (!unavailable.has(task.taskId)) work.push({ plan, task, avoidHostId: retryHosts.get(task.taskId) });
   }
   return work;
 }
@@ -236,7 +239,6 @@ export class Controller {
       retry,
       reconcilingAt: prior ? Date.now() : undefined,
       slots: host.slots,
-      generation: host.generation,
       startedAt: attempt.startedAt,
       expectedMs: attempt.timing.expectedMs,
       stop: new AbortController(),
@@ -254,12 +256,15 @@ export class Controller {
           task,
           identity,
           dir,
-          timeoutMs: attempt.timing.timeoutMs,
           signal: entry.stop.signal,
           onTransfer: (ms) => {
             attempt.transferMs = (attempt.transferMs ?? 0) + ms;
           },
           onEvent: (event) => this.event(entry, event),
+          // Produced only by the controller-side verifier, never by a worker.
+          onVerified: (record) => {
+            entry.verified = record;
+          },
         })
       )
       .catch((error) => ({ status: 'unresolved', error: error.message }))
@@ -282,27 +287,29 @@ export class Controller {
     let reason = result.error;
     try {
       if (!knownFailure) {
-        const failure = localFailure(dir, identity);
+        const failure = localFailure(dir, identity, !!entry.verified);
         if (failure) {
           issueFor(this.batch, run, attempt, 'failed', failure.message);
           status = 'failed';
         }
       }
-      if (status === 'passed') verifyAttempt(plan, task, identity, dir);
+      if (status === 'passed') entry.verified ??= verifyAttempt(plan, task, identity, dir);
       else if (['timeout', 'oom', 'interrupted', 'neverStarted'].includes(status))
         verifyReceipt(plan, task, identity, dir, status);
       else if (!['invalid', 'unresolved', 'failed'].includes(status)) throw Error('Unexpected result');
       if (existsSync(join(dir, 'events.jsonl'))) {
-        const events = readFileSync(join(dir, 'events.jsonl'), 'utf8')
-          .trimEnd()
-          .split('\n')
-          .map((line) => JSON.parse(line));
+        const events =
+          entry.verified?.events ??
+          readFileSync(join(dir, 'events.jsonl'), 'utf8')
+            .trimEnd()
+            .split('\n')
+            .map((line) => JSON.parse(line));
         for (const event of events) this.event(entry, event);
         if (events.some((e) => e.kind === 'failed')) status = 'failed';
         if (attempt.lastSeq !== events.length) throw Error('Mismatched journal');
       }
     } catch (error) {
-      if (status !== 'failed') status = error.name === 'CoverageFailure' ? 'failed' : 'invalid';
+      if (status !== 'failed') status = confirmedFailure(error) ? 'failed' : 'invalid';
       reason = error.message;
     }
     if (this.batch.issues.some((i) => i.attemptId === identity.attemptId && i.kind === 'failed')) status = 'failed';
@@ -320,12 +327,17 @@ export class Controller {
       try {
         if (task.leg === 'latex' && plan.profile === 'release') {
           const group = plan.tasks.filter((t) => t.leg === 'latex' && t.shard === task.shard);
-          const records = [];
-          for (const t of group) {
-            const a = run.attempts.find((a) => a.identity.taskId === t.taskId && a.status === 'passed');
-            if (a) records.push(verifyAttempt(plan, t, a.identity, attemptDirectory(this.ledger.stateDir, a.identity)));
+          const parts = group.map((t) =>
+            run.attempts.find((a) => a.identity.taskId === t.taskId && a.status === 'passed')
+          );
+          if (parts.every(Boolean)) {
+            const records = parts.map((a, i) =>
+              a === attempt
+                ? entry.verified
+                : verifyAttempt(plan, group[i], a.identity, attemptDirectory(this.ledger.stateDir, a.identity))
+            );
+            checkLatexStreams(plan, records);
           }
-          if (records.length === group.length) checkLatexStreams(plan, records);
         }
         if (run.verified === run.total && !run.cancelled && run.status === 'pending' && !run.attempts.some(pending)) {
           run.evidenceDigest = archive(this.ledger.stateDir, plan, run);
@@ -333,16 +345,11 @@ export class Controller {
         }
         observe(host, entry, attempt.endedAt - attempt.startedAt);
       } catch (error) {
-        issueFor(this.batch, run, attempt, error.name === 'CoverageFailure' ? 'failed' : 'invalid', error.message);
+        issueFor(this.batch, run, attempt, confirmedFailure(error) ? 'failed' : 'invalid', error.message);
       }
     } else if (retryable(attempt)) {
-      host.generation++;
-      host.trial = host.measurement = null;
-      host.reason = 'retry';
-      host.suggestion = Math.max(1, Math.floor(host.slots / 2));
-      host.slots = Math.min(host.slots, host.suggestion);
       if (run.attempts.filter((a) => a.identity.taskId === task.taskId && retryable(a)).length >= 2)
-        issueFor(this.batch, run, attempt, status, 'Outer timeout/OOM retry exhausted');
+        issueFor(this.batch, run, attempt, status, 'Progress stall/OOM retry exhausted');
     } else if (['failed', 'unresolved', 'invalid'].includes(status)) {
       issueFor(this.batch, run, attempt, status, reason);
     } else if (!entry.stop.signal.aborted && !entry.retry && host.ready) {
@@ -350,6 +357,8 @@ export class Controller {
     } else if (!entry.stop.signal.aborted && entry.retry) host.admitted = false;
     this.save();
     if (this.batch.stopped) this.abort();
+    if (status === 'passed' && attempt.groupGone && !this.batch.stopped && run.status !== 'blocked')
+      host.release?.(entry.verified.receipt);
   }
   dispatch(hosts) {
     while (!this.fatal && !this.batch.stopped && !this.batch.paused) {

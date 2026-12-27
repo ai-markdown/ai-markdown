@@ -4,6 +4,32 @@
 import { closeSync, fsyncSync, openSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// Keep the first example of each known KaTeX warning immediately. Limit
+// memory even for generated text and pass through all unrecognized output.
+export function aggregateWarnings(output) {
+  const warn = output.warn;
+  const counts = new Map();
+  const known =
+    /^LaTeX-incompatible input and strict mode is set to 'warn': .+ \[(unicodeTextInMathMode|mathVsTextAccents|unknownSymbol)\]$/;
+  output.warn = function (...args) {
+    const [message] = args;
+    if (args.length === 1 && typeof message === 'string' && message.length <= 1024 && known.test(message)) {
+      const count = counts.get(message);
+      if (count) {
+        counts.set(message, count + 1);
+        return;
+      }
+      if (counts.size < 128) counts.set(message, 1);
+    }
+    return warn.apply(this, args);
+  };
+  return () => {
+    output.warn = warn;
+    for (const [message, count] of counts)
+      if (count > 1) warn.call(output, '[soak] ' + count + ' occurrences: ' + message);
+  };
+}
+
 export function writeRecord(dir, name, value) {
   const file = join(dir, name);
   const temp = `${file}.${process.pid}.tmp`;
@@ -80,6 +106,13 @@ function workspaceFiles(module) {
   return [...loaded].sort();
 }
 
+// Used both for the immediate failure sidecar and for a sealed test report
+// recovered after an interruption that lost the sidecar.
+export function testProblem(test) {
+  if (test.state !== 'failed') return;
+  return test.errors.find((e) => typeof e.message === 'string' && !/^(?:Test|Hook) timed out in \d+ms/.test(e.message));
+}
+
 export default class SoakReporter {
   constructor() {
     const { dir, identity, environment } = JSON.parse(process.env.SOAK_TASK);
@@ -89,13 +122,18 @@ export default class SoakReporter {
   }
 
   onTestCaseResult(test) {
-    const { state, errors, names } = result(test);
-    if (state !== 'failed' || this.failure) return;
+    if (this.failure) return;
+    const record = result(test);
     // An internal Vitest timeout does not establish an outer timeout or a
     // product failure. Property failures were already recorded in the worker.
-    const problem = errors.find((e) => !/^(?:Test|Hook) timed out in \d+ms/.test(e.message));
+    const problem = testProblem(record);
     if (!problem) return;
-    writeRecord(this.dir, 'reporter-failure.json', { identity: this.identity, kind: 'test', names, ...problem });
+    writeRecord(this.dir, 'reporter-failure.json', {
+      identity: this.identity,
+      kind: 'test',
+      names: record.names,
+      ...problem,
+    });
     this.failure = true;
   }
 

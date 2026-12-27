@@ -98,7 +98,7 @@ test('release, standard smoke and host probes expand into complete suite plans',
     assert.equal(env.EXHAUSTIVE_K, '2');
     assert.equal(env.EXHAUSTIVE_NAME_K, '2');
     assert.equal(env.EXHAUSTIVE_RAW_FROZEN, '1');
-    assert.equal(env.SOAK_SUPERVISED, undefined);
+    assert.equal(env.SOAK_SUPERVISED, '1');
     assert.throws(() => taskEnvironment(list[0], 'latex', 0, 1));
   }
 });

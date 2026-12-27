@@ -6,6 +6,12 @@ import { isDeepStrictEqual as same } from 'node:util';
 import * as contract from './soak-contract.mjs';
 import { expectedGroupCount } from './coverage.mjs';
 import { DOM_NODE_RANGE, NODE_RANGE, supportsNode } from './runtime.mjs';
+import { testProblem } from './reporter.mjs';
+
+class ReportedFailure extends Error {}
+export function confirmedFailure(error) {
+  return error instanceof contract.CoverageFailure || error instanceof ReportedFailure;
+}
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
@@ -227,6 +233,15 @@ function sealed(plan, task, identity, dir, status) {
                 contract.checkLatexStreams(plan, [{ task, runtime: record }]);
             }
           } else {
+            const expected = contract.expectedTests(plan, task.leg, task.shard, task.segment);
+            for (const file of record.files) {
+              if (!file.path?.endsWith('/' + contract.TASK_FILES[task.leg])) continue;
+              for (const test of file.tests) {
+                const problem = testProblem(test);
+                if (problem && expected.some((names) => same(names, test.names)))
+                  throw new ReportedFailure('Failure in interrupted report: ' + problem.message);
+              }
+            }
             check(
               record.reason !== 'failed' &&
                 same(record.errors, []) &&
@@ -241,7 +256,7 @@ function sealed(plan, task, identity, dir, status) {
         }
     }
   }
-  return { receipt, files };
+  return { receipt, files, events };
 }
 
 function verifyRuntime(plan, task, runtime) {
@@ -346,8 +361,8 @@ export function verifyResults(plan, task, identity, dir) {
 export function verifyAttempt(plan, task, identity, dir) {
   verifyRequirements(plan);
   checkIdentity(plan, task, identity);
-  const { receipt, files } = sealed(plan, task, identity, dir, 'passed');
-  return { ...results(plan, task, identity, files), receipt };
+  const { receipt, files, events } = sealed(plan, task, identity, dir, 'passed');
+  return { ...results(plan, task, identity, files), receipt, events };
 }
 
 export function verifyReceipt(plan, task, identity, dir, status) {
@@ -359,7 +374,7 @@ export function verifyReceipt(plan, task, identity, dir, status) {
 
 // The controller supplies every dispatch from its journal, never just a
 // directory of successes. Offline verification cannot infer missing history.
-export function verifyPlan(plan, attempts) {
+export function verifyPlan(plan, attempts, onReceipt) {
   verifyRequirements(plan);
   const seen = new Set(),
     passed = new Map(),
@@ -371,7 +386,8 @@ export function verifyPlan(plan, attempts) {
     check(task, 'Unknown task in dispatch index');
     checkIdentity(plan, task, identity);
     check(!passed.has(task.taskId), 'Reissued successful task');
-    const { files } = sealed(plan, task, identity, dir, status);
+    const { files, receipt } = sealed(plan, task, identity, dir, status);
+    onReceipt?.(receipt);
     if (status === 'timeout' || status === 'oom') {
       check(!exhausted.has(task.taskId), 'Timeout/OOM retry exhausted');
       exhausted.add(task.taskId);

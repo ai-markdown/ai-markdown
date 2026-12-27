@@ -6,6 +6,7 @@ import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -23,9 +24,10 @@ import { LEGS, legSuite, expandTasks, profileParameters } from './soak-contract.
 import { openHost, executeTask, reconcileTask, runCommand } from './transport.mjs';
 import { heartbeat, LEASE_MS, PROBE_MS } from './worker-heartbeat.mjs';
 import { bundle, workerCommand, prepareRemote, cleanupRemote } from './worker-remote.mjs';
-import { perform, taskEnv } from './worker-attempt.mjs';
-import { claimHost } from './worker-state.mjs';
+import { perform, taskEnv, releaseOriginals, indexFile } from './worker-attempt.mjs';
+import { claimHost, dispatch } from './worker-state.mjs';
 import { Pool } from './pool.mjs';
+import { progressReader, supervise } from './supervisor.mjs';
 
 const repository = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 function scratch(t) {
@@ -50,7 +52,7 @@ function fixture(t) {
     }
     if(key==='unknown')process.kill(process.pid,'SIGKILL');
     if(key==='invalid')process.exit(1);
-    console.log('[hb] phase=live');
+    console.log('[hb] phase=live done=1/2');
     setInterval(()=>{},1000);`
   );
   const buildDigest = '0'.repeat(64);
@@ -87,11 +89,52 @@ function fixture(t) {
     },
     host,
     dir: join(root, 'attempts', attemptId),
-    timeoutMs: 5000,
+    stallMs: 5000,
   });
   return { local, options };
 }
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
+
+test('remote cleanup requires a completed dispatch, matching success and no late evidence', (t) => {
+  const { local, options } = fixture(t);
+  const host = claimHost(local.stateDir, local.batchId);
+  try {
+    host.refresh(Date.now() + 60000, true);
+    const { identity, plan } = options(host, 'acknowledged');
+    const dir = join(local.stateDir, 'worker-attempts', digest(identity.attemptId));
+    mkdirSync(dir, { recursive: true });
+    const request = { stateDir: local.stateDir, dir, identity, plan, action: 'start' };
+    const ticket = dispatch(request);
+    const files = ['task.log', 'runtime.json', 'events.jsonl', 'vitest.json'].map((name) => {
+      writeFileSync(join(dir, name), 'original');
+      return indexFile(dir, name);
+    });
+    const save = (status) => {
+      const receipt = { identity, status, groupGone: true, files };
+      writeFileSync(join(dir, 'attempt.json'), JSON.stringify(receipt));
+      return { identity, seal: digest(receipt) };
+    };
+    const collect = (ack) => releaseOriginals(local.stateDir, host, ack);
+    const ack = save('passed');
+    assert.throws(() => collect(ack), /Unconfirmed remote attempt/);
+    ticket.finish();
+    ticket.close();
+    assert.throws(() => collect(save('failed')), /Unconfirmed remote receipt/);
+    save('passed');
+    assert.throws(() => collect({ ...ack, seal: 'wrong' }), /Unconfirmed remote receipt/);
+    writeFileSync(join(dir, 'failure.json'), 'late');
+    assert.throws(() => collect(ack), /Unexpected remote evidence/);
+    assert.equal(readdirSync(dir).length, 6);
+    rmSync(join(dir, 'failure.json'));
+    collect(ack);
+    assert.ok(!existsSync(dir));
+    const duplicate = dispatch(request);
+    assert.equal(duplicate.mode, 'existing');
+    duplicate.close();
+  } finally {
+    host.close();
+  }
+});
 
 test('bidirectional probes: duplicate, one-way traffic and late echoes cannot revive an expired lease', () => {
   const sent = [],
@@ -346,12 +389,60 @@ test('failure before shrink survives immediate cancellation, dropped receipt and
   assert.equal((await executeTask(task)).status, 'failed');
 });
 
+test('only advancing phase counters count as progress, including split and noisy writes', (t) => {
+  const log = join(scratch(t), 'task.log');
+  const readProgress = progressReader(log);
+  const write = (line) => {
+    appendFileSync(log, line);
+    return readProgress();
+  };
+  assert.equal(
+    write('[hb] phase=fragment done=1222980/1222980 final\n'),
+    '[hb] phase=fragment done=1222980/1222980 final'
+  );
+  assert.equal(write('[hb] phase=name done=29'), undefined);
+  assert.equal(write('5408/305319\n' + 'noise\n'.repeat(12000)), '[hb] phase=name done=295408/305319');
+  assert.equal(write('[hb] phase=name done=298208/305319\n'), '[hb] phase=name done=298208/305319');
+  assert.equal(write('[hb] phase=name done=298208/305319 elapsed=2450s\n[hb] phase=name done=42\n'), undefined);
+  assert.equal(write('[hb] phase=fragment done=1222980/1222980\n[hb] phase=name done=400000/305319\n'), undefined);
+  assert.equal(write('[hb] phase=live\n[hb] phase=unknown done=0\n'), undefined);
+  assert.equal(write('[hb] phase=bfs-baseline done=16\n'), '[hb] phase=bfs-baseline done=16');
+  assert.equal(readProgress(), undefined);
+});
+
+test('a progressing task can outlive its inactivity window while a repeated counter eventually stops', async (t) => {
+  const root = scratch(t);
+  const run = (log, body) =>
+    supervise({
+      root,
+      log: join(root, log),
+      command: process.execPath,
+      stallMs: 1300,
+      args: ['-e', body],
+    });
+  const moving = await run(
+    'moving.log',
+    `let i=0; const id=setInterval(()=>{
+    console.log('[hb] phase=live done='+ ++i);
+    if(i===10)clearInterval(id)
+  },200)`
+  );
+  assert.equal(moving.status, 'passed', moving.error);
+  const stuck = await run(
+    'stuck.log',
+    `setInterval(()=>console.log('[hb] phase=live done=1 at='+Date.now()),100);
+    setTimeout(()=>process.exit(1),4000)`
+  );
+  assert.equal(stuck.status, 'timeout', stuck.error);
+  assert.ok(stuck.groupGone);
+});
+
 test('known interruptions are replayable, arbitrary exits do not use the timeout allowance', async (t) => {
   const { local, options } = fixture(t);
   const host = await openHost(local);
   t.after(() => host.close());
   const timed = options(host, 'timeout');
-  const r = await executeTask({ ...timed, timeoutMs: 300 });
+  const r = await executeTask({ ...timed, stallMs: 300 });
   assert.equal(r.status, 'timeout', r.error);
   verifyReceipt(timed.plan, timed.task, timed.identity, timed.dir, 'timeout');
   assert.equal((await reconcileTask(timed)).status, 'timeout');
@@ -432,6 +523,24 @@ test-invalid)
 esac
 export PATH="$PATH:/usr/bin:/bin"
 export HOME="$(dirname "$0")/.."
+if [ -e "$0.stall" ]; then
+  mv "$0.stall" "$0.stalled"
+  exec node --input-type=module -e '
+    import { createInterface } from "node:readline";
+    const send = x => console.log(JSON.stringify(x));
+    createInterface({input:process.stdin}).on("line", line=>{
+      const msg=JSON.parse(line);
+      if(msg.stop)process.exit(0);
+      if(msg.ping)send({pong:msg.ping});
+      if(msg.action==="fetch") {
+        send({file:"task.log",data:"YQ=="});
+        let n=0;
+        setInterval(()=>send({ping:++n}),50);
+      }
+    });
+    setTimeout(()=>process.exit(2),10000);
+  '
+fi
 if [ -e "$0.drop" ]; then
   /bin/sh -c "$2" | while IFS= read -r line; do
     printf '%s\\n' "$line"
@@ -457,6 +566,48 @@ test('a one-sided EOF immediately fences the channel even if the command is stil
     assert.equal(signal.aborted, false);
   } finally {
     process.env.PATH = path;
+  }
+});
+
+test('a live SSH connection without more bytes retries only retrieval of the sealed attempt', async (t) => {
+  const { local, options } = fixture(t);
+  symlinkSync(join(repository, 'scripts'), join(local.root, 'scripts'));
+  const { stub, bin } = loopback(local.root);
+  const path = process.env.PATH;
+  process.env.PATH = bin;
+  let host;
+  try {
+    host = await openHost({ ...local, alias: 'test-a' });
+    const task = options(host, 'stalled-transfer');
+    const controller = new AbortController();
+    const events = [];
+    const duration = [];
+    const result = await executeTask({
+      ...task,
+      signal: controller.signal,
+      transferIdleMs: 1000,
+      onTransfer: (ms) => duration.push(ms),
+      onEvent(event) {
+        events.push(event.kind);
+        if (event.kind === 'progress') {
+          writeFileSync(stub + '.stall', '');
+          controller.abort();
+        }
+      },
+    });
+    assert.ok(existsSync(stub + '.stalled'));
+    assert.equal(result.status, 'interrupted', result.error);
+    assert.deepEqual(
+      events.filter((k) => k === 'started'),
+      ['started']
+    );
+    assert.equal(duration.length, 1);
+    assert.ok(duration[0] >= 1000 && duration[0] < 10000);
+    assert.ok(!readdirSync(task.dir).some((name) => name.startsWith('.incoming-')));
+    verifyReceipt(task.plan, task.task, task.identity, task.dir, 'interrupted');
+  } finally {
+    process.env.PATH = path;
+    await host?.close();
   }
 });
 
@@ -594,11 +745,17 @@ test('SSH loopback transfers a bundle and removes only its own isolated checkout
     await cleanupRemote({ ...input, root: remote.root });
     assert.ok(!existsSync(remote.root));
     assert.ok(existsSync(remote.stateDir));
+    // A working PATH installation takes precedence over the fallback.
+    rmSync(join(bin, 'node'));
+    symlinkSync(process.execPath, join(bin, 'node'));
+    rmSync(join(node, 'node'));
+    writeFileSync(join(node, 'node'), '#!/bin/sh\ntouch "$HOME/pin-used"\nexit 98\n', { mode: 0o700 });
     // The fixture's build omits its tree, so the pool must reject it
     // before opening a worker and still remove just this checkout.
     const batch = { repository: { commit, tree: git('write-tree') }, batchId: input.batchId, runs: [] };
     const pool = new Pool({ root, paths: { project: input.project }, batch });
     await assert.rejects(pool.prepare(input.alias, 1, new AbortController().signal), /Wrong source/);
+    assert.ok(!existsSync(join(tmp, 'pin-used')));
     assert.deepEqual(readdirSync(dirname(dirname(remote.root))), []);
     assert.ok(existsSync(remote.stateDir));
     writeFileSync(join(pnpm, 'pnpm'), '#!/bin/sh\necho failed\n');

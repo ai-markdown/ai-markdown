@@ -34,7 +34,7 @@ pnpm build
 
 You'll need:
 
-- Prefer the exact Node version in `.nvmrc` (currently 24.22.3) when available to match CI. For Engine and Core, `^22.18.0 || ^24.11.0 || >=26.0.0` satisfies both tsdown and Vitest 5. React and Vue render sessions also load jsdom 30.1.3, which requires `^22.22.2 || ^24.15.0 || >=26.0.0`. These requirements apply to development hosts. The packed-consumer workflow still installs the built packages on Node 22.12.
+- The CI reference is `.nvmrc` (currently 24.22.3). Soak keeps the active Node version when supported and can fall back to an installed reference version. For Engine and Core, `^22.18.0 || ^24.11.0 || >=26.0.0` satisfies both tsdown and Vitest 5. React and Vue render sessions also load jsdom 30.1.3, which requires `^22.22.2 || ^24.15.0 || >=26.0.0`. These requirements apply to development hosts. The packed-consumer workflow still installs the built packages on Node 22.12.
 - Any global pnpm version is fine. The workspace must use the exact version pinned in `packageManager`. Corepack or pnpm itself can select it.
 
 > pnpm settings live in `pnpm-workspace.yaml`, not in a `pnpm` field in `package.json` — pnpm 11 ignores that field. `pnpm check:overrides` fails the build if one reappears, or if the lockfile no longer matches the declared overrides.
@@ -93,7 +93,7 @@ pnpm build
 pnpm test:soak-smoke
 ```
 
-For release verification, start `pnpm soak run` from the repository root on a clean commit. The controller prepares an isolated checkout, builds the packages and reserves fresh inputs. It creates one plan per affected suite. Eight legs cover the engine. Core, React and Vue each have a session leg. A full release covers 14 logical shards per leg. Only LaTeX is split further, into four ordered ranges per shard. `pnpm soak run --workers 8` caps local concurrency without changing coverage. Add only trusted, explicitly selected SSH machines.
+For release verification, start `pnpm soak run` from the repository root on a clean commit. The controller prepares an isolated checkout, builds the packages and reserves fresh inputs. It creates one plan per affected suite. Eight legs cover the engine. Core, React and Vue each have a session leg. A full release covers 14 logical shards per leg. Only LaTeX is split further, into four ordered ranges per shard. Each host sets a fixed slot count from its CPU and memory at admission. The scheduler fills compatible free slots without waiting for a busier worker to finish. `pnpm soak run --workers 8` caps local concurrency without changing coverage. Add only trusted, explicitly selected SSH machines.
 
 Watch progress with `pnpm soak status --watch`. `Ctrl-C` in the foreground controller requests an immediate pause. In an observer it only stops watching. Use `pnpm soak resume --batch BATCH_ID` to reconcile previous attempts and continue from the original inputs. A confirmed failure stops all packages in that batch. Keep the original failure and use `pnpm soak replay --failure FAILURE_ID` for diagnosis.
 
@@ -109,7 +109,7 @@ measuring time. These comparisons are not release-profile evidence.
 
 To check dispatch equivalence on a clean checkout, run `node scripts/soak/compare.mjs smoke` with the project Node version. It verifies both isolated runs and compares the results of 22 tasks, first serially and then with up to four workers. The opt-in `baseline` argument uses the full budgets with fixed seeds and unsplit LaTeX streams, running 154 tasks and 826 test cases **twice**. Both modes write only development evidence under `.soak-smoke/`.
 
-For a trusted SSH worker, `node scripts/soak/compare.mjs smoke --host ALIAS` runs three pairs of local and distributed smoke checks in alternating order. It requires concurrent participation by both machines. Review the per-host preparation, cache hits and transfer timings in `comparison.json`. The peak RSS metric measures one test worker at a time. These measurements use a separate diagnostic ledger and worker lease.
+For a trusted SSH worker, `node scripts/soak/compare.mjs smoke --host ALIAS` runs three pairs of local and distributed smoke checks in alternating order. It requires concurrent participation by both machines. Review the per-host preparation, cache hits and transfer timings in `comparison.json`. The peak RSS metric measures one test worker at a time. These optional measurements use a separate diagnostic ledger and worker lease. Starting a release soak requires no paired timing run.
 
 Before publishing, run `pnpm check:release-soak --tag "$RELEASE_TAG"` and retain the check ID. Reviewers recheck that ID against the actual candidate and history before granting `soak-approval` when required. The [soak guide](https://ai-markdown.github.io/docs/guides/soak-coverage/) explains activation, recovery, evidence reuse and approval. Report the checks you ran in your PR.
 

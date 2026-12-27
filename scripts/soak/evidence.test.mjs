@@ -1,11 +1,21 @@
 /* global process, structuredClone */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import {
+  confirmedFailure,
   digest,
   requirements,
   verifyAttempt,
@@ -15,12 +25,35 @@ import {
   verifyRequirements,
 } from './evidence.mjs';
 import { makePlan } from './planning.mjs';
-import SoakReporter, { failureRecorder, readEnvironment } from './reporter.mjs';
+import SoakReporter, { aggregateWarnings, failureRecorder, readEnvironment } from './reporter.mjs';
 import { taskEnvironment, expectedTests, TASK_FILES } from './soak-contract.mjs';
 import { indexFile, taskEnv } from './worker-attempt.mjs';
+import { claimHost, dispatch } from './worker-state.mjs';
+import { attemptDirectory, Ledger } from './ledger.mjs';
+import { Controller, newBatch } from './controller.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const encode = (value) => JSON.stringify(value) + '\n';
+test('only identical recognized KaTeX warnings collapse within an attempt', () => {
+  const lines = [];
+  const warn = (...args) => lines.push(args);
+  const target = { warn };
+  const finish = aggregateWarnings(target);
+  const known =
+    "LaTeX-incompatible input and strict mode is set to 'warn': Unicode text character [unicodeTextInMathMode]";
+  const unknown = known.replace('unicodeTextInMathMode', 'newDiagnostic');
+  target.warn(known);
+  target.warn(known);
+  for (let i = 0; i < 2; i++) {
+    target.warn(unknown);
+    target.warn(known, i);
+  }
+  target.warn(known.replace('text', 'other'));
+  assert.deepEqual(lines, [[known], [unknown], [known, 0], [unknown], [known, 1], [known.replace('text', 'other')]]);
+  finish();
+  assert.equal(target.warn, warn);
+  assert.deepEqual(lines.at(-1), ['[soak] 2 occurrences: ' + known]);
+});
 function fixture(t, suite = 'react') {
   const top = mkdtempSync(join(tmpdir(), 'soak-evidence-'));
   t.after(() => rmSync(top, { recursive: true, force: true }));
@@ -62,15 +95,15 @@ function fixture(t, suite = 'react') {
   };
   const passed = { state: 'passed', errors: [] };
   let serial = 0;
-  function attempt(status = 'passed', alter = () => {}) {
+  function attempt(status = 'passed', alter = () => {}, owner) {
     const dir = mkdtempSync(join(top, 'attempt-'));
     const identity = {
       runId: plan.runId,
       planDigest: digest(plan),
       taskId: task.taskId,
       attemptId: 'a-' + serial++,
-      hostId: 'worker',
-      hostEpoch: 1,
+      hostId: owner?.hostId ?? 'worker',
+      hostEpoch: owner?.hostEpoch ?? 1,
     };
     const file = join(root, TASK_FILES[task.leg]);
     const runtime = {
@@ -162,8 +195,96 @@ function fixture(t, suite = 'react') {
     writeFileSync(join(dir, 'attempt.json'), encode(record.receipt));
     return { dir, identity, status };
   }
-  return { plan, task, attempt, environment };
+  return { top, plan, task, attempt, environment };
 }
+
+for (const kind of ['coverage', 'report'])
+  test('a confirmed ' + kind + ' failure in an interrupted receipt stops other suites on reconciliation', async (t) => {
+    const { top, plan, attempt } = fixture(t, 'engine');
+    const ledger = new Ledger(top, true);
+    const owner = claimHost(top, plan.batchId);
+    try {
+      owner.refresh(Date.now() + 60000, true);
+      const original = attempt(
+        'interrupted',
+        (record) => {
+          if (kind === 'coverage') {
+            record.saveRuntime = true;
+            record.runtime.coverage[0].group = 'benign';
+            record.runtime.coverage[0].failed = true;
+          } else {
+            record.saveReport = true;
+            record.report.reason = 'failed';
+            Object.assign(record.report.files[0].tests[0], {
+              state: 'failed',
+              attempts: ['failed'],
+              errors: [{ message: 'wrong output' }],
+            });
+          }
+        },
+        owner
+      );
+      const { identity } = original;
+      const dir = attemptDirectory(top, identity);
+      mkdirSync(dirname(dir), { recursive: true });
+      renameSync(original.dir, dir);
+      const ticket = dispatch({ stateDir: top, plan, identity, dir, action: 'start' });
+      ticket.finish();
+      ticket.close();
+      const batch = newBatch(plan.repository, null, ['engine', 'react'], plan.profile);
+      batch.batchId = plan.batchId;
+      batch.runs.push({
+        runId: plan.runId,
+        suite: plan.suite,
+        status: 'pending',
+        attempts: [{ identity, status: 'unresolved', timing: { expectedMs: 3000 }, startedAt: Date.now() }],
+      });
+      ledger.create(batch);
+      const controller = new Controller(ledger, batch, new Map([[plan.runId, plan]]));
+      let aborted = false;
+      controller.inflight.set('react', {
+        stop: {
+          abort() {
+            aborted = true;
+          },
+        },
+      });
+      await controller.reconcile({ ...owner, stateDir: top, root, alias: 'local', active: [] });
+      assert.ifError(controller.fatal);
+      const saved = ledger.batch(batch.batchId);
+      assert.deepEqual(
+        saved.issues.map((i) => i.kind),
+        ['failed']
+      );
+      assert.equal(
+        saved.issues[0].message,
+        kind === 'coverage' ? 'Failure in interrupted coverage' : 'Failure in interrupted report: wrong output'
+      );
+      assert.equal(saved.stopped, true);
+      assert.equal(aborted, true);
+      assert.equal(saved.runs[0].attempts[0].groupGone, true);
+    } finally {
+      owner.close();
+      ledger.close();
+    }
+  });
+
+test('an internal deadline or a mismatched test name cannot establish an assertion failure', (t) => {
+  const { plan, task, attempt } = fixture(t);
+  for (const timeout of [true, false]) {
+    const a = attempt('interrupted', (r) => {
+      r.saveReport = true;
+      const test = r.report.files[0].tests[0];
+      test.state = 'failed';
+      test.errors = [{ message: timeout ? 'Test timed out in 5000ms' : 'assertion failed' }];
+      if (!timeout) test.names = ['unrelated'];
+    });
+    assert.throws(
+      () => verifyReceipt(plan, task, a.identity, a.dir, a.status),
+      (error) => !confirmedFailure(error) && /Failure in interrupted report/.test(error.message)
+    );
+  }
+});
 
 test('the plan digest is key-order independent and includes the complete nested task list', () => {
   assert.equal(digest({ a: 1, b: [{ x: 1, y: 2 }] }), digest({ b: [{ y: 2, x: 1 }], a: 1 }));

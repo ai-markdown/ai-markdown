@@ -10,11 +10,12 @@ import { Controller, newBatch, control, remaining } from './controller.mjs';
 import { commitPlans } from './planning.mjs';
 import { SUITES, seedKeys } from './soak-contract.mjs';
 import { initializeSeeds, importedSeeds } from './seeds.mjs';
-import { configure, adjust, select, estimate, limitHost, calibrated, observe, eta } from './scheduler.mjs';
+import { configure, select, estimate, limitHost, observe, eta, flushHistory } from './scheduler.mjs';
 import { listen, forward } from './daemon.mjs';
 import { indexFile } from './worker-attempt.mjs';
 import { replayEvidence } from './replay.mjs';
 import { Pool } from './pool.mjs';
+import { capacity } from './resources.mjs';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const build = 'b'.repeat(64);
 const resources = {
@@ -49,6 +50,31 @@ function fixture(t, suites = SUITES) {
   const plans = () => new Map(commitPlans(ledger, input.batchId, root, build).map((p) => [p.runId, p]));
   return { dir, ledger, input, plans, host, batch: () => ledger.batch(input.batchId) };
 }
+
+test('live progress and repeated snapshots never commit or authorize work', async (t) => {
+  const { dir, ledger, input, host } = fixture(t);
+  const pool = new Pool({ ledger, batch: input, root, paths: { stateDir: dir } });
+  pool.hosts.set(host.alias, host);
+  const before = ledger.snapshot();
+  const socket = join(dir, 'active');
+  const close = await listen(socket, () => pool.live());
+  try {
+    for (let i = 0; i < 10; i++) {
+      host.lastRoundTripAt = new Date(i).toISOString();
+      const view = await forward(socket, { command: 'status' });
+      assert.equal(view.hosts[0].lastRoundTripAt, host.lastRoundTripAt);
+    }
+    assert.equal(ledger.snapshot(), before);
+    pool.request({ command: 'pause' });
+    const saved = ledger.batch(input.batchId);
+    assert.equal(saved.paused, true);
+    assert.equal(saved.hosts[0].lastRoundTripAt, undefined);
+    assert.equal(saved.remainingMinutes, undefined);
+  } finally {
+    await close();
+  }
+  assert.equal(await forward(socket, { command: 'status' }), null);
+});
 
 test('single writer, independent readers and a controller socket', async (t) => {
   const { dir, ledger, input } = fixture(t);
@@ -175,7 +201,7 @@ test('imports registry-only, reservation-only and report-only seeds once without
   assert.equal(ledger.db.prepare('SELECT count(*) n FROM seeds').get().n, keys.size);
 });
 
-test('math-preview first, every leg once before repeats, no late tail on a slower machine', (t) => {
+test('math-preview first, every leg once before repeats, an idle compatible machine can always take work', (t) => {
   const { plans, batch, host } = fixture(t);
   const p = plans(),
     queue = remaining(batch(), p),
@@ -186,11 +212,16 @@ test('math-preview first, every leg once before repeats, no late tail on a slowe
     assert.ok(!started.has(task.leg));
     started.add(task.leg);
   }
-  const slow = { ...host, speed: 0.1 };
+  const slow = { ...host, hostId: 'other', active: [], history: { times: {} }, backlog: true };
+  const [item] = queue;
+  observe(slow, { ...item, slots: slow.slots }, 24 * 60 * 60_000);
+  assert.equal(select([item], [slow, host], started).host, host);
   host.slots = 1;
-  host.active = [{ startedAt: Date.now(), expectedMs: 2000 }];
-  assert.equal(select(queue.slice(0, 1), [slow, host], started), undefined);
-  assert.equal(select(queue.slice(0, 1), [slow], started).host, slow);
+  host.active = [{ startedAt: 0, expectedMs: 2000 }];
+  host.completed = 1;
+  assert.equal(select([item], [host, slow], started).host, slow);
+  assert.equal(eta([], [host], 3000), null);
+  assert.equal(select([item], [slow], started).host, slow);
 });
 
 test('only the original host can retire a retained checkout after the last receipt is reconciled', async (t) => {
@@ -224,8 +255,8 @@ test('mixed runtimes keep DOM work on supported hosts without holding back Engin
     b = batch();
   const c = new Controller(ledger, b, p);
   const queue = remaining(b, p);
-  const worker = { ...host, node: 'v24.11.0', speed: 2, cacheHit: true };
-  const other = { ...host, node: 'v26.15.1', speed: 0.25 };
+  const worker = { ...host, node: 'v24.11.0', cacheHit: true };
+  const other = { ...host, node: 'v26.15.1' };
   for (const suite of SUITES) {
     const work = queue.filter((item) => item.plan.suite === suite);
     if (suite === 'react' || suite === 'vue') {
@@ -237,53 +268,77 @@ test('mixed runtimes keep DOM work on supported hosts without holding back Engin
   }
 });
 
-test('full-budget cold deadlines cover whole shards and yield to verified timings', (t) => {
+test('cold and verified task estimates never supply a time limit', (t) => {
   const { host, plans } = fixture(t, ['engine']);
   const plan = [...plans().values()][0];
   const task = (leg) => plan.tasks.find((item) => item.leg === leg);
-  host.speed = 2;
   const minute = 60_000;
   const census = task('census');
   const cold = estimate(host, plan, census);
-  assert.equal(cold.samples, 0);
-  assert.equal(cold.expectedMs, 50 * minute);
-  assert.equal(cold.timeoutMs, 250 * minute);
-  assert.equal(estimate(host, plan, task('oracle')).timeoutMs, 80 * minute);
+  assert.deepEqual(cold, { expectedMs: 100 * minute, samples: 0 });
+  assert.equal(estimate(host, plan, task('oracle')).expectedMs, 32 * minute);
   const baseline = { ...plan, profile: 'baseline' };
   assert.deepEqual(estimate(host, baseline, census), cold);
   assert.equal(estimate(host, baseline, task('latex')).expectedMs, 4 * estimate(host, plan, task('latex')).expectedMs);
   host.backlog = true;
-  observe(host, { plan, task: census, generation: host.generation, slots: host.slots }, 42 * minute);
-  assert.equal(estimate(host, plan, census).timeoutMs, 210 * minute);
-  assert.equal(cold.timeoutMs, 250 * minute);
+  observe(host, { plan, task: census, slots: host.slots }, 42 * minute);
+  assert.deepEqual(estimate(host, plan, census), { expectedMs: 42 * minute, samples: 1 });
 });
 
-test('resource pressure is incremental, ceilings are live and calibration never changes task inputs', (t) => {
-  const { host, dir, plans } = fixture(t);
-  const plan = [...plans().values()][0],
-    task = plan.tasks[0];
-  calibrated(host, { ms: 4000, slots: 1 }, { ms: 4500, slots: 2 });
+test('admission respects the CPU and memory budgets and rejects an unsafe starting snapshot', () => {
+  const GiB = 2 ** 30;
+  assert.equal(capacity(resources), 10);
+  assert.equal(capacity({ ...resources, cores: 4 }), 3);
+  assert.equal(capacity({ ...resources, memory: 7 * GiB }), 4);
+  assert.equal(capacity({ ...resources, available: 4 * GiB }), 2);
+  assert.equal(capacity({ ...resources, cores: 1 }), 1);
+  assert.equal(capacity({ ...resources, disk: 10 }), 0);
+  assert.equal(capacity({ ...resources, pressure: 'critical' }), 0);
+  assert.equal(capacity({ ...resources, available: 128 * 2 ** 20 }), 0);
+});
+
+test('a limit caps the original snapshot until the host is admitted again', (t) => {
+  const { host, dir } = fixture(t);
+  assert.equal(host.slots, 10);
+  limitHost(host, 3);
+  assert.equal(host.slots, 3);
+  host.resources = { ...resources, available: 4 * 2 ** 30 };
+  limitHost(host, 50);
+  assert.equal(host.slots, 10);
+  limitHost(host, null);
+  assert.equal(host.slots, 10);
   configure(host, dir, null);
-  assert.equal(host.cacheHit, true);
+  assert.equal(host.slots, 2);
+  configure(host, dir, 1);
+  assert.equal(host.slots, 1);
+  limitHost(host, null);
+  assert.equal(host.slots, 2);
+});
+
+test('a dir timing affects only dir estimates and never the dispatch limit', (t) => {
+  const { host, dir, plans } = fixture(t);
+  const plan = [...plans().values()][0];
+  const task = plan.tasks.find((t) => t.leg === 'dir');
+  const census = plan.tasks.find((t) => t.leg === 'census');
+  const initial = estimate(host, plan, census);
+  host.backlog = true;
+  observe(host, { plan, task, slots: host.slots }, 8000);
+  assert.equal(existsSync(host.cacheFile), false);
+  flushHistory(host);
+  assert.equal(estimate(host, plan, task).expectedMs, 8000);
+  assert.deepEqual(estimate(host, plan, census), initial);
+  const cached = { ...host, resources: { ...resources, available: 7 * 2 ** 30 } };
+  configure(cached, dir, null);
+  assert.equal(cached.cacheHit, true);
+  assert.deepEqual(estimate(cached, plan, census), initial);
+  assert.equal(cached.slots, 4);
   const changedNode = { ...host, node: 'v26.15.1' };
   configure(changedNode, dir, null);
   assert.equal(changedNode.cacheHit, false);
-  assert.equal(host.slots, 2);
-  assert.equal(estimate(host, plan, task).timeoutMs, estimate(host, plan, task).expectedMs * 5);
-  limitHost(host, 1);
-  assert.equal(host.slots, 1);
-  adjust(host, { ...resources, swapOut: 2 ** 33, swapOutDelta: 0 });
-  assert.equal(host.slots, 1);
-  limitHost(host, null);
-  adjust(host, { ...resources, disk: 10 });
-  assert.equal(host.slots, 0);
-  adjust(host, resources);
-  assert.equal(host.slots, 1);
-  configure({ ...host, resources: { ...resources, cores: 3 } }, dir, null);
-  const corrupt = { ...host };
   writeFileSync(host.cacheFile, 'broken');
-  configure(corrupt, dir, null);
-  assert.equal(corrupt.cacheHit, false);
+  configure(host, dir, null);
+  assert.equal(host.cacheHit, false);
+  assert.equal(host.slots, 10);
 });
 
 test('failure immediately fences all packages before shrink, even while draining, without losing concurrent failures', async (t) => {
@@ -364,9 +419,11 @@ for (const first of ['oom', 'timeout'])
       const p = plans(),
         plan = [...p.values()][0],
         task = plan.tasks[0];
+      const slots = host.slots;
       for (const status of [first, second]) {
         const c = new Controller(ledger, batch(), p, { executeTask: async (opts) => interrupt(opts, status) });
         await c.start(host, plan, task);
+        assert.equal(host.slots, slots);
         assert.ifError(c.fatal);
       }
       const b = batch(),
@@ -376,6 +433,32 @@ for (const first of ['oom', 'timeout'])
       assert.notEqual(run.attempts[0].identity.attemptId, run.attempts[1].identity.attemptId);
       assert.deepEqual(remaining(b, p), []);
     });
+
+for (const status of ['oom', 'timeout']) {
+  test(status + ' retry prefers a different ready host even after a restart and alias change', async (t) => {
+    const { ledger, plans, batch, host } = fixture(t, ['engine']);
+    const p = plans(),
+      plan = [...p.values()][0],
+      task = plan.tasks[0];
+    const controller = new Controller(ledger, batch(), p, { executeTask: async (opts) => interrupt(opts, status) });
+    await controller.start(host, plan, task);
+    assert.ifError(controller.fatal);
+    const queue = remaining(batch(), p).filter((w) => w.task.taskId === task.taskId);
+    const original = { ...host, alias: 'another-name', hostEpoch: 2 };
+    const alternative = { ...host, hostId: 'other', alias: 'infra', active: [], history: { times: {} }, backlog: true };
+    observe(alternative, { plan, task, slots: alternative.slots }, 24 * 60 * 60_000);
+    const choose = () => select(queue, [original, alternative], new Set([task.leg])).host;
+    assert.equal(choose(), alternative);
+    alternative.ready = false;
+    assert.equal(choose(), original);
+    alternative.ready = true;
+    alternative.node = 'v20.0.0';
+    assert.equal(choose(), original);
+    alternative.node = host.node;
+    alternative.active = Array.from({ length: alternative.slots }, () => ({}));
+    assert.equal(choose(), original);
+  });
+}
 
 test('unresolved dispatch is neither repeated nor counted on another host', async (t) => {
   const { ledger, plans, batch, host } = fixture(t, ['core']);
@@ -408,67 +491,53 @@ test('resuming a single package leaves other runnable plans untouched until sele
   assert.equal(b.runs[1].paused, true);
 });
 
-test('trials compare only matching workloads and do not treat heartbeats as completed work', (t) => {
-  const { host, plans } = fixture(t);
-  const plan = [...plans().values()][0];
-  const done = (leg, elapsed) =>
-    observe(
-      host,
-      { plan, task: plan.tasks.find((t) => t.leg === leg), generation: host.generation, slots: host.slots },
-      elapsed
+test('all cold slots can take long work without waiting for a prior completion', (t) => {
+  const { host, plans, batch } = fixture(t, ['engine']);
+  const p = plans();
+  const work = remaining(batch(), p).filter(({ task }) => task.leg === 'census');
+  const other = { ...host, hostId: 'other', active: [] };
+  limitHost(host, 5);
+  limitHost(other, 5);
+  for (let i = 0; i < 10; i++) {
+    const next = select(work, [host, other], new Set());
+    assert.ok(next);
+    work.splice(
+      work.findIndex(({ task }) => task === next.task),
+      1
     );
-  const windows = () => {
-    for (let i = 0; i < 4; i++) adjust(host, resources);
-  };
-  host.backlog = true;
-  const initial = host.slots;
-  windows();
-  assert.equal(host.slots, initial);
-  done('dir', 4000);
-  done('dir', 4000);
-  windows();
-  assert.equal(host.slots, initial + 1);
-  done('latex', 300000);
-  done('latex', 300000);
-  windows();
-  assert.equal(host.slots, initial + 1);
-  assert.equal(host.trial.samples, 0);
-  done('dir', 8000);
-  done('dir', 8000);
-  windows();
-  assert.equal(host.slots, initial);
-  assert.equal(host.trial, null);
-  assert.equal(host.reason, 'no measurable gain');
+    next.host.active.push({ startedAt: Date.now(), expectedMs: 6000000 });
+  }
+  assert.equal(select(work, [host, other], new Set()), undefined);
+  assert.equal(host.active.length, 5);
+  assert.equal(other.active.length, 5);
 });
 
-test('only relevant budgets invalidate estimates; pressure pauses stale work, and quota changes reset capacity', (t) => {
-  const { host, plans } = fixture(t);
+test('observations change only matching estimates, never concurrency', (t) => {
+  const { host, plans, dir } = fixture(t);
   const plan = [...plans().values()][0],
     task = plan.tasks.find((t) => t.leg === 'dir');
   host.backlog = true;
-  const measure = () => observe(host, { plan, task, generation: host.generation, slots: host.slots }, 3000);
-  measure();
-  measure();
-  measure();
+  const entry = { plan, task, slots: host.slots };
+  for (const elapsed of [3000, 3000, 3000, 60000]) observe(host, entry, elapsed);
+  assert.equal(host.slots, 10);
+  assert.equal(estimate(host, plan, task).samples, 4);
   const other = { ...plan, seedBase: 2000, parameters: { ...plan.parameters, oracle: 25000 } };
-  assert.equal(estimate(host, other, task).samples, 3);
+  assert.equal(estimate(host, other, task).samples, 4);
   assert.equal(estimate(host, { ...plan, parameters: { ...plan.parameters, fuzz2: 30001 } }, task).samples, 0);
-  const timing = estimate(host, plan, task);
-  host.active = [{ startedAt: Date.now() - 9000, expectedMs: timing.expectedMs, attempt: { timing } }];
-  const paging = { ...resources, swapInDelta: 1024 };
-  adjust(host, paging);
-  assert.ok(host.slots > 0);
-  adjust(host, paging);
-  assert.equal(host.slots, 0);
-  host.active = [];
-  adjust(host, paging);
-  assert.equal(host.slots, 0);
-  adjust(host, resources);
-  assert.equal(host.slots, 1);
-  adjust(host, { ...resources, cores: 2, quota: 2 });
-  assert.equal(host.slots, 1);
-  assert.equal(host.cacheHit, false);
-  assert.deepEqual(host.history.times, {});
+  limitHost(host, 2);
+  observe(host, entry, 9000);
+  assert.equal(estimate(host, plan, task).samples, 0);
+  limitHost(host, null);
+  observe(host, { ...entry, retry: true }, 9000);
+  observe(host, { ...entry, reconcilingAt: Date.now() }, 9000);
+  flushHistory(host);
+  configure(host, dir, null);
+  assert.equal(estimate(host, plan, task).samples, 4);
+  const smaller = { ...host, resources: { ...resources, cores: 2, quota: 2 } };
+  configure(smaller, dir, null);
+  assert.equal(smaller.slots, 1);
+  assert.equal(smaller.cacheHit, false);
+  assert.deepEqual(smaller.history.times, {});
 });
 
 test('ETA includes the longest live task when a machine is limited while busy', (t) => {
@@ -480,16 +549,4 @@ test('ETA includes the longest live task when a machine is limited while busy', 
   ];
   limitHost(host, 1);
   assert.deepEqual(eta([], [host], 0), [7, 15]);
-});
-
-test('a timed out speed probe falls back to one slot but never hides a simultaneous mismatch', async (t) => {
-  const { finishCalibration } = await import('./pool.mjs');
-  const { host } = fixture(t);
-  const good = { status: 'fulfilled' },
-    bad = { status: 'rejected', reason: new Error('Behavior changed') };
-  assert.throws(() => finishCalibration(host, 3000, 27000, [bad, good], true), /Behavior changed/);
-  finishCalibration(host, 3000, 27000, [good, good], true);
-  assert.equal(host.slots, 1);
-  assert.equal(host.suggestion, 1);
-  assert.equal(host.history.probe, undefined);
 });

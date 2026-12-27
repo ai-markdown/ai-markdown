@@ -1,10 +1,10 @@
-/* global process */
+/* global process, console */
 import { realpathSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { afterAll, expect } from 'vitest';
 
 import { buildDigest } from './build.mjs';
-import { failureRecorder, readEnvironment, writeRecord } from './reporter.mjs';
+import { aggregateWarnings, failureRecorder, readEnvironment, writeRecord } from './reporter.mjs';
 
 const context = JSON.parse(process.env.SOAK_TASK);
 const { identity, dir, task } = context;
@@ -12,7 +12,7 @@ const cwd = realpathSync(process.cwd());
 const root = resolve(cwd, '../..');
 const suite = basename(cwd);
 const environment = readEnvironment(context.environment);
-const build = buildDigest(root);
+const build = buildDigest(root, context);
 if (context.buildDigest !== build) throw new Error('soak build changed before the task');
 
 const coverage = [];
@@ -34,11 +34,13 @@ if (context.replay) {
   };
 }
 
+const flushWarnings = aggregateWarnings(console);
 const started = process.resourceUsage();
 afterAll(() => {
   const usage = process.resourceUsage();
+  flushWarnings();
   readEnvironment(environment);
-  if (buildDigest(root) !== build) throw new Error('soak build changed during the task');
+  if (buildDigest(root, context) !== build) throw new Error('soak build changed during the task');
   writeRecord(dir, 'runtime.json', {
     identity,
     task,

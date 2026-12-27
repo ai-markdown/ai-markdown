@@ -1,7 +1,18 @@
 /* global process, AbortSignal */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +20,65 @@ import { URL } from 'node:url';
 import { parse } from 'yaml';
 import { DOM_NODE_RANGE, NODE_RANGE } from './runtime.mjs';
 import { toolchain } from './prepare.mjs';
+import { buildDigest, freezeBuild } from './build.mjs';
+
+function buildFixture(t) {
+  const root = mkdtempSync(join(tmpdir(), 'soak-build-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const name of ['package.json', '.nvmrc', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'])
+    writeFileSync(join(root, name), '{}');
+  mkdirSync(join(root, 'tests/sessions'), { recursive: true });
+  writeFileSync(join(root, 'tests/sessions/example.ts'), 'sample');
+  for (const name of [
+    'engine',
+    'core',
+    'react',
+    'vue',
+    'code-language-detector',
+    'rehype-katex',
+    'remark-mark-highlight',
+  ]) {
+    const dir = join(root, 'packages', name);
+    for (const folder of ['src', 'dist']) mkdirSync(join(dir, folder), { recursive: true });
+    for (const file of ['package.json', 'src/test.ts', 'dist/index.js', 'vitest.config.ts'])
+      writeFileSync(join(dir, file), '{}');
+  }
+  return root;
+}
+test('isolated read-only inputs detect equal-size edits, replacements, and changes to the file list', (t) => {
+  const root = buildFixture(t);
+  const target = join(root, 'packages/engine/src/test.ts');
+  const before = buildDigest(root);
+  const reference = freezeBuild(root);
+  assert.equal(reference.buildDigest, before);
+  assert.equal(buildDigest(root, reference), before);
+  const st = statSync(target);
+  assert.equal(st.mode & 0o222, 0);
+  chmodSync(target, 0o600);
+  writeFileSync(target, '[]');
+  utimesSync(target, st.atime, st.mtime);
+  chmodSync(target, st.mode & 0o777);
+  assert.notEqual(buildDigest(root, reference), before);
+  writeFileSync(target + '.tmp', '()', { mode: 0o444 });
+  renameSync(target + '.tmp', target);
+  assert.notEqual(buildDigest(root, reference), before);
+  const next = freezeBuild(root);
+  writeFileSync(join(root, 'packages/engine/src/another.ts'), 'new', { mode: 0o444 });
+  assert.notEqual(buildDigest(root, next), next.buildDigest);
+  rmSync(target);
+  assert.notEqual(buildDigest(root, next), next.buildDigest);
+});
+test('shared inodes keep their original permissions and always require full content checks', (t) => {
+  const root = buildFixture(t);
+  const target = join(root, 'packages/core/dist/index.js');
+  linkSync(target, join(root, 'shared'));
+  const mode = statSync(target).mode;
+  const reference = freezeBuild(root);
+  assert.equal(reference.buildStamp, undefined);
+  assert.equal(statSync(target).mode, mode);
+  writeFileSync(target, '[]');
+  assert.notEqual(buildDigest(root, reference), reference.buildDigest);
+});
 
 test('worker ranges track the locked build, test and DOM tools', () => {
   const lock = parse(readFileSync(new URL('../../pnpm-lock.yaml', import.meta.url), 'utf8'));
@@ -35,7 +105,7 @@ function fixture(t) {
   writeFileSync(join(root, 'package.json'), JSON.stringify({ packageManager: 'pnpm@11.20.0' }));
   writeFileSync(join(root, 'pnpm'), '#!/bin/sh\necho "$TEST_PNPM"\n', { mode: 0o700 });
   const prepare = new URL('./prepare.mjs', import.meta.url).href;
-  const run = (version = '11.20.0') =>
+  const run = (version = '11.20.0', runtime = process.version, suites = []) =>
     spawnSync(
       process.execPath,
       [
@@ -44,12 +114,17 @@ function fixture(t) {
         'import {localNode, toolchain} from ' +
           JSON.stringify(prepare) +
           ';' +
-          'console.log(JSON.stringify({selected:localNode("."),...await toolchain(".")}))',
+          'console.log(JSON.stringify({selected:localNode(".",process.env.TEST_NODE,JSON.parse(process.env.TEST_SUITES)),...await toolchain(".")}))',
       ],
-      { cwd: root, encoding: 'utf8', timeout: 5000, env: { HOME: root, PATH: root, TEST_PNPM: version } }
+      {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 5000,
+        env: { HOME: root, PATH: root, TEST_PNPM: version, TEST_NODE: runtime, TEST_SUITES: JSON.stringify(suites) },
+      }
     );
-  const selected = () => {
-    const child = run();
+  const selected = (runtime, suites) => {
+    const child = run(undefined, runtime, suites);
     assert.equal(child.status, 0, child.stderr);
     return JSON.parse(child.stdout);
   };
@@ -70,7 +145,7 @@ test('a cold package manager lookup can be interrupted before installation', asy
   await assert.rejects(toolchain(root, AbortSignal.timeout(300), { PATH: root }), /pnpm --version interrupted/);
 });
 
-test('the preferred installation must be an executable file at the exact CI pin', (t) => {
+test('only unsupported Node versions fall back to an executable CI pin', (t) => {
   const { root, pin, selected } = fixture(t);
   const mise = join(root, '.local/share/mise/installs/node', pin, 'bin');
   const nvm = join(root, '.nvm/versions/node', 'v' + pin, 'bin');
@@ -79,8 +154,13 @@ test('the preferred installation must be an executable file at the exact CI pin'
   writeFileSync(join(mise, 'node'), 'incomplete install', { mode: 0o600 });
   assert.equal(selected().selected, process.execPath);
   writeFileSync(join(nvm, 'node'), '#!/bin/sh\n', { mode: 0o700 });
-  assert.equal(selected().selected, join(nvm, 'node'));
+  assert.equal(selected().selected, process.execPath);
+  assert.equal(selected('v20.0.0').selected, join(nvm, 'node'));
   rmSync(join(mise, 'node'));
   writeFileSync(join(mise, 'node'), '#!/bin/sh\n', { mode: 0o700 });
-  assert.equal(selected().selected, join(mise, 'node'));
+  assert.equal(selected().selected, process.execPath);
+  assert.equal(selected('v20.0.0').selected, join(mise, 'node'));
+  assert.equal(selected('v24.11.0', ['engine', 'core']).selected, process.execPath);
+  assert.equal(selected('v24.11.0', ['react', 'vue']).selected, join(mise, 'node'));
+  assert.equal(selected('v26.15.1', ['react', 'vue']).selected, process.execPath);
 });

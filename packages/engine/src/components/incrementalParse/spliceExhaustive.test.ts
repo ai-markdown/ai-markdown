@@ -1312,6 +1312,7 @@ interface BfsResult {
 }
 
 function bfs(defListEnabled: boolean, depth: number): BfsResult {
+  const beat = soakBeat(defListEnabled ? 'bfs-defList' : 'bfs-baseline', 0);
   const out: BfsResult = {
     widths: [1],
     states: 0,
@@ -1335,6 +1336,7 @@ function bfs(defListEnabled: boolean, depth: number): BfsResult {
       for (const token of BFS_TOKENS) {
         const doc = prefix + token;
         out.visited += 1;
+        beat.tick();
         // FRESH SCAN per node, deliberately, after the resume version was
         // caught being wrong. A checkpoint is CONSUMED by the call it is
         // passed to: measured 2026-08-28, `computeFreezeBoundary` returns
@@ -1411,6 +1413,7 @@ function bfs(defListEnabled: boolean, depth: number): BfsResult {
     frontier = next;
     if (frontier.length === 0) break;
   }
+  beat.finish();
   return out;
 }
 

@@ -86,11 +86,10 @@ function parse() {
   else requireArg(!args.length && (command !== 'repair' || !!v.file));
   return { opts, args, v };
 }
-function describe(batch, head) {
+function describe(batch, head, live = false) {
   const { batchId, phase, repository, runs, issues } = batch;
   const needs = issues.find((i) => i.kind === 'failed') ?? issues[0];
-  const controllerActive =
-    ['running', 'preparing', 'draining', 'stopping', 'waiting'].includes(phase) && Date.now() - batch.updatedAt < 5000;
+  const controllerActive = live && ['running', 'preparing', 'draining', 'stopping', 'waiting'].includes(phase);
   const needsHosts = controllerActive
     ? []
     : [
@@ -128,7 +127,7 @@ function describe(batch, head) {
       processStopped: a.processStopped,
       lastSeq: a.lastSeq,
       reason: a.reason,
-      stalled: Date.now() - (a.progressAt ?? a.startedAt) > 120000,
+      stalled: controllerActive && Date.now() - (a.progressAt ?? a.startedAt) > 120000,
     })),
   }));
   return {
@@ -139,7 +138,11 @@ function describe(batch, head) {
     currentHead: repository.commit === head,
     paused: batch.paused,
     stopped: batch.stopped,
-    hosts: batch.hosts,
+    hosts: batch.hosts.map((h) =>
+      !controllerActive && ['ready', 'preparing', 'draining'].includes(h.status)
+        ? { ...h, status: 'offline', active: 0 }
+        : h
+    ),
     cleanup: batch.cleanup,
     elapsedMs: Math.max(0, (batch.updatedAt ?? batch.startedAt) - batch.startedAt),
     controllerActive,
@@ -148,7 +151,7 @@ function describe(batch, head) {
     issues,
     verified: runs.reduce((n, r) => n + r.verified, 0),
     total: runs.reduce((n, r) => n + r.total, 0),
-    remainingMinutes: Date.now() - batch.updatedAt < 5000 ? (batch.remainingMinutes ?? null) : null,
+    remainingMinutes: controllerActive ? (batch.remainingMinutes ?? null) : null,
     updatedAt: batch.updatedAt,
     startedAt: batch.startedAt,
     next:
@@ -168,10 +171,9 @@ function lookup(batches, opts) {
   requireArg(batch, 'Unknown batch or run');
   return batch;
 }
-function status(ledger, opts) {
-  const batches = ledger.batches(),
-    head = git(root, 'rev-parse', 'HEAD');
-  if (opts.runId || opts.batchId) return describe(lookup(batches, opts), head);
+function status(batches, opts, head, live) {
+  const row = (b) => describe(b, head, b === live);
+  if (opts.runId || opts.batchId) return row(lookup(batches, opts));
   const order = [
     'failed',
     'unresolved',
@@ -187,8 +189,49 @@ function status(ledger, opts) {
   const open = batches
     .filter((b) => order.includes(b.phase))
     .sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase));
-  const rows = (open.length ? open : batches.slice(0, 1)).map((b) => describe(b, head));
+  const rows = (open.length ? open : batches.slice(0, 1)).map(row);
   return rows.length === 1 ? rows[0] : { batches: rows, next: rows.length ? undefined : 'pnpm soak run' };
+}
+// Only one controller can write. Its other batches cannot change while it
+// owns the socket. A missed response falls back to committed state immediately.
+async function observeStatus(opts, watch) {
+  let reader,
+    batches,
+    version,
+    head,
+    lastHead = 0,
+    stop = false;
+  const interrupt = () => {
+    stop = true;
+  };
+  if (watch) process.once('SIGINT', interrupt);
+  try {
+    do {
+      const live = await forward(paths.socket, { command: 'status' }).catch(() => null);
+      if (!reader?.db) reader = new Ledger(paths.stateDir);
+      const onlyLive = live && (opts.batchId === live.batchId || live.runs.some((r) => r.runId === opts.runId));
+      if (!onlyLive) {
+        const current = reader.db?.prepare('PRAGMA data_version').get().data_version;
+        if (!batches || version !== current) {
+          batches = reader.batches();
+          version = current;
+        }
+      }
+      if (!head || Date.now() - lastHead >= 5000) {
+        head = git(root, 'rev-parse', 'HEAD');
+        lastHead = Date.now();
+      }
+      const view = onlyLive ? [live] : live ? [live, ...batches.filter((b) => b.batchId !== live.batchId)] : batches;
+      const reply = result(status(view, opts, head, live));
+      if (!watch) return reply;
+      output(reply);
+      if (!stop) await sleep(1000);
+    } while (!stop);
+    process.exitCode = 130;
+  } finally {
+    if (watch) process.off('SIGINT', interrupt);
+    reader?.close();
+  }
 }
 function result(data, code = 0) {
   return {
@@ -257,8 +300,9 @@ async function start(ledger, opts, v) {
   }
   const pool = new Pool({ ledger, batch, root, paths, runId: opts.runId, cacheMode: v.cache });
   const close = await listen(paths.socket, (request) => {
+    if (request.command === 'status') return pool.live();
     if (request.command === 'run' || (request.command === 'resume' && !request.runId && !request.batchId))
-      return result(describe(batch, git(root, 'rev-parse', 'HEAD')), 4);
+      return result(describe(pool.live(), git(root, 'rev-parse', 'HEAD'), true), 4);
     requireArg(['host', 'pause', 'cancel', 'resume'].includes(request.command));
     lookup([batch], request);
     pool.request(request, request.command === 'resume' ? approvedSuites(root, ledger, batch) : undefined);
@@ -320,7 +364,8 @@ async function main() {
       total: plan.tasks.length,
     });
   }
-  const readOnly = ['plan', 'failure', 'status'].includes(command);
+  if (command === 'status') return observeStatus(opts, v.watch);
+  const readOnly = ['plan', 'failure'].includes(command);
   let ledger;
   try {
     ledger = new Ledger(paths.stateDir, !readOnly);
@@ -330,24 +375,6 @@ async function main() {
     throw error;
   }
   try {
-    if (command === 'status') {
-      if (!v.watch) return result(status(ledger, opts));
-      let stop = false;
-      process.once('SIGINT', () => {
-        stop = true;
-      });
-      while (!stop) {
-        const reader = new Ledger(paths.stateDir);
-        try {
-          output(result(status(reader, opts)));
-        } finally {
-          reader.close();
-        }
-        await sleep(1000);
-      }
-      process.exitCode = 130;
-      return;
-    }
     if (command === 'plan') {
       const decision = review(root, ledger);
       return result({

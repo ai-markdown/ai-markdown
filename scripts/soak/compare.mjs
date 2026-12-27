@@ -174,7 +174,7 @@ async function pair(root, profile, host) {
       if (line !== previous) console.error(new Date().toISOString(), line);
       previous = line;
     };
-    const pool = new Pool({ root, batch, ledger, paths, calibrate: !!host && profile === 'smoke', onChange });
+    const pool = new Pool({ root, batch, ledger, paths, onChange });
     const stop = () => pool.request({ command: 'pause', now: true });
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);

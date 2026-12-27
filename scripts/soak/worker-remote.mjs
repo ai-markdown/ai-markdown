@@ -150,15 +150,15 @@ git -C "$dest/repo" checkout -q --detach ` +
         `
 rm "$dest/source.bundle"
 cd "$dest/repo"
-if [ -f .nvmrc ]; then
+supported_node() {
+  "$1" --input-type=module -e 'import { supportsNode } from "./scripts/soak/runtime.mjs";
+    process.exitCode = supportsNode(process.version) ? 0 : 1' >/dev/null 2>&1
+}
+if ! supported_node node; then
   version=$(sed 's/^v//' .nvmrc)
-  for dir in "$HOME/.local/share/mise/installs/node/$version/bin" "$HOME/.nvm/versions/node/v$version/bin"; do
-    if [ -x "$dir/node" ]; then export PATH="$dir:$PATH"; break; fi
-  done
-fi
-if ! command -v node >/dev/null; then
-  for dir in "$HOME/.local/share/mise/installs/node/lts/bin" "$HOME/.local/share/mise/installs/node/latest/bin" "$HOME/.nvm/current/bin"; do
-    if [ -x "$dir/node" ]; then export PATH="$dir:$PATH"; break; fi
+  for dir in "$HOME/.local/share/mise/installs/node/$version/bin" "$HOME/.nvm/versions/node/v$version/bin" \
+    "$HOME/.local/share/mise/installs/node/lts/bin" "$HOME/.local/share/mise/installs/node/latest/bin" "$HOME/.nvm/current/bin"; do
+    if [ -x "$dir/node" ] && supported_node "$dir/node"; then export PATH="$dir:$PATH"; break; fi
   done
 fi
 command -v node >/dev/null || { echo 'Node is required' >&2; exit 1; }
@@ -229,7 +229,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     stop.signal.throwIfAborted();
     // Keep only the failing command's private log outside the disposable
     // checkout. No install output is sent through the controller ledger.
-    const result = await prepare(root, stop.signal, dirname(root) + '.log');
+    const result = await prepare(root, stop.signal, dirname(root) + '.log', { isolated: true });
     stop.signal.throwIfAborted();
     console.log(JSON.stringify({ ...result, root, stateDir, nodePath: process.execPath }));
   } finally {

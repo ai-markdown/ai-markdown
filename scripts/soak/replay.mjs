@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, existsSync, realpathSync } from 'node:f
 import { join } from 'node:path';
 import { isDeepStrictEqual as same } from 'node:util';
 import { prepareLocal, prepare, git, repository } from './prepare.mjs';
-import { runCommand } from './supervisor.mjs';
+import { supervise, TASK_STALL_MS } from './supervisor.mjs';
 import { taskEnv, indexFile, originals } from './worker-attempt.mjs';
 import { TASK_FILES, taskEnvironment, checkLatexStreams } from './soak-contract.mjs';
 import { failure } from './review.mjs';
@@ -61,7 +61,7 @@ function originalTask(ledger, runId, taskId, attemptId) {
   return { plan, task, selected };
 }
 
-async function diagnose({ plan, task, build, dir, sample, timeoutMs }) {
+async function diagnose({ plan, task, build, dir, sample }) {
   const root = build.root;
   const identity = {
     runId: plan.runId,
@@ -80,11 +80,12 @@ async function diagnose({ plan, task, build, dir, sample, timeoutMs }) {
     dir,
     task,
     buildDigest: build.buildDigest,
+    buildStamp: build.buildStamp,
     pnpm: build.pnpm,
     replay: !!sample,
   };
   const pkg = 'packages/' + plan.suite;
-  const attempt = await runCommand({
+  const attempt = await supervise({
     root: join(root, pkg),
     command: process.execPath,
     args: [
@@ -97,7 +98,7 @@ async function diagnose({ plan, task, build, dir, sample, timeoutMs }) {
     ],
     log: join(dir, 'task.log'),
     env: taskEnv(environment, context),
-    timeoutMs,
+    stallMs: TASK_STALL_MS,
   });
   const read = (name) => (existsSync(join(dir, name)) ? readJSON(join(dir, name)) : undefined);
   let observed = read('failure.json') ?? read('reporter-failure.json');
@@ -213,7 +214,6 @@ export async function replay({ root, paths, ledger, args, failure: failureId, ta
     const grouped = issue?.kind === 'failed' && !diagnostic && !namedTest && task.leg === 'latex';
     const tasks = grouped ? input.tasks.filter((t) => t.leg === task.leg && t.shard === task.shard) : [task];
     const records = [];
-    const timeoutMs = selected.timing.timeoutMs;
     for (const item of tasks) {
       records.push(
         await diagnose({
@@ -222,7 +222,6 @@ export async function replay({ root, paths, ledger, args, failure: failureId, ta
           build,
           dir: join(dest, item.taskId),
           sample: diagnostic ? source : null,
-          timeoutMs,
         })
       );
     }
@@ -234,7 +233,6 @@ export async function replay({ root, paths, ledger, args, failure: failureId, ta
           build,
           dir: join(dest, 'shrunk'),
           sample: { ...source, sample: counterexample.sample },
-          timeoutMs,
         })
       );
     }

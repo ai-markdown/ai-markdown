@@ -46,14 +46,18 @@ export async function listen(path, handle) {
   return () => new Promise((resolve) => server.close(resolve));
 }
 export async function forward(path, request) {
+  const observer = request.command === 'status';
   for (let attempt = 0; attempt < 10; attempt++) {
     const client = connect(path);
     client.setEncoding('utf8');
-    client.setTimeout(15000, () => client.destroy(Error('Controller did not reply. Check status before retrying.')));
+    client.setTimeout(observer ? 1000 : 15000, () =>
+      client.destroy(Error('Controller did not reply. Check status before retrying.'))
+    );
     try {
       await once(client, 'connect');
     } catch (error) {
       if (!['ENOENT', 'ECONNREFUSED'].includes(error.code)) throw error;
+      if (observer) return null;
       await sleep(100);
       continue;
     }

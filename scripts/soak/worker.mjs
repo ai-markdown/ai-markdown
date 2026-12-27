@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { claimHost } from './worker-state.mjs';
 import { heartbeat, LEASE_MS } from './worker-heartbeat.mjs';
-import { originals, perform } from './worker-attempt.mjs';
+import { originals, perform, releaseOriginals } from './worker-attempt.mjs';
 
 // One independent, bounded command per pipe. The host channel never carries
 // task output or file contents, nor does a task channel renew the host lease.
@@ -22,10 +22,16 @@ lines.on('close', abort);
 process.stdout.on('close', abort);
 
 async function serveHost(request, control) {
-  const { sampleResources } = await import('./resources.mjs');
   const host = claimHost(request.stateDir, request.batchId);
-  let resources = request.resources,
-    lastRoundTripAt,
+  const cleanup = [];
+  control.release = (ack) => {
+    try {
+      releaseOriginals(request.stateDir, host, ack);
+    } catch (error) {
+      cleanup.push({ attemptId: ack.identity?.attemptId, error: error.message });
+    }
+  };
+  let lastRoundTripAt,
     expires = 0,
     healthy = false,
     previous;
@@ -35,8 +41,7 @@ async function serveHost(request, control) {
       const ready = host.refresh(expires, healthy);
       if (ready === previous) return;
       previous = ready;
-      resources = sampleResources(resources);
-      send({ host: { hostId: host.hostId, hostEpoch: host.hostEpoch, ready, lastRoundTripAt, resources } });
+      send({ host: { hostId: host.hostId, hostEpoch: host.hostEpoch, ready, lastRoundTripAt } });
     } catch (error) {
       send({ error: error.message });
       abort();
@@ -61,7 +66,7 @@ async function serveHost(request, control) {
     clearInterval(refresh);
     host.close();
   }
-  return { status: 'closed' };
+  return { status: 'closed', cleanup };
 }
 
 async function transfer({ dir, identity }) {
@@ -103,6 +108,7 @@ async function main(request) {
       if (beat.receive(message)) return;
       if (message.stop) abort();
       else if (message.grant) allow(true);
+      else if (message.release && control.release && !signal.aborted) control.release(message.release);
       else abort();
     } catch {
       abort();

@@ -21,6 +21,7 @@ import { newBatch, issueFor } from './controller.mjs';
 import { atomic, attemptDirectory, Ledger, locations } from './ledger.mjs';
 import { commitPlans } from './planning.mjs';
 import { repository } from './prepare.mjs';
+import { listen } from './daemon.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const cli = join(root, 'scripts/soak/cli.mjs');
@@ -130,7 +131,7 @@ test('bad CLI options and conflicting targets fail before creating project state
   assert.deepEqual(readdirSync(home), []);
 });
 
-test('execution prefers the installed Node pin, skips symlink loops and also works without HOME', (t) => {
+test('execution keeps a supported Node even with an installed pin, a symlink or no HOME', (t) => {
   const { home, env } = fixture(t);
   const version = readFileSync(join(root, '.nvmrc'), 'utf8').trim().replace(/^v/, '');
   const bin = join(home, '.local/share/mise/installs/node', version, 'bin');
@@ -145,7 +146,9 @@ test('execution prefers the installed Node pin, skips symlink loops and also wor
     });
   env.HOME = home;
   writeFileSync(node, '#!/bin/sh\necho pinned\n', { mode: 0o700 });
-  assert.equal(resume().stdout.trim(), 'pinned');
+  const current = resume();
+  assert.equal(current.status, 2, current.stderr + current.stdout);
+  assert.match(JSON.parse(current.stdout).error, /Unknown batch or run/);
   rmSync(node);
   symlinkSync(process.execPath, node);
   assert.equal(resume().status, 2);
@@ -318,6 +321,48 @@ test('offline pause cannot turn an already completed batch back into pending wor
     inspect((ledger) => ledger.snapshot()),
     before
   );
+});
+
+test('live status prefers the controller and a lost socket immediately exposes offline recovery', async (t) => {
+  const { env, create, inspect, invoke } = fixture(t);
+  const batch = create();
+  batch.phase = 'running';
+  batch.runs[0].attempts.push({
+    identity: { attemptId: 'active', taskId: 'react-0-0' },
+    status: 'running',
+    alias: 'infra',
+    startedAt: Date.now(),
+  });
+  inspect((l) => l.save(batch), true);
+  const previous = process.env.SOAK_STATE_HOME;
+  process.env.SOAK_STATE_HOME = env.SOAK_STATE_HOME;
+  const socket = locations(root).socket;
+  if (previous === undefined) delete process.env.SOAK_STATE_HOME;
+  else process.env.SOAK_STATE_HOME = previous;
+  batch.runs[0].attempts[0].progress = 'live-only';
+  const close = await listen(socket, (request) =>
+    request.command === 'status' ? batch : { error: 'unexpected request' }
+  );
+  try {
+    const observer = spawn(process.execPath, [cli, 'status', '--batch', batch.batchId, '--json'], {
+      cwd: root,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const done = once(observer, 'exit');
+    let data = '';
+    for await (const chunk of observer.stdout) data += chunk;
+    assert.deepEqual(await done, [0, null]);
+    const row = JSON.parse(data);
+    assert.equal(row.controllerActive, true);
+    assert.equal(row.runs[0].active[0].progress, 'live-only');
+  } finally {
+    await close();
+  }
+  const offline = invoke(0, 'status', '--batch', batch.batchId);
+  assert.equal(offline.controllerActive, false);
+  assert.deepEqual(offline.needsHosts, ['infra']);
+  assert.equal(offline.runs[0].active[0].progress, undefined);
 });
 
 test('status watch observes committed updates without the writer lock and exits on SIGINT', async (t) => {
