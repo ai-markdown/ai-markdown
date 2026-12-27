@@ -25,7 +25,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "@ai-markdown/react": "3.13.3",
+  "@ai-markdown/react": "3.13.4",
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
   "katex": "^0.16.0 || ^0.17.0 || ^0.18.2 || ^0.19.0",

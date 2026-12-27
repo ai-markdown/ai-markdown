@@ -21,7 +21,7 @@
 
 | 版本                                                                             | 适用情况                                    | 操作                                                                                                               |
 | -------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [3.13.3](#3133--streaming-math-and-vue-upgrade)                                  | 使用 Vue                                    | 升级到 Vue 3.5.13 或更高的 3.x 版本，检查插槽和自定义组件的更新方式                                                |
+| [3.13.4](#3134--streaming-math-and-vue-upgrade)                                  | 使用 Vue                                    | 升级到 Vue 3.5.13 或更高的 3.x 版本，检查插槽和自定义组件的更新方式                                                |
 | [3.13.0](#3130--progressive-math-while-streaming)                                | 曾在化学公式命令前写双反斜杠                | 移除这种写法，并检查 KaTeX 宏                                                                                      |
 | [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | 为 `.aimd-image-trigger img` 写过样式       | 更新选择器                                                                                                         |
 | [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | 使用 Vue，或保存过脚注链接                  | 检查 [Vue 迁移](framework-transition.md#vue-adapter-migration)和[脚注链接](framework-transition.md#footnote-links) |
@@ -37,7 +37,7 @@
 
 更早的 2.x 版本见 [1.x 和 2.x 版本概览](#find-the-release-line-relevant-to-your-upgrade)。
 
-**尚未发布的变化**已经合并到仓库，但不包含在任何已发布的版本中。例如，`@ai-markdown/vue@3.13.2` 接受 Vue `^3.5.0`。从 3.13.3 起，最低版本提高到 Vue 3.5.13。要查看某个已发布版本的要求，可以查询 npm：
+**尚未发布的变化**已经合并到仓库，但不包含在任何已发布的版本中。例如，`@ai-markdown/vue@3.13.2` 接受 Vue `^3.5.0`。从 3.13.4 起，最低版本提高到 Vue 3.5.13。要查看某个已发布版本的要求，可以查询 npm：
 
 ```sh
 pnpm view @ai-markdown/vue@3.13.2 peerDependencies
@@ -49,11 +49,13 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 暂无其他待发布的改动。
 
-<span id="3133--streaming-math-and-vue-upgrade"></span>
+<span id="3134--streaming-math-and-vue-upgrade"></span>
 
-## 3.13.3 — 流式公式与 Vue 升级
+## 3.13.4 — 流式公式与 Vue 升级
 
-### 3.13.3
+### 3.13.4
+
+从 3.13.2 升级时可以直接安装 3.13.4。3.13.3 在发布验证阶段停止，没有上传到 npm。
 
 **Vue 应用需要留意的变化**　Vue 更新已完成块的规则现在与 React 一致。使用插槽或自定义 `urlTransform` 时，追加内容不再重新转换整条消息。升级时请检查以下几点：
 
@@ -86,7 +88,7 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 **包版本**
 
-六个主包统一升级到 `3.13.3`。`@ai-markdown/rehype-katex` 升级到 `1.0.1`，`@ai-markdown/remark-mark-highlight` 升级到 `1.0.8`，`@ai-markdown/code-language-detector` 升级到 `1.1.5`。
+六个主包统一升级到 `3.13.4`。`@ai-markdown/rehype-katex` 升级到 `1.0.1`，`@ai-markdown/remark-mark-highlight` 升级到 `1.0.8`，`@ai-markdown/code-language-detector` 升级到 `1.1.5`。
 
 <span id="3132--streaming-math-and-source-positions"></span>
 
