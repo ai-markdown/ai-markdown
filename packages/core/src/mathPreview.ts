@@ -29,20 +29,23 @@ function classIs(node: Element, name: string) {
   return Array.isArray(classes) && classes.includes(name);
 }
 
-function atOffset(node: MdNode, at: number): MdNode | undefined {
+function bodyAtOffset(node: MdNode, at: number): MdNode | undefined {
+  // A definition has no corresponding body node. Its formula cannot own
+  // the last positionless KaTeX span before the footer.
+  if (node.type === 'footnoteDefinition') return;
   if ('children' in node) {
     for (let i = node.children.length - 1; i >= 0; --i) {
       const child = node.children[i];
       if ((child.position?.start.offset ?? Infinity) > at) continue;
       if ((child.position?.end.offset ?? -1) <= at) break;
-      return atOffset(child, at);
+      return bodyAtOffset(child, at);
     }
   }
   return node;
 }
 
 function autoClosed(tree: MdRoot, at: number) {
-  const node = atOffset(tree, at);
+  const node = bodyAtOffset(tree, at);
   // The optional remark-math type augmentation is private to Engine.
   return node?.position?.start.offset === at &&
     'value' in node &&
@@ -52,7 +55,7 @@ function autoClosed(tree: MdRoot, at: number) {
 }
 
 function validAnchor(tree: MdRoot, tail: MathPreviewTail) {
-  const node = atOffset(tree, tail.at);
+  const node = bodyAtOffset(tree, tail.at);
   if (node?.position?.start.offset !== tail.at || node.position.end.offset !== tail.projection.length) return false;
   const expected = tail.kind === 'fence' ? 'code' : tail.kind === 'display' ? 'math' : 'inlineMath';
   return (
@@ -472,7 +475,7 @@ function reconcileReferences(formal: Element, block: Element, mdast: MdRoot, sou
     const { label } = node.properties;
     if (typeof label === 'string') return `[^${label}]`;
     const start = node.position?.start.offset;
-    const ref = start === undefined ? undefined : atOffset(mdast, start);
+    const ref = start === undefined ? undefined : bodyAtOffset(mdast, start);
     const at = ref?.type === 'footnoteReference' ? ref.position : undefined;
     const end = at && at.start.offset === start ? at.end.offset : undefined;
     if (end !== undefined) return source.slice(start, end);

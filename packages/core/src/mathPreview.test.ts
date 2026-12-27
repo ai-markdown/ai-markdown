@@ -209,6 +209,22 @@ test.each(['\n\n ', '\n\n y'])('an edited math fence keeps its literal %j', (lit
   expect(view.children).toEqual([{ type: 'text', value: literal }]);
 });
 
+// Core session seed 296898075. A note may render in a footer or not at all.
+// Its unfinished formula must never displace the last display in the body.
+test.each([false, true])('an open display in a note preserves the body (referenced=%s)', (referenced) => {
+  const prefix = (referenced ? 'See [^a].\n\n' : '') + '$$\ne = mc^2\n$$\n\n[^a]: note\n\n';
+  const { text, tail } = preprocessAIMDFrame(prefix + '\t$$\r\n  ', { streaming: true });
+  if (!tail?.marker) throw new Error('Expected an open display');
+  const options = { ...config(false, false), content: text };
+  const formal = createPipelineSession().parse(options);
+  expect(formal.mdast.children.at(-1)?.type).toBe('footnoteDefinition');
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  for (const ready of [undefined, tail]) {
+    const view = preview.project(options, formal, tail, ready);
+    expect(view).toBe(formal.hast);
+  }
+});
+
 test('opening a display after blank lines keeps the settled prefix and rebuilds the formal tail', () => {
   const prefix = 'Keep $z_i$.\n\n' + 'A **stable** [link](/doc).\n\n'.repeat(24);
   for (const tex of ['\\begin{aligned}\nx_i &= 1\\end{aligned}', '\\ce{NaCl}']) {
