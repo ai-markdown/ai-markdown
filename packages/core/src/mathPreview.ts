@@ -257,7 +257,10 @@ function endAbove(node: RootContent, template: RootContent | undefined, at: numb
   if (template?.type === 'text' && (node.type === 'text' || isBreak(node))) return template;
   // Html left open can put text where the closed page has a paragraph.
   if (node.type === 'text' && template?.type === 'element' && template.tagName === 'p') return null;
-  if (!reaches(node, at)) return node;
+  // HTML repair can move the raw opener into a paragraph whose recorded
+  // end precedes it. The closed projection also witnesses that boundary.
+  const abutsDisplay = template?.type === 'element' && template.tagName === 'p' && template.position?.end.offset === at;
+  if (!reaches(node, at) && !abutsDisplay) return node;
   if (node.type !== 'element' || template?.type !== 'element' || !isSameElement(node, template)) return null;
   let index = template.children.length - 1;
   while (index > 0 && isGap(template.children[index])) --index;

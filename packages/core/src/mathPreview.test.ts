@@ -164,6 +164,8 @@ test.each([
   ['说明 [a](/u):\n\\[\nx + y', '说明 a:'],
   ['说明 <span>\n\\[\nx + y', '说明'],
   ['<span>说明\n\\[\nx + y', '说明'],
+  // Core session seed 645811235. HTML repair moves list text into the paragraph.
+  ['<select> w\n\n- [a] </select>\n    \\[\n    x', 'w\n\n[a]'],
 ])('a display ends the paragraph above it while it is open: %j', (content, above) => {
   const frame = preprocessAIMDFrame(content, { streaming: true });
   const options = { ...config(false, false), content: frame.text, incrementalParse: false };
