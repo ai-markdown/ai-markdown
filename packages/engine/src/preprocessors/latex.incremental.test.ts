@@ -1215,6 +1215,37 @@ describe('an indented $$ opener bounded by its container: both entry points agre
 });
 
 describe('text the tokenizer can still read in two ways stays out of the frozen prefix', () => {
+  test.each(['\n', '\r\n'])('a list marker can look like a table divider (seed 1658388727, %j)', (nl) => {
+    // The list interrupts the paragraph. Its lazy continuation opens text
+    // math that can swallow the link when a preview or real closer arrives.
+    const head = ['# a $$ b', 'a | b', '- | -', 'c | $$', '[l](/u?$a$b) and $y$', ''].join(nl);
+    const doc = head + '$\\fbox{if $x$ costs $5 or $50\\%$}$' + nl.repeat(2);
+    for (const backoff of [false, true]) {
+      const stage = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff });
+      for (const source of scheduleSnapshots(doc, [2, 2, 1, 1])) {
+        expect(preprocessAIMDFrame(source, { streaming: true, latexPreprocessor: stage })).toEqual(
+          preprocessAIMDFrame(source, { streaming: true })
+        );
+      }
+    }
+    replay([head, '$$z$$']);
+    // The divider can already be frozen. Its pipes still matter to the
+    // LaTeX transform, but they do not prove a Markdown table continues.
+    for (const rows of [['- | -'], ['--- | ---', '- | -'], ['--- | ---', '> new | t']]) {
+      replay([
+        ['# h $x$', 'a | b', ...rows, ''].join(nl),
+        ['c | <b>$$x</b>', '[l](/u?$a$b) and $y$', ''].join(nl),
+        '$$z$$',
+      ]);
+    }
+    const stage = createIncrementalLatexPreprocessor();
+    for (const source of [head, head + '$\\alpha' + 'x'.repeat(100)]) {
+      expect(preprocessAIMDFrame(source, { streaming: true, latexPreprocessor: stage })).toEqual(
+        preprocessAIMDFrame(source, { streaming: true })
+      );
+    }
+  });
+
   test.each(['\n', '\r\n'])('a container can end before an apparent math closer (seed 9210900, %j)', (nl) => {
     // The definition's flow ends on dedent. The second $$ can open text
     // math that swallows a link when a preview or a real closer arrives.

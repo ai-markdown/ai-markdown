@@ -3772,7 +3772,7 @@ const TEXT_CONSTRUCT = new RegExp(
 //   only while the lines are one paragraph. A description line (`: text`)
 //   right after it, or after one blank line, makes each line a term.
 // Constructs before `segments` were settled when they were frozen.
-function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean, hasContainer: boolean): boolean {
+function textCheckpoint(segments: readonly Segment[], afterTableRow: boolean, hasContainer: boolean) {
   const raw = segments.map(({ text }) => text).join('');
   // Only code blocks are settled: the transform pairs backticks its own way.
   const isBlock = (text: string, before: string | undefined): boolean =>
@@ -3786,8 +3786,11 @@ function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean, 
   let paragraphs: { start: number; end: number }[] = [];
   const otherText = /[ \t]*[^ \t\r\n:]/y;
   let start = 0;
+  let inTable = false;
   const settle = (from: number, to: number): void => {
-    const end = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow);
+    const lines = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow);
+    inTable = lines.inTable;
+    const end = lines.end;
     if (end === 0) return;
     paragraphs = [];
     start = from + end;
@@ -3801,31 +3804,36 @@ function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean, 
     start = next;
   }
   settle(start, source.length);
-  return (
+  if (
     paragraphs.some(({ start, end }) => hidesLink(source.slice(start, end), raw.slice(start, end), false)) ||
     hidesLink(source.slice(start), raw.slice(start), true, hasContainer)
-  );
+  )
+    return;
+  return { inTable };
 }
 
 // Where the last heading or table row of a block without blank lines ends. Such
 // a line is a block of its own: no construct reaches into it or out of it. Text
 // above it that could be raw HTML or display math makes it no heading at all.
-function settledLinesEnd(block: string, inTable: boolean): number {
+function settledLinesEnd(block: string, inTable: boolean) {
   let end = 0;
   let previous = { start: 0, text: '' };
   for (const { 0: line, index } of block.matchAll(/[^\r\n]*(?:\r\n?|\n)/g)) {
     const text = line.trim();
-    const isRow = text.includes('|');
-    const isTable = isRow && /^[|:\- ]*-[|:\- ]*$/.test(text) && cellCount(text) === cellCount(previous.text);
+    // A list or quote can interrupt even an established table. In "- | -"
+    // the bullet takes precedence over a divider, and a $$ in the item's
+    // lazy continuation can still pair across a link on a later line.
+    const isRow = text.includes('|') && !/^(?:>|\[\^|(?:[-+*:]|\d{1,9}[.)]|#{1,6})[ \t])/.test(text);
+    const isTable = isRow && previous.text !== '' && dividerColumns(text) === cellCount(previous.text);
     const above = isTable && !inTable ? previous.start : index;
     if (isTable || (inTable && isRow) || /^ {0,3}(?:#{1,6}[ \t\r\n]|(?:=+|-+)[ \t]*[\r\n])/.test(line)) {
-      if (!inTable && /<|^\W*\$\$/m.test(block.slice(end, above))) return end;
+      if (!inTable && /<|^\W*\$\$/m.test(block.slice(end, above))) break;
       end = index + line.length;
       inTable = isTable || (inTable && isRow);
     } else inTable = false;
-    previous = { start: index, text };
+    previous = { start: index, text: isRow ? text : '' };
   }
-  return end;
+  return { end, inTable };
 }
 
 const cellCount = (row: string): number => row.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).length;
@@ -3994,6 +4002,9 @@ export function createIncrementalLatexPreprocessor(options?: {
   let frozenOut = '';
   let frozenHardEnd = 0;
   let hasContainer = false;
+  // Pipe escaping tracks transformed rows. Only the raw Markdown scan
+  // can certify a paragraph boundary across a successful freeze.
+  let afterTableRow = false;
   const frozenTable = { columns: 0, atLineStart: true };
   let triggered = false;
   // Failure backoff (2026-08-19 review P2-3): a candidate that is not
@@ -4055,6 +4066,7 @@ export function createIncrementalLatexPreprocessor(options?: {
       frozenOut = '';
       frozenHardEnd = 0;
       hasContainer = false;
+      afterTableRow = false;
       frozenTable.columns = 0;
       frozenTable.atLineStart = true;
       triggered = false;
@@ -4151,14 +4163,14 @@ export function createIncrementalLatexPreprocessor(options?: {
         // The indent scan sees dollars inside paired HTML scopes that the
         // transform masks. A tentative closer can still move a code boundary
         // in this prefix even when the transformed run has no open delimiter.
-        if (
+        const checkpoint =
           candidate.quiescent &&
           !indentCache.tentativeIndent &&
-          !hasUnsettledText(prefixSegments, frozenTable.columns > 0, hasContainer) &&
-          sameProtectedPrefix(scanned, prefixSegments) &&
-          preservesListContext(prefix, candidate.out)
-        )
+          textCheckpoint(prefixSegments, afterTableRow, hasContainer);
+        if (checkpoint && sameProtectedPrefix(scanned, prefixSegments) && preservesListContext(prefix, candidate.out)) {
+          afterTableRow = checkpoint.inTable;
           freeze(cut, candidate);
+        }
       }
       // A shorter fallback cut (largest cut before the first non-quiescent
       // segment) was designed and rejected: quiescence is segment-granular
