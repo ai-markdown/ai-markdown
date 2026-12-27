@@ -7,7 +7,7 @@ import { prepareLocal, prepare, git, repository } from './prepare.mjs';
 import { supervise, TASK_STALL_MS } from './supervisor.mjs';
 import { taskEnv, indexFile, originals } from './worker-attempt.mjs';
 import { TASK_FILES, taskEnvironment, checkLatexStreams } from './soak-contract.mjs';
-import { failure } from './review.mjs';
+import { failure, replayEvidence } from './review.mjs';
 import { issueFor } from './controller.mjs';
 import { id, atomic, readJSON } from './ledger.mjs';
 import { digest, verifyResults, requirements } from './evidence.mjs';
@@ -128,35 +128,6 @@ async function diagnose({ plan, task, build, dir, sample }) {
     dir,
     files,
   };
-}
-
-// Match a repaired run to the exact input and optional shrunk witness
-// reproduced on the original commit. A failure ID alone is insufficient.
-export function replayEvidence(original, selected, history) {
-  const issue = original?.issue;
-  const source = original?.originals['failure.json'];
-  const counterexample = original?.originals['counterexample.json'];
-  const namedTest = original?.originals['reporter-failure.json'];
-  const diagnostic = !!(
-    issue?.kind === 'failed' &&
-    source &&
-    Number.isSafeInteger(source.index) &&
-    source.sample !== undefined
-  );
-  if (diagnostic && counterexample && (counterexample.group !== source.group || counterexample.seed !== source.seed))
-    throw Error('Shrunk witness differs from the original property');
-  const triggerDigest = digest({ identity: selected.identity, source, counterexample, namedTest });
-  const baseline =
-    issue &&
-    history.findLast(
-      (row) =>
-        row.failureId === issue.failureId &&
-        row.reproduced &&
-        row.commit === issue.commit &&
-        row.triggerDigest === triggerDigest &&
-        same(row.attempts, [selected.identity.attemptId])
-    );
-  return { source, counterexample, namedTest, diagnostic, triggerDigest, baseline };
 }
 
 export function recordReplay(ledger, plan, issue, selected, result, originalCommit) {

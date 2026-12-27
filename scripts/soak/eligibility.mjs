@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 
 import { digest, verifyRequirements } from './evidence.mjs';
 import { classify, inspect, suiteDependencies } from './impact.mjs';
-import { SUITES } from './soak-contract.mjs';
+import { LEGS, SUITES, TASK_FILES, legSuite } from './soak-contract.mjs';
 
 const named = (value) => typeof value === 'string' && !!value.trim();
 const sha = (value) => typeof value === 'string' && /^(?:[\da-f]{40}|[\da-f]{64})$/.test(value);
@@ -168,6 +168,45 @@ function runtimePath(path) {
   return /^(?:patches\/|pnpm-lock\.yaml$|packages\/[^/]+\/(?:package\.json|tsdown\.config\.ts)$)/.test(path);
 }
 
+// Only a recorded assertion in the affected test can be reclassified.
+// Changes to the implementation, budgets or other legs need a separate review.
+function testCorrection(issue, repair, repo, impact) {
+  const { replay } = repair;
+  if (
+    issue.kind !== 'failed' ||
+    !named(issue.attemptId) ||
+    !named(replay?.baseline) ||
+    replay.failureId !== issue.failureId ||
+    replay.commit !== repair.commit ||
+    replay.scope !== 'recorded input with leading context' ||
+    replay.status !== 'passed' ||
+    replay.attempts?.length !== 1 ||
+    replay.attempts[0] !== issue.attemptId ||
+    !replay.records?.length ||
+    !replay.records.every((r) => r.taskId === issue.taskId && r.status === 'passed' && r.assertion?.passed === true)
+  )
+    throw Error('Test false positives require a verified replay of the failing input and its baseline');
+  const leg = issue.taskId?.match(/^(.+)-\d+-\d+$/)?.[1];
+  if (!LEGS.includes(leg) || legSuite(leg) !== issue.suite) throw Error('Unknown failing test entry');
+  const entry = TASK_FILES[leg];
+  const parent = repo.repairParent(issue.commit, repair.commit);
+  const touchesEntry = (diff) => diff.reasons.some((reason) => reason.startsWith(entry + ': '));
+  for (const base of new Set([issue.commit, parent])) {
+    if (!base || !touchesEntry(base === issue.commit ? impact : repo.diff(base, repair.commit)))
+      throw Error('The repair must change the failing test entry');
+    for (const file of repo.paths(base, repair.commit)) {
+      if (file === entry) continue;
+      if (
+        !file.startsWith('packages/' + issue.suite + '/src/') ||
+        !/\.test\.tsx?$/.test(file) ||
+        Object.values(TASK_FILES).includes(file)
+      )
+        throw Error('Test false positive repair includes unrelated changes: ' + file);
+    }
+  }
+  return [entry];
+}
+
 function scope(issue, repair, repo) {
   if (
     !named(issue.failureId) ||
@@ -185,6 +224,9 @@ function scope(issue, repair, repo) {
   const mandatory = new Set([issue.suite, ...impact.suites, ...roots]);
   for (const name of mandatory) if (!suites.includes(name)) throw Error('Repair scope omits ' + name);
   for (const name of suites) if (!named(repair.reasons?.[name])) throw Error('Missing repair rationale for ' + name);
+  if (repair.classification === 'test-false-positive')
+    return { suites, impact, paths: testCorrection(issue, repair, repo, impact) };
+  if (repair.classification !== undefined) throw Error('Unknown repair classification');
   // A test change in the failing suite paired with a runtime change in an
   // unrelated package must not satisfy the implementation requirement.
   const implementation = repo.diff(issue.commit, repair.commit, issue.suite);

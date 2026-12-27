@@ -90,6 +90,8 @@ pnpm soak repair --file repair.json
 
 First replay the original commit. Try the fix against the working tree or a specific commit and turn the failing input into a regression test. A repair record supplies `failureId`, `rootCause`, the full fix `commit`, `acceptance`, affected `suites` and a `reasons` entry per suite. Include the verified `replay` ID when available. The controller cross-checks that scope against Git. A lost host requires explicit disposition of every missing attempt and verified replay of the original inputs. A repair records the decision. Run `plan` again to see what needs new release evidence.
 
+**Confirmed test false positives.** An implementation failure still requires an implementation fix. If review confirms that the comparison was wrong, set `"classification": "test-false-positive"` and explain the independent check in `acceptance`. Reproduce the recorded assertion on its original commit, run `pnpm soak replay --failure FAILURE_ID --target FIX_COMMIT`, and supply the second replay ID in `replay`. Change the failing test entry and keep any additional changes to unit tests in the same suite. Keep the original failure and both replay directories for verification. Resume unaffected plans and run every affected suite from scratch.
+
 ## Read a passing report
 
 `pnpm soak verify RUN_ID` independently checks one package archive offline. Check the tested commit, the suite and its task count, the `release` profile and `fresh` run kind. For example, 14 verified React tasks cover the React suite. Hydration, server entries, rich components, Mantine and browser behavior need their own CI results.

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual as same } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { git, repository } from './prepare.mjs';
@@ -29,8 +30,64 @@ function journal(ledger, run, plan) {
   }
 }
 
-function verifyReplayFiles(ledger, replay) {
+// Match a repaired run to the exact input and optional shrunk witness
+// reproduced on the original commit. A failure ID alone is insufficient.
+export function replayEvidence(original, selected, history) {
+  const issue = original?.issue;
+  const source = original?.originals['failure.json'];
+  const counterexample = original?.originals['counterexample.json'];
+  const namedTest = original?.originals['reporter-failure.json'];
+  const diagnostic = !!(
+    issue?.kind === 'failed' &&
+    source &&
+    Number.isSafeInteger(source.index) &&
+    source.sample !== undefined
+  );
+  if (diagnostic && counterexample && (counterexample.group !== source.group || counterexample.seed !== source.seed))
+    throw Error('Shrunk witness differs from the original property');
+  const triggerDigest = digest({ identity: selected.identity, source, counterexample, namedTest });
+  const baseline =
+    issue &&
+    history.findLast(
+      (row) =>
+        row.failureId === issue.failureId &&
+        row.reproduced &&
+        row.commit === issue.commit &&
+        row.triggerDigest === triggerDigest &&
+        same(row.attempts, [selected.identity.attemptId])
+    );
+  return { source, counterexample, namedTest, diagnostic, triggerDigest, baseline };
+}
+
+function verifyReplayFiles(ledger, replay, correction, batches) {
   const registered = ledger.history('replays');
+  if (correction) {
+    const issue = batches.flatMap((batch) => batch.issues).find((i) => i.failureId === replay.failureId);
+    const original = readFailure(ledger, batches, issue);
+    const { source, diagnostic, baseline, triggerDigest, counterexample } = replayEvidence(
+      original,
+      original.attempt,
+      registered.filter((r) => r.replayId === replay.baseline)
+    );
+    const matches = (row, passed) =>
+      row.records.length === (counterexample?.sample === undefined ? 1 : 2) &&
+      row.records.every(
+        (r) =>
+          r.taskId === issue.taskId &&
+          r.assertion?.group === source.group &&
+          r.assertion.index === source.index &&
+          r.assertion.passed === passed
+      );
+    if (
+      !diagnostic ||
+      source.kind !== 'assertion' ||
+      !baseline ||
+      triggerDigest !== replay.triggerDigest ||
+      !matches(baseline, false) ||
+      !matches(replay, true)
+    )
+      throw Error('Missing or conflicting original assertion and replay pair');
+  }
   for (const key of [replay.replayId, replay.baseline].filter(Boolean)) {
     const item = registered.find((r) => r.replayId === key && r.failureId === replay.failureId);
     if (
@@ -124,7 +181,7 @@ export function histories(ledger) {
   for (const repair of repairs)
     if (repair.replay) {
       try {
-        verifyReplayFiles(ledger, repair.replay);
+        verifyReplayFiles(ledger, repair.replay, repair.classification === 'test-false-positive', batches);
       } catch (error) {
         repair.replay = { verified: false, error: error.message };
       }
@@ -238,7 +295,14 @@ export function failure(ledger, failureId) {
   const history = histories(ledger);
   const issue = history.issues.find((i) => i.failureId === failureId);
   if (!issue) throw Object.assign(Error('Unknown failure ' + failureId), { exitCode: 2 });
-  const run = history.batches.flatMap((b) => b.runs).find((r) => r.runId === issue.runId);
+  return {
+    ...readFailure(ledger, history.batches, issue),
+    repairs: history.repairs.filter((r) => r.failureId === failureId),
+  };
+}
+
+function readFailure(ledger, batches, issue) {
+  const run = batches.flatMap((b) => b.runs).find((r) => r.runId === issue.runId);
   const a = run.attempts.find((a) => a.identity.attemptId === issue.attemptId);
   const originals = {};
   if (a)
@@ -250,7 +314,7 @@ export function failure(ledger, failureId) {
         originals[name] = record;
       }
     }
-  return { issue, attempt: a, originals, repairs: history.repairs.filter((r) => r.failureId === failureId) };
+  return { issue, attempt: a, originals };
 }
 
 export function repair(root, ledger, records) {
@@ -274,7 +338,7 @@ export function repair(root, ledger, records) {
               (issue.kind === 'unresolved' ? row.commit === issue.commit : row.commit === item.commit)
           );
         if (!replay) throw Error('No matching verified replay');
-        verifyReplayFiles(ledger, replay);
+        verifyReplayFiles(ledger, replay, item.classification === 'test-false-positive', history.batches);
         item.replay = replay;
       }
       const { suites, impact } = repairScope(issue, item, root);

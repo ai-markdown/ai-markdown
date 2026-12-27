@@ -7,8 +7,9 @@ import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'nod
 import { newBatch, issueFor, recoverDispatches } from './controller.mjs';
 import { git, repository } from './prepare.mjs';
 import { snapshot, recordReplay } from './replay.mjs';
-import { review, histories } from './review.mjs';
-import { Ledger, atomic, locations } from './ledger.mjs';
+import { review, histories, repair, approvedSuites, replayEvidence } from './review.mjs';
+import { Ledger, atomic, locations, attemptDirectory } from './ledger.mjs';
+import { TASK_FILES } from './soak-contract.mjs';
 import { indexFile } from './worker-attempt.mjs';
 import { display } from './display.mjs';
 
@@ -139,6 +140,84 @@ test('replacing an accepted replay original invalidates the repair even if the s
   ledger.append('repairs', 'repair', { replay });
   assert.equal(histories(ledger).repairs[0].replay.verified, true);
   atomic(join(dir, 'assertion.json'), { passed: false });
+  assert.equal(histories(ledger).repairs[0].replay.verified, false);
+});
+
+test('a false positive binds the original assertion, both replays and the unaffected resume scope', (t) => {
+  const { root, ledger, save, base } = fixture(t);
+  const entry = join(root, TASK_FILES.core);
+  mkdirSync(join(root, 'packages/core/src'), { recursive: true });
+  writeFileSync(entry, 'export const expected=0;');
+  const before = save();
+  const batch = newBatch(repository(root), base, ['core', 'engine', 'react', 'vue']);
+  const identity = { runId: 'core-a', attemptId: 'a', taskId: 'core-4-0' };
+  const attempt = { identity, status: 'failed', groupGone: true };
+  const run = { runId: identity.runId, suite: 'core', attempts: [attempt] };
+  batch.runs.push(run);
+  const issue = issueFor(batch, run, attempt, 'failed', 'assertion');
+  ledger.create(batch);
+  const file = join(attemptDirectory(ledger.stateDir, identity), 'failure.json');
+  const source = { identity, kind: 'assertion', group: 'sessions', index: 3, sample: ['x'] };
+  atomic(file, source);
+  const original = { issue, originals: { 'failure.json': source } };
+  const { triggerDigest } = replayEvidence(original, attempt, []);
+  writeFileSync(entry, 'export const expected=1;');
+  writeFileSync(join(root, 'packages/core/src/regression.test.ts'), 'export const regression=1;');
+  const commit = save();
+  const register = (replayId, passed, trigger = triggerDigest) => {
+    const folder = join(ledger.stateDir, 'replays', replayId);
+    const dir = join(folder, identity.taskId);
+    const assertion = { group: source.group, index: source.index, passed };
+    const status = passed ? 'passed' : 'failed';
+    atomic(join(dir, 'assertion.json'), assertion);
+    const row = {
+      taskId: identity.taskId,
+      dir: identity.taskId,
+      assertion,
+      status,
+      files: [indexFile(dir, 'assertion.json')],
+    };
+    const replay = {
+      failureId: issue.failureId,
+      replayId,
+      triggerDigest: trigger,
+      attempts: [identity.attemptId],
+      commit: passed ? commit : before,
+      scope: 'recorded input with leading context',
+      status,
+      verified: passed,
+      reproduced: !passed,
+      records: [row],
+      ...(passed ? { baseline: 'replay-a' } : {}),
+    };
+    atomic(join(folder, 'replay.json'), replay);
+    ledger.append('replays', replayId, replay);
+    return join(dir, 'assertion.json');
+  };
+  const baseline = register('replay-a', false);
+  register('replay-b', true);
+  register('replay-c', true, 'other');
+  const record = {
+    failureId: issue.failureId,
+    commit,
+    classification: 'test-false-positive',
+    replay: 'replay-b',
+    // The fixture has no adapter import graph. Retain the conservative scope.
+    rootCause: 'inconsistent reference',
+    acceptance: 'direct assertion',
+    suites: ['core', 'react', 'vue'],
+    reasons: { core: 'test', react: 'unknown imports', vue: 'unknown imports' },
+  };
+  assert.throws(() => repair(root, ledger, { ...record, replay: 'replay-c' }), /conflicting/);
+  assert.throws(() => repair(root, ledger, { ...record, replay: { verified: true } }), /matching/);
+  assert.equal(ledger.history('repairs').length, 0);
+  repair(root, ledger, record);
+  assert.deepEqual(approvedSuites(root, ledger, batch), ['engine']);
+  atomic(file, { ...source, sample: ['other'] });
+  assert.throws(() => approvedSuites(root, ledger, batch), /replay/);
+  atomic(file, source);
+  assert.deepEqual(approvedSuites(root, ledger, batch), ['engine']);
+  rmSync(baseline);
   assert.equal(histories(ledger).repairs[0].replay.verified, false);
 });
 

@@ -109,6 +109,53 @@ test('new seeds, docs, replay or tooling cannot clear a known failure', (t) => {
   assert.throws(() => repairScope(f.issue, f.repair(unrelated, SUITES), f.cwd), /implementation/);
 });
 
+test('an explicit test correction requires its own paired replay and fresh affected evidence', (t) => {
+  const f = fixture(t);
+  const entry = TASK_FILES.react;
+  const commit = f.change(entry, 'export const expected=1;');
+  const issue = { ...f.issue, taskId: 'react-2-0', attemptId: 'original-attempt' };
+  const replay = {
+    verified: true,
+    failureId: issue.failureId,
+    baseline: 'replay-a',
+    attempts: [issue.attemptId],
+    commit,
+    scope: 'recorded input with leading context',
+    status: 'passed',
+    records: [{ taskId: issue.taskId, status: 'passed', assertion: { passed: true } }],
+  };
+  const fix = { ...f.repair(commit, ['react']), classification: 'test-false-positive', replay };
+  const check = (overrides) => repairScope(issue, { ...fix, ...overrides }, f.cwd);
+  assert.deepEqual(check().paths, [entry]);
+  assert.throws(() => check({ classification: undefined }), /implementation/);
+  assert.throws(() => check({ classification: 'ignore' }), /classification/);
+  assert.throws(() => check({ replay: undefined }), /replay/);
+  for (const patch of [
+    { baseline: undefined },
+    { verified: false },
+    { attempts: ['other'] },
+    { failureId: 'other' },
+    { scope: 'whole task' },
+    { commit: f.base },
+    { records: [] },
+    { records: [{ ...replay.records[0], assertion: undefined }] },
+    { records: [{ ...replay.records[0], taskId: 'react-1-0' }] },
+  ])
+    assert.throws(() => check({ replay: { ...replay, ...patch } }), /replay/);
+  assert.throws(() => repairScope({ ...issue, kind: 'oom' }, fix, f.cwd), /replay/);
+  const assess = (candidate, plans) => f.assess({ issues: [issue], candidate, repairs: [fix], plans });
+  assert.deepEqual(assess(commit, [f.plan('react', f.base)]).missing, ['react']);
+  const fresh = f.plan('react', commit);
+  assert.equal(assess(commit, [fresh]).eligible, true);
+  const comment = f.change(entry, '// note\nexport const expected=1;');
+  assert.throws(() => check({ commit: comment, replay: { ...replay, commit: comment } }), /entry/);
+  const changed = f.change(entry, 'export const expected=0;');
+  assert.match(assess(changed, [f.plan('react', changed)]).blocked[0].reason, /changed again/);
+  f.change(f.source('react'), 'export const value=2;');
+  const mixed = f.change(entry, 'export const expected=2;');
+  assert.throws(() => check({ commit: mixed, replay: { ...replay, commit: mixed } }), /unrelated/);
+});
+
 test('the named repair changes running code even when earlier commits also changed the failing suite', (t) => {
   const f = fixture(t);
   f.change(f.source('core'), 'export const value=1;');

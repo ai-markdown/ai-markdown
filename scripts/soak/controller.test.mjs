@@ -13,7 +13,7 @@ import { initializeSeeds, importedSeeds } from './seeds.mjs';
 import { configure, select, estimate, limitHost, observe, eta, flushHistory } from './scheduler.mjs';
 import { listen, forward } from './daemon.mjs';
 import { indexFile } from './worker-attempt.mjs';
-import { replayEvidence } from './replay.mjs';
+import { replayEvidence } from './review.mjs';
 import { Pool } from './pool.mjs';
 import { capacity } from './resources.mjs';
 const root = fileURLToPath(new URL('../..', import.meta.url));
