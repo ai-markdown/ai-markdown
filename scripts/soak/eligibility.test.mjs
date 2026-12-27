@@ -118,6 +118,7 @@ test('an explicit test correction requires its own paired replay and fresh affec
     verified: true,
     failureId: issue.failureId,
     baseline: 'replay-a',
+    triggerDigest: 'case',
     attempts: [issue.attemptId],
     commit,
     scope: 'recorded input with leading context',
@@ -143,7 +144,7 @@ test('an explicit test correction requires its own paired replay and fresh affec
   ])
     assert.throws(() => check({ replay: { ...replay, ...patch } }), /replay/);
   assert.throws(() => repairScope({ ...issue, kind: 'oom' }, fix, f.cwd), /replay/);
-  const assess = (candidate, plans) => f.assess({ issues: [issue], candidate, repairs: [fix], plans });
+  const assess = (candidate, plans, record = fix) => f.assess({ issues: [issue], candidate, repairs: [record], plans });
   assert.deepEqual(assess(commit, [f.plan('react', f.base)]).missing, ['react']);
   const fresh = f.plan('react', commit);
   assert.equal(assess(commit, [fresh]).eligible, true);
@@ -151,9 +152,31 @@ test('an explicit test correction requires its own paired replay and fresh affec
   assert.throws(() => check({ commit: comment, replay: { ...replay, commit: comment } }), /entry/);
   const changed = f.change(entry, 'export const expected=0;');
   assert.match(assess(changed, [f.plan('react', changed)]).blocked[0].reason, /changed again/);
+  const recheck = { ...replay, commit: changed };
+  const checked = { ...fix, recheck };
+  assert.equal(assess(changed, [f.plan('react', changed)], checked).eligible, true);
+  assert.deepEqual(assess(changed, [fresh], checked).missing, ['react']);
+  assert.throws(() => check({ classification: undefined, recheck }), /recheck/);
+  for (const patch of [
+    { verified: false },
+    { attempts: ['other'] },
+    { failureId: 'other' },
+    { triggerDigest: 'other' },
+    { commit },
+    { commit: comment },
+  ])
+    assert.throws(() => check({ recheck: { ...recheck, ...patch } }), /recheck|replay/i);
   f.change(f.source('react'), 'export const value=2;');
   const mixed = f.change(entry, 'export const expected=2;');
   assert.throws(() => check({ commit: mixed, replay: { ...replay, commit: mixed } }), /unrelated/);
+  assert.match(assess(mixed, [], checked).blocked[0].reason, /changed again/);
+  assert.equal(
+    assess(mixed, [f.plan('react', mixed)], { ...fix, recheck: { ...replay, commit: mixed } }).eligible,
+    true
+  );
+  f.change(f.source('core'), 'export const value=3;');
+  const wider = f.change(entry, 'export const expected=3;');
+  assert.throws(() => check({ recheck: { ...replay, commit: wider } }), /omits/);
 });
 
 test('the named repair changes running code even when earlier commits also changed the failing suite', (t) => {

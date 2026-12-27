@@ -170,14 +170,14 @@ function runtimePath(path) {
 
 // Only a recorded assertion in the affected test can be reclassified.
 // Changes to the implementation, budgets or other legs need a separate review.
-function testCorrection(issue, repair, repo, impact) {
-  const { replay } = repair;
+function testCorrection(issue, commit, replay, repo, base = issue.commit) {
   if (
     issue.kind !== 'failed' ||
     !named(issue.attemptId) ||
+    !sha(commit) ||
     !named(replay?.baseline) ||
     replay.failureId !== issue.failureId ||
-    replay.commit !== repair.commit ||
+    replay.commit !== commit ||
     replay.scope !== 'recorded input with leading context' ||
     replay.status !== 'passed' ||
     replay.attempts?.length !== 1 ||
@@ -189,12 +189,11 @@ function testCorrection(issue, repair, repo, impact) {
   const leg = issue.taskId?.match(/^(.+)-\d+-\d+$/)?.[1];
   if (!LEGS.includes(leg) || legSuite(leg) !== issue.suite) throw Error('Unknown failing test entry');
   const entry = TASK_FILES[leg];
-  const parent = repo.repairParent(issue.commit, repair.commit);
+  const parent = repo.repairParent(base, commit);
   const touchesEntry = (diff) => diff.reasons.some((reason) => reason.startsWith(entry + ': '));
-  for (const base of new Set([issue.commit, parent])) {
-    if (!base || !touchesEntry(base === issue.commit ? impact : repo.diff(base, repair.commit)))
-      throw Error('The repair must change the failing test entry');
-    for (const file of repo.paths(base, repair.commit)) {
+  for (const from of new Set([base, parent])) {
+    if (!from || !touchesEntry(repo.diff(from, commit))) throw Error('The repair must change the failing test entry');
+    for (const file of repo.paths(from, commit)) {
       if (file === entry) continue;
       if (
         !file.startsWith('packages/' + issue.suite + '/src/') ||
@@ -204,7 +203,7 @@ function testCorrection(issue, repair, repo, impact) {
         throw Error('Test false positive repair includes unrelated changes: ' + file);
     }
   }
-  return [entry];
+  return entry;
 }
 
 function scope(issue, repair, repo) {
@@ -220,12 +219,33 @@ function scope(issue, repair, repo) {
   const suites = requireSuites(repair.suites);
   const roots = requireSuites(repair.rootSuites ?? []);
   if (!['failed', 'unresolved', 'invalid', 'oom', 'timeout'].includes(issue.kind)) throw Error('Unknown release issue');
-  const impact = repo.diff(issue.commit, repair.commit);
+  const correction = repair.classification === 'test-false-positive';
+  if (repair.recheck != null && (!correction || repair.recheck.verified !== true))
+    throw Error('Only verified test corrections can be rechecked by replay');
+  const validatedAt = repair.recheck?.commit ?? repair.commit;
+  const impact = repo.diff(issue.commit, validatedAt);
   const mandatory = new Set([issue.suite, ...impact.suites, ...roots]);
   for (const name of mandatory) if (!suites.includes(name)) throw Error('Repair scope omits ' + name);
   for (const name of suites) if (!named(repair.reasons?.[name])) throw Error('Missing repair rationale for ' + name);
-  if (repair.classification === 'test-false-positive')
-    return { suites, impact, paths: testCorrection(issue, repair, repo, impact) };
+  if (correction) {
+    const entry = testCorrection(issue, repair.commit, repair.replay, repo);
+    if (repair.recheck) {
+      // Keep the original test-only fix and its replay intact. A later
+      // correction of the same test must pass the same recorded input.
+      // Include all intervening changes in the fresh evidence requirement.
+      const parent = repo.repairParent(repair.commit, validatedAt);
+      if (
+        !parent ||
+        !named(repair.replay.triggerDigest) ||
+        repair.recheck.triggerDigest !== repair.replay.triggerDigest ||
+        !impact.reasons.some((reason) => reason.startsWith(entry + ': ')) ||
+        !repo.diff(repair.commit, validatedAt).reasons.some((reason) => reason.startsWith(entry + ': '))
+      )
+        throw Error('Recheck must retain the correction and replay the original input');
+      testCorrection(issue, validatedAt, repair.recheck, repo, parent);
+    }
+    return { suites, impact, paths: [entry] };
+  }
   if (repair.classification !== undefined) throw Error('Unknown repair classification');
   // A test change in the failing suite paired with a runtime change in an
   // unrelated package must not satisfy the implementation requirement.
@@ -307,17 +327,18 @@ export function assessEligibility({ candidate, required, plans, issues, repairs,
       }
       const repair = repairs.findLast((r) => r.failureId === failureId);
       if (!repair) throw Error('No repair recorded');
-      const { suites, paths } = scope(issue, repair, repo);
-      if (!repo.ancestor(repair.commit, candidate)) throw Error('Repair is not in the candidate history');
+      const { suites, paths, impact } = scope(issue, repair, repo);
+      const validatedAt = impact.head;
+      if (!repo.ancestor(validatedAt, candidate)) throw Error('Repair is not in the candidate history');
       // A later executable edit to a repaired input, including a revert,
       // requires re-assessment. A comment or version bump does not.
       if (paths.length) {
-        const later = repo.diff(repair.commit, candidate);
+        const later = repo.diff(validatedAt, candidate);
         if (paths.some((path) => later.reasons.some((reason) => reason.startsWith(path + ': '))))
           throw Error('Repaired inputs changed again; recheck the repair');
       }
       for (const name of suites) needs.add(name);
-      pending.push({ failureId, suites, repair, excluded: new Set([issue.runId, ...(repair.priorRunIds ?? [])]) });
+      pending.push({ failureId, suites, validatedAt, excluded: new Set([issue.runId, ...(repair.priorRunIds ?? [])]) });
     } catch (error) {
       blocked.push({ failureId, reason: error.message });
     }
@@ -332,7 +353,7 @@ export function assessEligibility({ candidate, required, plans, issues, repairs,
       const result = proof(plan, candidate, repo);
       if (
         !result.eligible ||
-        fixes.some((f) => f.excluded.has(plan.runId) || !repo.ancestor(f.repair.commit, plan.repository.commit))
+        fixes.some((f) => f.excluded.has(plan.runId) || !repo.ancestor(f.validatedAt, plan.repository.commit))
       )
         continue;
       selected[suite] = plan.runId;

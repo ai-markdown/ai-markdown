@@ -98,6 +98,8 @@ pnpm soak repair --file repair.json
 
 **已确认的测试误报。** 产品故障仍须修复实现。复核确认对照测试有误时，在修复记录中填写 `"classification": "test-false-positive"`，并用 `acceptance` 说明独立核验方法。先在原提交上复现同一条断言，再执行 `pnpm soak replay --failure FAILURE_ID --target FIX_COMMIT`，将第二次回放的 ID 填入 `replay`。修复须改动发生失败的测试入口，其他改动仅限同一套件的单元测试。保留原失败记录和两次回放目录供复核。未受影响的计划可以续跑，受影响的套件全部重新开始。
 
+如果后续另一次测试修正改动了同一入口，在新修正提交上回放原失败样本。重新登记原修复时，保留原来的 `commit` 和 `replay`，将新验证通过的回放 ID 填入 `recheck`。保留三份回放记录，在 `suites` 和 `reasons` 中覆盖期间所有改动的影响。受影响套件须在包含新修正的版本上重新运行。
+
 ## 读懂一份通过报告
 
 `pnpm soak verify RUN_ID` 可离线独立核验单包归档。请确认受测提交、包名、任务数、`release` 配置和 `fresh` 运行类型。例如，核验通过的 14 个 React 任务覆盖 React 测试组。水合、服务端入口、富组件、Mantine 和浏览器行为还要看各自的 CI 结果。

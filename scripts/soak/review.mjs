@@ -179,11 +179,12 @@ export function histories(ledger) {
   }
   const repairs = ledger.history('repairs');
   for (const repair of repairs)
-    if (repair.replay) {
+    for (const key of ['replay', 'recheck']) {
+      if (repair[key] == null) continue;
       try {
-        verifyReplayFiles(ledger, repair.replay, repair.classification === 'test-false-positive', batches);
+        verifyReplayFiles(ledger, repair[key], repair.classification === 'test-false-positive', batches);
       } catch (error) {
-        repair.replay = { verified: false, error: error.message };
+        repair[key] = { verified: false, error: error.message };
       }
     }
   return { batches, plans, issues, active, ignoredProofs, repairs };
@@ -327,19 +328,20 @@ export function repair(root, ledger, records) {
       const item = { ...record, repairId: id('repair'), at: Date.now() };
       delete item.priorRunIds;
       if (issue.kind !== 'failed') item.priorRunIds = history.batches.flatMap((b) => b.runs.map((r) => r.runId));
-      if (item.replay != null) {
+      for (const key of ['replay', 'recheck']) {
+        if (item[key] == null) continue;
         const replay = ledger
           .history('replays')
           .find(
             (row) =>
-              row.replayId === item.replay &&
+              row.replayId === item[key] &&
               row.failureId === issue.failureId &&
               row.verified &&
-              (issue.kind === 'unresolved' ? row.commit === issue.commit : row.commit === item.commit)
+              (key === 'recheck' || row.commit === (issue.kind === 'unresolved' ? issue.commit : item.commit))
           );
         if (!replay) throw Error('No matching verified replay');
         verifyReplayFiles(ledger, replay, item.classification === 'test-false-positive', history.batches);
-        item.replay = replay;
+        item[key] = replay;
       }
       const { suites, impact } = repairScope(issue, item, root);
       if (issue.kind === 'unresolved') {

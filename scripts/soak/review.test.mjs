@@ -164,7 +164,7 @@ test('a false positive binds the original assertion, both replays and the unaffe
   writeFileSync(entry, 'export const expected=1;');
   writeFileSync(join(root, 'packages/core/src/regression.test.ts'), 'export const regression=1;');
   const commit = save();
-  const register = (replayId, passed, trigger = triggerDigest) => {
+  const register = (replayId, passed, trigger = triggerDigest, target = commit) => {
     const folder = join(ledger.stateDir, 'replays', replayId);
     const dir = join(folder, identity.taskId);
     const assertion = { group: source.group, index: source.index, passed };
@@ -182,7 +182,7 @@ test('a false positive binds the original assertion, both replays and the unaffe
       replayId,
       triggerDigest: trigger,
       attempts: [identity.attemptId],
-      commit: passed ? commit : before,
+      commit: passed ? target : before,
       scope: 'recorded input with leading context',
       status,
       verified: passed,
@@ -217,6 +217,15 @@ test('a false positive binds the original assertion, both replays and the unaffe
   assert.throws(() => approvedSuites(root, ledger, batch), /replay/);
   atomic(file, source);
   assert.deepEqual(approvedSuites(root, ledger, batch), ['engine']);
+  writeFileSync(entry, 'export const expected=2;');
+  const rechecked = register('replay-d', true, triggerDigest, save());
+  assert.throws(() => repair(root, ledger, { ...record, recheck: 'replay-missing' }), /matching/);
+  assert.throws(() => repair(root, ledger, { ...record, recheck: 'replay-c' }), /conflicting/);
+  repair(root, ledger, { ...record, recheck: 'replay-d' });
+  assert.deepEqual(approvedSuites(root, ledger, batch), ['engine']);
+  rmSync(rechecked);
+  assert.equal(histories(ledger).repairs.at(-1).recheck.verified, false);
+  assert.throws(() => approvedSuites(root, ledger, batch), /replay/);
   rmSync(baseline);
   assert.equal(histories(ledger).repairs[0].replay.verified, false);
 });

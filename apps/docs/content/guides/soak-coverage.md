@@ -92,6 +92,8 @@ First replay the original commit. Try the fix against the working tree or a spec
 
 **Confirmed test false positives.** An implementation failure still requires an implementation fix. If review confirms that the comparison was wrong, set `"classification": "test-false-positive"` and explain the independent check in `acceptance`. Reproduce the recorded assertion on its original commit, run `pnpm soak replay --failure FAILURE_ID --target FIX_COMMIT`, and supply the second replay ID in `replay`. Change the failing test entry and keep any additional changes to unit tests in the same suite. Keep the original failure and both replay directories for verification. Resume unaffected plans and run every affected suite from scratch.
 
+If a later test-only fix changes the same entry, replay the original failure on that new commit. Resubmit the original repair with its original `commit` and `replay`, adding the new verified replay ID as `recheck`. Keep all three replay records. Include the impact of intervening changes in `suites` and `reasons`. Fresh runs must include the new correction.
+
 ## Read a passing report
 
 `pnpm soak verify RUN_ID` independently checks one package archive offline. Check the tested commit, the suite and its task count, the `release` profile and `fresh` run kind. For example, 14 verified React tasks cover the React suite. Hydration, server entries, rich components, Mantine and browser behavior need their own CI results.
