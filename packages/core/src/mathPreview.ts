@@ -151,7 +151,6 @@ function anchorPath(tree: Root, tail: MathPreviewTail): number[] | null {
     for (let i = parent.children.length - 1; i >= 0; --i) {
       const node = parent.children[i];
       if (node.type !== 'element' || isFootnoteSection(node)) continue;
-      if ((node.position?.end.offset ?? Infinity) <= tail.at) break;
       path.push(i);
       if (node.position?.start.offset === tail.at && node.position.end.offset === tail.projection.length) {
         const code = tail.kind === 'inline' ? node : node.tagName === 'pre' ? node.children[0] : undefined;
@@ -167,6 +166,9 @@ function anchorPath(tree: Root, tail: MathPreviewTail): number[] | null {
       }
       if (node.tagName !== 'a' && node.tagName !== 'code' && node.tagName !== 'pre' && find(node)) return true;
       path.pop();
+      // Raw HTML repair may have moved the marker under an earlier block.
+      // Inspect that last branch before pruning its finished siblings.
+      if ((node.position?.end.offset ?? Infinity) <= tail.at) break;
     }
     return false;
   }
@@ -176,7 +178,7 @@ function anchorPath(tree: Root, tail: MathPreviewTail): number[] | null {
 function bodyEnd(tree: Root | Element): number {
   const last = tree.children.at(-1);
   let end = tree.children.length;
-  if (tree.type === 'root' && last?.type === 'element' && isFootnoteSection(last)) {
+  if (last?.type === 'element' && isFootnoteSection(last)) {
     --end;
     const gap = tree.children[end - 1];
     if (gap?.type === 'text' && !gap.value.trim()) --end;
@@ -381,22 +383,39 @@ function graft(
 // A real flow node can be accepted at EOF even when its delimiter is
 // missing. Anchor its terminal rendered element separately so a failed
 // trial (or a failed marker lookup) cannot reveal the premature output.
-function protectFlow(tree: Root, at: number, literal: string): { tree: Root; flow?: Element } {
+function protectFlow(
+  tree: Root,
+  at: number,
+  literal: string,
+  locate: () => readonly number[] | undefined
+): { tree: Root; flow?: Element } {
   let flow: Element | undefined;
-  const replace = (node: RootContent): RootContent | undefined => {
-    if (node.type !== 'element' || isFootnoteSection(node) || (node.position && !reaches(node, at))) return;
+  const replace = (node: RootContent, displaced = false): RootContent | undefined => {
+    if (node.type !== 'element' || isFootnoteSection(node)) return;
     if (node.tagName === 'span' && !node.position && (classIs(node, 'katex-display') || classIs(node, 'katex-error'))) {
+      if (displaced) {
+        // A source range mismatch needs independent proof that the marker
+        // would occupy precisely this span in the repaired HTML tree.
+        const path = locate();
+        if (!path) return;
+        let candidate: Root | RootContent = tree;
+        for (const index of path) {
+          if (candidate?.type !== 'root' && candidate?.type !== 'element') return;
+          candidate = candidate.children[index];
+        }
+        if (candidate !== node) return;
+      }
       flow = node;
       return { type: 'text', value: literal };
     }
-    let index = node.children.length - 1;
+    let index = bodyEnd(node) - 1;
     while (index >= 0) {
       const child = node.children[index];
       if (child.type === 'text' && !child.value.trim()) {
         --index;
         continue;
       }
-      const next = replace(child);
+      const next = replace(child, displaced || (!!node.position && !reaches(node, at)));
       if (!next) return;
       const children = node.children.slice();
       children[index] = next as ElementContent;
@@ -605,6 +624,31 @@ export function createMathPreviewSession(
           if (fallback === formal.hast) return fallback;
         }
         if (!tail.marker) return fallback;
+        const locate = () => {
+          const key = [
+            tail.projection,
+            tail.marker,
+            tail.kind,
+            tail.at,
+            options.remarkPlugins,
+            options.targetPhantoms,
+            options.handlers,
+            options.preserveForBodyHarvest,
+            options.documentId,
+            options.provenance,
+            options.defListEnabled,
+          ];
+          if (!template || !key.every((part, i) => template?.key[i] === part)) {
+            const probe = shadow(options, false).parse(options, tail.projection);
+            const path = validAnchor(probe.mdast, tail) ? anchorPath(probe.hast, tail) : null;
+            // Custom rules can be stateful (e.g. a global RegExp's lastIndex).
+            if (!path && (schema !== sanitizeSchema || isDepthFallback(probe))) return null;
+            // Cache only the anchor decision. Protection and the fallback
+            // tree belong to this frame even when the template is unchanged.
+            template = { key, anchor: path ? { path, tree: probe.hast } : null };
+          }
+          return template.anchor;
+        };
         const auto = autoClosed(base.mdast, tail.at);
         const source = tail.guarded ?? options.content ?? '';
         // A container can have ended the flow *before* EOF. In that case
@@ -613,7 +657,7 @@ export function createMathPreviewSession(
           const rest = source.slice(auto.position?.end.offset).trim();
           // The final, empty quote marker may be outside the math node.
           if (rest && !(tail.continuation?.includes('>') && /^[>\s]+$/.test(rest))) return fallback;
-          ({ tree: fallback, flow } = protectFlow(base.hast, tail.at, auto.value || tail.source));
+          ({ tree: fallback, flow } = protectFlow(base.hast, tail.at, auto.value || tail.source, () => locate()?.path));
         }
         if (
           !ready ||
@@ -628,36 +672,15 @@ export function createMathPreviewSession(
         )
           return fallback;
 
-        const key = [
-          tail.projection,
-          tail.marker,
-          tail.kind,
-          tail.at,
-          options.remarkPlugins,
-          options.targetPhantoms,
-          options.handlers,
-          options.preserveForBodyHarvest,
-          options.documentId,
-          options.provenance,
-          options.defListEnabled,
-        ];
-        if (!template || !key.every((part, i) => template?.key[i] === part)) {
-          const probe = shadow(options, false).parse(options, tail.projection);
-          const path = validAnchor(probe.mdast, tail) ? anchorPath(probe.hast, tail) : null;
-          // Custom rules can be stateful (e.g. a global RegExp's lastIndex).
-          if (!path && (schema !== sanitizeSchema || isDepthFallback(probe))) return fallback;
-          // Cache only the anchor decision. Protection and the fallback
-          // tree belong to this frame even when the template is unchanged.
-          template = { key, anchor: path ? { path, tree: probe.hast } : null };
-        }
-        if (!template.anchor) return fallback;
+        const anchor = locate();
+        if (!anchor) return fallback;
         const display = tail.kind !== 'inline';
         if (trial?.tex !== ready.tex || trial.display !== display) {
           const result = renderMathPreview(ready.tex, display)?.children[0];
           trial = { tex: ready.tex, display, value: result?.type === 'element' ? result : null };
         }
         if (!trial.value) return fallback;
-        const children = graft(base.hast, template.anchor.tree, template.anchor.path, 0, trial.value, flow);
+        const children = graft(base.hast, anchor.tree, anchor.path, 0, trial.value, flow);
         return children ? { ...base.hast, children } : fallback;
       } catch {
         // Never expose a partial display edit. Exceptions during formal

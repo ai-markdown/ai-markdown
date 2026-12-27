@@ -227,6 +227,26 @@ test.each([false, true])('an open display in a note preserves the body (referenc
   }
 });
 
+// Core session seed 2142035543. Repairing the table moves both the fence
+// and the footer into a list whose source ends before the fence.
+test.each([false, true])('a relocated math fence keeps its own preview and footer (referenced=%s)', (referenced) => {
+  const prefix = '- w' + (referenced ? ' [^a]' : '') + '\n- <table> w\n\n> </table>\n\n[^a]: note\n\n';
+  const { text, tail } = preprocessAIMDFrame(prefix + '```math\nx + ', { streaming: true });
+  if (!tail?.marker) throw new Error('Expected an open fence');
+  const options = { ...config(), content: text };
+  const formal = createPipelineSession().parse(options);
+  const before = JSON.stringify(formal.hast);
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  const waiting = preview.project(options, formal, tail);
+  expect(find(waiting, 'katex')).toHaveLength(0);
+  expect(textContent(waiting)).toContain('x + ');
+  const drawn = preview.project(options, formal, tail, tail);
+  expect(find(drawn, 'katex-html')).toHaveLength(1);
+  expect(find(drawn, 'katex-mathml')).toHaveLength(0);
+  for (const view of [waiting, drawn]) expect(find(view, 'footnotes')).toEqual(find(formal.hast, 'footnotes'));
+  expect(JSON.stringify(formal.hast)).toBe(before);
+});
+
 test('opening a display after blank lines keeps the settled prefix and rebuilds the formal tail', () => {
   const prefix = 'Keep $z_i$.\n\n' + 'A **stable** [link](/doc).\n\n'.repeat(24);
   for (const tex of ['\\begin{aligned}\nx_i &= 1\\end{aligned}', '\\ce{NaCl}']) {
