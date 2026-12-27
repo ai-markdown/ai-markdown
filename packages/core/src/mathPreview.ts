@@ -145,12 +145,14 @@ function crossesBoundary(
 // Locate an actual math code node *after* the configured sanitizer and
 // before KaTeX discards source positions. A sanitization policy removing
 // the code element or its math class must disable this preview too.
-function anchorPath(tree: Root, tail: MathPreviewTail): number[] | null {
+function anchorPath(tree: Root, tail: MathPreviewTail, allowRelocation: boolean): number[] | null {
   const path: number[] = [];
   function find(parent: Root | Element): boolean {
     for (let i = parent.children.length - 1; i >= 0; --i) {
       const node = parent.children[i];
       if (node.type !== 'element' || isFootnoteSection(node)) continue;
+      const finished = (node.position?.end.offset ?? Infinity) <= tail.at;
+      if (finished && !allowRelocation) break;
       path.push(i);
       if (node.position?.start.offset === tail.at && node.position.end.offset === tail.projection.length) {
         const code = tail.kind === 'inline' ? node : node.tagName === 'pre' ? node.children[0] : undefined;
@@ -168,7 +170,7 @@ function anchorPath(tree: Root, tail: MathPreviewTail): number[] | null {
       path.pop();
       // Raw HTML repair may have moved the marker under an earlier block.
       // Inspect that last branch before pruning its finished siblings.
-      if ((node.position?.end.offset ?? Infinity) <= tail.at) break;
+      if (finished) break;
     }
     return false;
   }
@@ -196,6 +198,14 @@ const isBreak = (node: RootContent | undefined): boolean => node?.type === 'elem
 
 function isGap(node: RootContent | undefined) {
   return node?.type === 'text' && !node.value.trim();
+}
+
+// HTML repair can leave structural whitespace after the last block even
+// at the root. Skip it when locating the flow, but retain it in the tree.
+function lastBodyChild(node: Root | Element) {
+  let index = bodyEnd(node) - 1;
+  while (index >= 0 && isGap(node.children[index])) --index;
+  return index;
 }
 
 function isPadding(node: RootContent) {
@@ -408,23 +418,17 @@ function protectFlow(
       flow = node;
       return { type: 'text', value: literal };
     }
-    let index = bodyEnd(node) - 1;
-    while (index >= 0) {
-      const child = node.children[index];
-      if (child.type === 'text' && !child.value.trim()) {
-        --index;
-        continue;
-      }
-      // A repaired outer wrapper can end early while a nested list item
-      // still has the exact source range. Use the nearest positioned owner.
-      const next = replace(child, node.position ? !reaches(node, at) : displaced);
-      if (!next) return;
-      const children = node.children.slice();
-      children[index] = next as ElementContent;
-      return withChildren(node, children);
-    }
+    const index = lastBodyChild(node);
+    if (index < 0) return;
+    // A repaired outer wrapper can end early while a nested list item
+    // still has the exact source range. Use the nearest positioned owner.
+    const next = replace(node.children[index], node.position ? !reaches(node, at) : displaced);
+    if (!next) return;
+    const children = node.children.slice();
+    children[index] = next as ElementContent;
+    return withChildren(node, children);
   };
-  const index = bodyEnd(tree) - 1;
+  const index = lastBodyChild(tree);
   if (index < 0) return { tree };
   const node = replace(tree.children[index]);
   if (!node || !flow) return { tree };
@@ -626,8 +630,13 @@ export function createMathPreviewSession(
           if (fallback === formal.hast) return fallback;
         }
         if (!tail.marker) return fallback;
+        const auto = autoClosed(base.mdast, tail.at);
+        // Only an existing display can prove its new location. Raw text
+        // can remain in a different block when HTML splits a wrapper.
+        const allowRelocation = !!auto && tail.kind !== 'inline';
         const locate = () => {
           const key = [
+            allowRelocation,
             tail.projection,
             tail.marker,
             tail.kind,
@@ -642,7 +651,7 @@ export function createMathPreviewSession(
           ];
           if (!template || !key.every((part, i) => template?.key[i] === part)) {
             const probe = shadow(options, false).parse(options, tail.projection);
-            const path = validAnchor(probe.mdast, tail) ? anchorPath(probe.hast, tail) : null;
+            const path = validAnchor(probe.mdast, tail) ? anchorPath(probe.hast, tail, allowRelocation) : null;
             // Custom rules can be stateful (e.g. a global RegExp's lastIndex).
             if (!path && (schema !== sanitizeSchema || isDepthFallback(probe))) return null;
             // Cache only the anchor decision. Protection and the fallback
@@ -651,7 +660,6 @@ export function createMathPreviewSession(
           }
           return template.anchor;
         };
-        const auto = autoClosed(base.mdast, tail.at);
         const source = tail.guarded ?? options.content ?? '';
         // A container can have ended the flow *before* EOF. In that case
         // it is a real completed element, not a candidate for protection.

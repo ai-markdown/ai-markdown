@@ -176,6 +176,18 @@ test('a moved list does not show both the open display and its inline preview', 
   }
 });
 
+// Core session seed 448605551. HTML repair splits the formatting element
+// across blocks. An anchor in the second copy cannot trim the first one.
+test.each(['b', 'i', 'em'])('a split <%s> cannot duplicate raw display text', (tag) => {
+  const raw = '[^a]: note\n\n[^a] <' + tag + '> [link](/u)\\\n\\[\nx_i + y\n\\';
+  const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+  expect(tail?.kind).toBe('display');
+  const options = { ...config(), content: text };
+  const formal = createPipelineSession().parse(options);
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  expect(preview.project(options, formal, tail, tail)).toBe(formal.hast);
+});
+
 test.each([
   ['说明 [a](/u):\n\\[\nx + y', '说明 a:'],
   ['说明 <span>\n\\[\nx + y', '说明'],
@@ -261,6 +273,21 @@ test.each([false, true])('a relocated math fence keeps its own preview and foote
   expect(find(drawn, 'katex-mathml')).toHaveLength(0);
   for (const view of [waiting, drawn]) expect(find(view, 'footnotes')).toEqual(find(formal.hast, 'footnotes'));
   expect(JSON.stringify(formal.hast)).toBe(before);
+});
+
+test.each(['details', 'select', 'table'])('a fence moved past </%s> stays protected before a trailing gap', (tag) => {
+  const raw = 'Before <' + tag + '> w\n\n- [a] </' + tag + '>\n    ```math\n    x';
+  const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+  expect(tail?.kind).toBe('fence');
+  const options = { ...config(), content: text };
+  const formal = createPipelineSession().parse(options);
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  const waiting = preview.project(options, formal, tail);
+  expect(find(waiting, 'katex')).toHaveLength(0);
+  expect(textContent(waiting).trim().endsWith('x')).toBe(true);
+  const drawn = preview.project(options, formal, tail, tail);
+  expect(find(drawn, 'katex-mathml')).toHaveLength(0);
+  expect(find(drawn, 'katex-html')).toHaveLength(1);
 });
 
 test('opening a display after blank lines keeps the settled prefix and rebuilds the formal tail', () => {
