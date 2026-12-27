@@ -415,7 +415,9 @@ function protectFlow(
         --index;
         continue;
       }
-      const next = replace(child, displaced || (!!node.position && !reaches(node, at)));
+      // A repaired outer wrapper can end early while a nested list item
+      // still has the exact source range. Use the nearest positioned owner.
+      const next = replace(child, node.position ? !reaches(node, at) : displaced);
       if (!next) return;
       const children = node.children.slice();
       children[index] = next as ElementContent;
@@ -658,6 +660,9 @@ export function createMathPreviewSession(
           // The final, empty quote marker may be outside the math node.
           if (rest && !(tail.continuation?.includes('>') && /^[>\s]+$/.test(rest))) return fallback;
           ({ tree: fallback, flow } = protectFlow(base.hast, tail.at, auto.value || tail.source, () => locate()?.path));
+          // A closed inline projection can have a different path from the
+          // open display. Never append it beside an unidentified flow.
+          if (!flow) return fallback;
         }
         if (
           !ready ||

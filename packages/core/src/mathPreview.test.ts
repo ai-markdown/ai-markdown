@@ -160,6 +160,22 @@ test.each([
   else expect(shown.startsWith(text) && !shown.includes('\\')).toBe(true);
 });
 
+// Core session seed 989847455. The list owns the opener even when HTML
+// repair has put the list in a formatting element with a stale range.
+test('a moved list does not show both the open display and its inline preview', () => {
+  const raw = '[^a]: note\n\n<b> [a]\n\n- [a]\n    $$x_i';
+  const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+  expect(tail?.kind).toBe('inline');
+  const options = { ...config(true), content: text };
+  const formal = createPipelineSession().parse(options);
+  const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+  for (const ready of [undefined, tail]) {
+    const view = preview.project(options, formal, tail, ready);
+    expect(find(view, 'katex-html')).toHaveLength(0);
+    expect(textContent(view)).toContain('[a]\nx_i\n');
+  }
+});
+
 test.each([
   ['说明 [a](/u):\n\\[\nx + y', '说明 a:'],
   ['说明 <span>\n\\[\nx + y', '说明'],
