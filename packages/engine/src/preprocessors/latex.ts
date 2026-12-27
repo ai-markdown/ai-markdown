@@ -27,6 +27,7 @@ import {
   createIndentCache,
   indentedCodeRanges,
   containerFence,
+  confirmedTableDivider,
   destinationRanges,
   possibleDestination,
   needsIndentScan,
@@ -3772,7 +3773,12 @@ const TEXT_CONSTRUCT = new RegExp(
 //   only while the lines are one paragraph. A description line (`: text`)
 //   right after it, or after one blank line, makes each line a term.
 // Constructs before `segments` were settled when they were frozen.
-function textCheckpoint(segments: readonly Segment[], afterTableRow: boolean, hasContainer: boolean) {
+function textCheckpoint(
+  segments: readonly Segment[],
+  afterTableRow: boolean,
+  hasContainer: boolean,
+  isDivider: (end: number) => boolean
+) {
   const raw = segments.map(({ text }) => text).join('');
   // Only code blocks are settled: the transform pairs backticks its own way.
   const isBlock = (text: string, before: string | undefined): boolean =>
@@ -3788,7 +3794,7 @@ function textCheckpoint(segments: readonly Segment[], afterTableRow: boolean, ha
   let start = 0;
   let inTable = false;
   const settle = (from: number, to: number): void => {
-    const lines = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow);
+    const lines = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow, from, isDivider);
     inTable = lines.inTable;
     const end = lines.end;
     if (end === 0) return;
@@ -3815,28 +3821,28 @@ function textCheckpoint(segments: readonly Segment[], afterTableRow: boolean, ha
 // Where the last heading or table row of a block without blank lines ends. Such
 // a line is a block of its own: no construct reaches into it or out of it. Text
 // above it that could be raw HTML or display math makes it no heading at all.
-function settledLinesEnd(block: string, inTable: boolean) {
+function settledLinesEnd(block: string, inTable: boolean, offset: number, isDivider: (end: number) => boolean) {
   let end = 0;
-  let previous = { start: 0, text: '' };
+  let previous = 0;
   for (const { 0: line, index } of block.matchAll(/[^\r\n]*(?:\r\n?|\n)/g)) {
     const text = line.trim();
     // A list or quote can interrupt even an established table. In "- | -"
     // the bullet takes precedence over a divider, and a $$ in the item's
     // lazy continuation can still pair across a link on a later line.
     const isRow = text.includes('|') && !/^(?:>|\[\^|(?:[-+*:]|\d{1,9}[.)]|#{1,6})[ \t])/.test(text);
-    const isTable = isRow && previous.text !== '' && dividerColumns(text) === cellCount(previous.text);
-    const above = isTable && !inTable ? previous.start : index;
+    // Even a well-formed divider following the right number of cells can
+    // be lazy paragraph text inside a list. Ask the destination grammar.
+    const isTable = !inTable && isRow && dividerColumns(text) > 0 && isDivider(offset + index + line.search(/[\r\n]/));
+    const above = isTable ? previous : index;
     if (isTable || (inTable && isRow) || /^ {0,3}(?:#{1,6}[ \t\r\n]|(?:=+|-+)[ \t]*[\r\n])/.test(line)) {
       if (!inTable && /<|^\W*\$\$/m.test(block.slice(end, above))) break;
       end = index + line.length;
       inTable = isTable || (inTable && isRow);
     } else inTable = false;
-    previous = { start: index, text: isRow ? text : '' };
+    previous = index;
   }
   return { end, inTable };
 }
-
-const cellCount = (row: string): number => row.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).length;
 
 // A line that may end the paragraph above it: a list item, a quote, a thematic
 // break, a definition of a footnote or term, or an html block.
@@ -4166,7 +4172,9 @@ export function createIncrementalLatexPreprocessor(options?: {
         const checkpoint =
           candidate.quiescent &&
           !indentCache.tentativeIndent &&
-          textCheckpoint(prefixSegments, afterTableRow, hasContainer);
+          textCheckpoint(prefixSegments, afterTableRow, hasContainer, (end) =>
+            confirmedTableDivider(end, prefix, preceding, destinationView, indentCache)
+          );
         if (checkpoint && sameProtectedPrefix(scanned, prefixSegments) && preservesListContext(prefix, candidate.out)) {
           afterTableRow = checkpoint.inTable;
           freeze(cut, candidate);

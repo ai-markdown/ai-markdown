@@ -79,6 +79,8 @@ export interface IndentCache {
   /** A speculative parse must not evict the last committed restart point. */
   paragraphEnd?: number;
   probedParagraphEnd?: number;
+  /** Offsets within the most recent protected-region scan, before line endings. */
+  probedTableEnds?: Set<number>;
   /** Scheduling hint only. A completed cut must pass the same grammar checks. */
   expensiveRegions?: boolean;
   /** The last protected-region scan used a reversible display pairing. */
@@ -314,14 +316,48 @@ function destinationContext(preceding: string, slice: string, cache: IndentCache
   return preceding.slice(scan.boundary);
 }
 
+// A delimiter can matter before the first link arrives. Only pay for a
+// separate parse when a freeze candidate actually needs a table boundary
+// and its protected-region scan skipped destination tokenization.
+export function confirmedTableDivider(
+  end: number,
+  slice: string,
+  preceding: string,
+  projectDisplays: (text: string) => string,
+  state: IndentCache
+) {
+  if (!state.probedTableEnds) {
+    state.probedTableEnds = new Set();
+    scanDestinations(slice, preceding, projectDisplays, state);
+  }
+  return state.probedTableEnds.has(end);
+}
+
 export function destinationRanges(
   slice: string,
   preceding: string,
   projectDisplays: (text: string) => string,
   cache?: IndentCache
 ): Range[] {
+  if (cache) delete cache.probedTableEnds;
   if (!possibleDestination(slice)) return [];
   const state = cache ?? createIndentCache();
+  if (cache && slice.includes('|')) cache.probedTableEnds = new Set();
+  const ranges: Range[] = [];
+  scanDestinations(slice, preceding, projectDisplays, state, ranges);
+  return ranges;
+}
+
+// GFM adds token names beyond micromark's built-in TokenTypeMap.
+const tableDelimiter: string = 'tableDelimiterRow';
+
+function scanDestinations(
+  slice: string,
+  preceding: string,
+  projectDisplays: (text: string) => string,
+  state: IndentCache,
+  ranges?: Range[]
+) {
   const context = destinationContext(preceding, slice, state);
   // Match the block boundaries used for indented code. An unprojected
   // closer can otherwise keep the tokenizer inside a display and hide
@@ -337,12 +373,12 @@ export function destinationRanges(
   const events = parse({ extensions })
     .document()
     .write(preprocess()(source, undefined, true));
-  const ranges: Range[] = [];
   const shift = Number(!midDocument && source.startsWith('\uFEFF')) - context.length;
   const tokens = postprocess(events);
   // Only a root paragraph immediately followed by a final line ending
   // certifies a restart. A list or quote has additional closing events.
   if (
+    ranges &&
     slice.endsWith('\n') &&
     tokens.at(-1)?.[1].type === 'lineEnding' &&
     tokens.at(-3)?.[1].type === 'content' &&
@@ -350,11 +386,12 @@ export function destinationRanges(
   )
     state.probedParagraphEnd = preceding.length + slice.length;
   for (const [action, token] of tokens) {
-    if (action !== 'enter' || !destinations.has(token.type)) continue;
+    if (action !== 'enter') continue;
+    if (token.type === tableDelimiter) state.probedTableEnds?.add(token.end.offset + shift);
+    if (!ranges || !destinations.has(token.type)) continue;
     const end = token.end.offset + shift;
     if (end <= 0) continue;
     const start = Math.max(0, token.start.offset + shift);
     if (/[$\\]/.test(slice.slice(start, end))) ranges.push({ start, end });
   }
-  return ranges;
 }

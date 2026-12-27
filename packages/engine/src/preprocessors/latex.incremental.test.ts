@@ -1215,6 +1215,23 @@ describe('an indented $$ opener bounded by its container: both entry points agre
 });
 
 describe('text the tokenizer can still read in two ways stays out of the frozen prefix', () => {
+  test.each(['\n', '\r\n'])('a lazy list continuation cannot open a table (seed 1518992336, %j)', (nl) => {
+    const pad = ('settled prose with $x^2$ and \\(y\\) inline, nothing open.' + nl).repeat(10);
+    const rows = ['| a |', '| - |', '| $$ |', 'a | b', '- | -', 'c | $$', '| --- | --- |', ''].join(nl);
+    const link = '[l](/u?$a$b) and $y$' + nl;
+    const doc = pad + rows + link + '$20. Note \\textbf{Let $n$ be}' + nl;
+    for (const options of [{ freezeThreshold: 0, backoff: false }, { freezeThreshold: 0 }, {}]) {
+      const stage = createIncrementalLatexPreprocessor(options);
+      for (const source of scheduleSnapshots(doc, [5, 1, 13, 74, 13])) {
+        expect(preprocessAIMDFrame(source, { streaming: true, latexPreprocessor: stage })).toEqual(
+          preprocessAIMDFrame(source, { streaming: true })
+        );
+      }
+    }
+    replay([pad, rows, link, '$$z$$']);
+    replay([pad + rows + link, '$$z$$']);
+  });
+
   test.each(['\n', '\r\n'])('a list marker can look like a table divider (seed 1658388727, %j)', (nl) => {
     // The list interrupts the paragraph. Its lazy continuation opens text
     // math that can swallow the link when a preview or real closer arrives.
