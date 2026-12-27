@@ -19,7 +19,7 @@ Verification counts are historical results reported for the corresponding candid
 
 | Release                                                                          | Act if you                                                    | What to do                                                                                                                        |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [3.13.3](#3133--streaming-math-and-vue-upgrade)                                  | Use Vue                                                       | Upgrade to Vue 3.5.13 or later in the 3.x line and check how slots and custom components update                                   |
+| [3.13.4](#3134--streaming-math-and-vue-upgrade)                                  | Use Vue                                                       | Upgrade to Vue 3.5.13 or later in the 3.x line and check how slots and custom components update                                   |
 | [3.13.0](#3130--progressive-math-while-streaming)                                | Doubled backslashes before chemistry commands                 | Remove the workaround and check your KaTeX macros                                                                                 |
 | [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | Style `.aimd-image-trigger img`                               | Update the selector                                                                                                               |
 | [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | Use Vue or have saved footnote links                          | Check [Vue migration](framework-transition.md#vue-adapter-migration) and [Footnote links](framework-transition.md#footnote-links) |
@@ -35,7 +35,7 @@ Verification counts are historical results reported for the corresponding candid
 
 For older 2.x lines, use the [overview of 1.x and 2.x releases](#find-the-release-line-relevant-to-your-upgrade).
 
-**Unreleased changes** are merged in the repository but are not part of any published version. For example, `@ai-markdown/vue@3.13.2` accepts Vue `^3.5.0`. Starting with 3.13.3, the minimum is Vue 3.5.13. To see what a published version requires, ask the registry:
+**Unreleased changes** are merged in the repository but are not part of any published version. For example, `@ai-markdown/vue@3.13.2` accepts Vue `^3.5.0`. Starting with 3.13.4, the minimum is Vue 3.5.13. To see what a published version requires, ask the registry:
 
 ```sh
 pnpm view @ai-markdown/vue@3.13.2 peerDependencies
@@ -45,9 +45,11 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 No pending changes.
 
-## 3.13.3 — Streaming math and Vue upgrade
+## 3.13.4 — Streaming math and Vue upgrade
 
-### 3.13.3
+### 3.13.4
+
+Upgrade directly from 3.13.2 to 3.13.4. The 3.13.3 release stopped during verification, before any package reached npm.
 
 **Changes for Vue applications.** Vue now follows React's rules for updating finished blocks, so an append no longer converts the whole message when you use a slot or a custom `urlTransform`. Check these when you upgrade:
 
@@ -80,7 +82,7 @@ A formula can now hold math inside a text or chemistry argument, as in `$\text{i
 
 **Packages**
 
-The six main packages share version `3.13.3`. The independent packages move to `@ai-markdown/rehype-katex@1.0.1`, `@ai-markdown/remark-mark-highlight@1.0.8` and `@ai-markdown/code-language-detector@1.1.5`.
+The six main packages share version `3.13.4`. The independent packages move to `@ai-markdown/rehype-katex@1.0.1`, `@ai-markdown/remark-mark-highlight@1.0.8` and `@ai-markdown/code-language-detector@1.1.5`.
 
 ## 3.13.2 — Streaming math and source positions
 

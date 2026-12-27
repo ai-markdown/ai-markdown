@@ -71,6 +71,7 @@ test('only release train tags can shorten the automatic comparison range', (t) =
   git('add', '-A');
   git('commit', '-qm', 'input');
   git('tag', 'v2-temp');
+  git('tag', 'v3.13.3');
   git('tag', 'rehype-katex-v1.0.0');
   git('branch', 'v1.0.0');
   git('commit', '--allow-empty', '-qm', 'docs');

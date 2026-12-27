@@ -165,7 +165,7 @@ pnpm add @ai-markdown/code-language-detector
 
 ## 版本
 
-本指南针对 `3.13.3` 版本系列。该版本之后合并、尚未发布的改动见[未发布](release-highlights.md#unreleased)。
+本指南针对 `3.13.4` 版本系列。该版本之后合并、尚未发布的改动见[未发布](release-highlights.md#unreleased)。
 
 省略版本号时，默认安装 npm 的 `latest` 版本。需要可复现的构建时，请固定版本并保留锁文件。对比已安装的版本与 npm 上的版本：
 
