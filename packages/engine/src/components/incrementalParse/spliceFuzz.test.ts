@@ -28,6 +28,7 @@
 
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
+import { soakParams, soakTimeout } from './soakTelemetry';
 
 import { computeFreezeBoundary, type FreezeScanCheckpoint } from './computeFreezeBoundary';
 import {
@@ -59,7 +60,7 @@ import { soakBeat } from './soakHeartbeat';
 const RUNS = Number(testEnv('FUZZ_RUNS') ?? 300);
 const SEED = Number(testEnv('FUZZ_SEED') ?? 20260717);
 /** ~30-40ms per sample (2 schedules × ~25 frames × oracle+engine) plus slack. */
-const TIMEOUT_MS = Math.max(300_000, RUNS * 300);
+const TIMEOUT_MS = soakTimeout(Math.max(300_000, RUNS * 300));
 
 /** Fallback-frame oracle sample denominator; 1 unless FALLBACK_ORACLE_SAMPLE
  *  is set (the soak passes 20). See the harness header. */
@@ -230,7 +231,7 @@ describe(`splice fuzz arbiter (runs=${RUNS} seed=${SEED} fallbackOracleSample=${
         beat.tick();
         driveSample(fuzz, 'fuzz-benign', totals);
       }),
-      FC_PARAMS
+      soakParams('benign', FC_PARAMS, () => totals)
     );
     beat.finish();
     // Anti-vacuity floor: aggregate engagement across the family. The floor
@@ -261,7 +262,7 @@ describe(`splice fuzz arbiter (runs=${RUNS} seed=${SEED} fallbackOracleSample=${
         beat.tick();
         driveSample(fuzz, 'fuzz-hazard', totals);
       }),
-      FC_PARAMS
+      soakParams('hazard', FC_PARAMS, () => totals)
     );
     beat.finish();
     emitTotals('hazard', totals);
@@ -315,7 +316,7 @@ describe(`splice fuzz arbiter (runs=${RUNS} seed=${SEED} fallbackOracleSample=${
           incremental += withPlugins.incrementalFrames;
         }
       ),
-      { ...FC_PARAMS, numRuns: Math.max(20, Math.floor(RUNS / 4)) }
+      soakParams('cross-chunk', { ...FC_PARAMS, numRuns: Math.max(20, Math.floor(RUNS / 4)) }, () => ({ incremental }))
     );
     beat.finish();
     expect(incremental).toBeGreaterThan(0);

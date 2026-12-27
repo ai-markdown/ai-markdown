@@ -148,7 +148,7 @@ pnpm add @ai-markdown/code-language-detector
 
 ## Versions
 
-This guide targets the `3.13.2` package train. It also describes merged changes that are not on npm yet. They are listed under [Unreleased](release-highlights.md#unreleased).
+This guide targets the `3.13.3` package train. See [Unreleased](release-highlights.md#unreleased) for any changes merged after that version.
 
 An unversioned install uses npm's `latest` tag. For reproducible builds, pin exact versions and keep the lockfile. Compare your installation with npm:
 

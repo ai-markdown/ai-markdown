@@ -21,6 +21,7 @@
 
 | 版本                                                                             | 适用情况                                    | 操作                                                                                                               |
 | -------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [3.13.3](#3133--streaming-math-and-vue-upgrade)                                  | 使用 Vue                                    | 升级到 Vue 3.5.13 或更高的 3.x 版本，检查插槽和自定义组件的更新方式                                                |
 | [3.13.0](#3130--progressive-math-while-streaming)                                | 曾在化学公式命令前写双反斜杠                | 移除这种写法，并检查 KaTeX 宏                                                                                      |
 | [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | 为 `.aimd-image-trigger img` 写过样式       | 更新选择器                                                                                                         |
 | [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | 使用 Vue，或保存过脚注链接                  | 检查 [Vue 迁移](framework-transition.md#vue-adapter-migration)和[脚注链接](framework-transition.md#footnote-links) |
@@ -36,7 +37,7 @@
 
 更早的 2.x 版本见 [1.x 和 2.x 版本概览](#find-the-release-line-relevant-to-your-upgrade)。
 
-**尚未发布的变化**已经合并到仓库，但不包含在任何已发布的版本中。例如，`@ai-markdown/vue@3.13.2` 接受 Vue `^3.5.0`。如果某条尚未发布的记录提高了这个最低版本，已安装的 3.13.2 不受影响，但升级到包含该记录的版本时需要满足新要求。要查看某个已发布版本的要求，可以查询 npm：
+**尚未发布的变化**已经合并到仓库，但不包含在任何已发布的版本中。例如，`@ai-markdown/vue@3.13.2` 接受 Vue `^3.5.0`。从 3.13.3 起，最低版本提高到 Vue 3.5.13。要查看某个已发布版本的要求，可以查询 npm：
 
 ```sh
 pnpm view @ai-markdown/vue@3.13.2 peerDependencies
@@ -45,6 +46,14 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 <span id="unreleased"></span>
 
 ## 尚未发布
+
+暂无其他待发布的改动。
+
+<span id="3133--streaming-math-and-vue-upgrade"></span>
+
+## 3.13.3 — 流式公式与 Vue 升级
+
+### 3.13.3
 
 **Vue 应用需要留意的变化**　Vue 更新已完成块的规则现在与 React 一致。使用插槽或自定义 `urlTransform` 时，追加内容不再重新转换整条消息。升级时请检查以下几点：
 
@@ -62,6 +71,22 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 **流式光标**　React 和 Vue 现在按同一套规则查找文字末尾。在 React 中，用组件把脚注区渲染成 `section` 以外的元素时，光标不再消失。在 Vue 中，如果组件使用其他窗口的 `document` 写入文字，光标也能跟随。
 
 **Core**　新增导出 `detectAnchorTextNode`、`reuseBlocks`、`createBlockCache`、`displayPlan` 和 `scopedFormalTree`，供[适配器作者](building-an-adapter.md)使用。
+
+**Engine**　插件作者可以直接从 `@ai-markdown/engine` 导入 `visitTree`、`SKIP` 和 `EXIT` 来遍历语法树。
+
+文本命令和化学命令的参数中现在可以再写公式，例如 `$\text{if $x > 0$}$` 和 `$\ce{A ->[$k$] B}$`。此前的版本会将内层的美元符与外层配对，导致整个公式无法正常显示。现在，完整消息和流式预览都能渲染这类公式。
+
+**其他修复**
+
+- 竖线后的上下标，例如 `$\left|x\right|^2$`，现在会附着在竖线上，并按竖线的高度排版。
+- 服务端渲染时，含有 `‼` 的公式恢复正常显示。
+- 使用 `createRemendPreprocessor` 时，未完成的图片即使地址里含有成对的括号，也会一直显示加载占位，不再短暂显示原文。
+
+**流式渲染**　修复了列表、表格和标题附近的公式边界判断。原始 HTML 改变节点位置时，预览不再重复显示公式。脚注定义中未完成的公式也不会覆盖正文里已经渲染的公式。
+
+**包版本**
+
+六个主包统一升级到 `3.13.3`。`@ai-markdown/rehype-katex` 升级到 `1.0.1`，`@ai-markdown/remark-mark-highlight` 升级到 `1.0.8`，`@ai-markdown/code-language-detector` 升级到 `1.1.5`。
 
 <span id="3132--streaming-math-and-source-positions"></span>
 

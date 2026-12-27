@@ -83,6 +83,19 @@ describe('splice equivalence — corpora × plugin catalog', () => {
 // mechanism notes.
 
 describe('splice equivalence — fuzz-found regressions', () => {
+  // State sessions, seed 390495917. The opener belongs to the quote. The
+  // stray closer outside it disappears, leaving a real newline after "body".
+  test.each(['', 'a'])('dropped HTML closer after a raw literal, initial tail %j', (tail) => {
+    const prefix = '><details>\n<summary>t</summary>\nbody\n</details>\n\n';
+    // Start either before the separator exists or after it has already
+    // merged into the text. Check the next boundary as well as this one.
+    const frames = [tail, 'ab', 'abc\n\nnext', 'abc\n\nnext line'].map((suffix) => prefix + suffix);
+    for (const config of CATALOG) {
+      const stats = assertStreamEquivalence('dropped closer after literal', frames, config);
+      if (config === CATALOG[0]) expect(stats.incrementalFrames).toBe(frames.length - 1);
+    }
+  });
+
   test.each([
     '<div>\n\n</div>',
     '<div>\n\n<!-- comment -->\n\n</div>',

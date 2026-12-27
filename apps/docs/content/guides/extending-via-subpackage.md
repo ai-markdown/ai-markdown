@@ -449,7 +449,7 @@ Re-export the typography and extra-styles components so consumers can wrap or co
 // packages/your-integration/package.json
 {
   "peerDependencies": {
-    "@ai-markdown/react": "^3.13.2",
+    "@ai-markdown/react": "^3.13.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "your-design-system": "^1.0.0",

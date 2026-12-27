@@ -22,6 +22,7 @@
 
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
+import { soakParams, soakTimeout } from './soakTelemetry';
 import isEqual from 'lodash-es/isEqual';
 
 import { attributeHastChildren } from './attributeHastChildren';
@@ -34,7 +35,7 @@ import { soakBeat } from './soakHeartbeat';
 
 const RUNS = Number(testEnv('FUZZ_RUNS') ?? 80);
 const SEED = Number(testEnv('FUZZ_SEED') ?? 20260717);
-const TIMEOUT_MS = Math.max(300_000, RUNS * 600);
+const TIMEOUT_MS = soakTimeout(Math.max(300_000, RUNS * 600));
 
 /** Hazard-class futures, including RAW GLUE (no leading newline) so the
  *  append lands mid-line — the regime the trailing-partial-line rules are
@@ -133,7 +134,7 @@ describe(`boundary direction battery (runs=${RUNS} seed=${SEED}, futures=${FUTUR
           }
         }
       }),
-      { numRuns: RUNS, seed: SEED }
+      soakParams('futures', { numRuns: RUNS, seed: SEED }, () => ({ boundaries, compared, futures: FUTURES.length }))
     );
     beat.finish();
     (process as unknown as { stdout?: { write(text: string): void } }).stdout?.write(

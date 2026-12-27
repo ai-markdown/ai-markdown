@@ -70,6 +70,17 @@ jobs:
       - name: Report soak requirement
         id: impact
         run: pnpm check:soak-impact
+      - name: Verify soak decision for this checkout
+        id: scope
+        env:
+          CANDIDATE: ${{ steps.impact.outputs.head }}
+          REQUIRED: ${{ steps.impact.outputs.required }}
+          SMOKE: ${{ steps.impact.outputs.smoke_required }}
+        run: |
+          test "$CANDIDATE" = "$(git rev-parse --verify HEAD)"
+          for value in "$REQUIRED" "$SMOKE"; do
+            [[ "$value" = true || "$value" = false ]] || exit 1
+          done
       - name: Build the packages the legs load
         if: steps.impact.outputs.smoke_required == 'true'
         run: pnpm --filter '@ai-markdown/react...' --filter '@ai-markdown/vue...' build
@@ -81,7 +92,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ci-soak-smoke
-          path: .soak-logs/toolchain-smoke-*/
+          path: .soak-smoke/
+          if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
 

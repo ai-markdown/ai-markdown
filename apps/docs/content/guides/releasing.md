@@ -28,9 +28,9 @@ Review the complete diff, including peer ranges, lockfile and current documentat
 
 1. Run `pnpm preflight` on the final source. It covers builds, lint, formatting, declarations, unit and control tests, tarballs, consumer integration, Storybook and browser/lifetime checks.
 2. Require CI to pass, including the packed consumer Node matrix and core contract job. CI and release verification run `pnpm check:soak-coverage` and, when required, `pnpm test:soak-smoke`.
-3. Run `pnpm check:soak-impact --release-tag "$RELEASE_TAG"`. Independent tags skip the full campaign and its approval but retain any required smoke checks. For a train requiring [soak](soak-coverage.md), run every leg of the reported suites with at least 14 shards each and validate the evidence with `pnpm check:release-soak --evidence .soak-logs/<run-id>`.
+3. Run `pnpm check:soak-impact --release-tag "$RELEASE_TAG"`. For a train that requires [soak](soak-coverage.md), preview the affected suites with `pnpm soak plan` and start `pnpm soak run`. Check the candidate with `pnpm check:release-soak --tag "$RELEASE_TAG"`. Independent tags skip the full campaign and its approval, retaining required smoke checks.
 4. For a train, run `pnpm check:reused-versions` against the committed `HEAD`. An independent package needs a new version if anything besides its top-level `README.md` or `devDependencies` changed since publication. Preflight checks unpublished trains, and the workflow checks the independent packages covered by the tag before uploading.
-5. Tag the verified commit and push the tag. The workflow requires automated verification and, when indicated, human `soak-approval` review. Retain the reviewed evidence.
+5. Tag the verified commit and push the tag. The workflow requires automated verification and, when indicated, human `soak-approval` review. Before approval repeat the local check with `--check CHECK_ID`. For manual recovery include `--workflow-sha SHA` with the actual workflow commit. Keep the reviewed evidence and the check ID.
 6. Use trusted publishing for existing packages. The npm channels for stable, beta and RC releases are `latest`, `beta` and `rc` respectively. A train tag publishes new independent versions first, each on its own channel.
 7. Require post-publication registry and consumer verification. The workflow archives its report before creating the GitHub release. The read-only verification workflow can check an existing release again.
 
@@ -48,7 +48,7 @@ Commit (full SHA):
 Packages and versions published by this tag:
 Preflight: date, Node version, result
 CI run URL:
-Soak: suites and legs required by check:soak-impact, run IDs, tested commit, result
+Soak: required suites, run IDs, tested commits, check ID, history snapshot, result
 Applications tried: framework versions, SSR/hydration, streaming, result
 Known problems and accepted exceptions, with the person who accepted them:
 Decision: release, or replace with a new candidate

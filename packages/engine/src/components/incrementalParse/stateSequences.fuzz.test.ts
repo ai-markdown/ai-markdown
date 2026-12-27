@@ -31,6 +31,7 @@
 
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
+import { soakParams, soakTimeout } from './soakTelemetry';
 import isEqual from 'lodash-es/isEqual';
 
 import { preprocessAIMDFrame } from '../../preprocessors';
@@ -54,7 +55,7 @@ const RUNS = Number(testEnv('FUZZ_RUNS') ?? 60);
 const SEED = Number(testEnv('FUZZ_SEED') ?? 20261223);
 /** About 0.3 s per parse session on an idle machine, plus slack for a
  *  saturated one. */
-const TIMEOUT_MS = Math.max(300_000, RUNS * 2_000);
+const TIMEOUT_MS = soakTimeout(Math.max(300_000, RUNS * 2_000));
 const FC_PARAMS = { numRuns: RUNS, seed: SEED } as const;
 
 const emit = (line: string): void => {
@@ -358,7 +359,7 @@ describe(`state sequences (runs=${RUNS} seed=${SEED})`, () => {
           driveSession(first, startConfig, steps, reached);
         }
       ),
-      FC_PARAMS
+      soakParams('sessions', FC_PARAMS, () => reached)
     );
     beat.finish();
     emit(`[state] sessions=${RUNS} ${JSON.stringify(reached)}\n`);
@@ -416,7 +417,7 @@ describe(`state sequences (runs=${RUNS} seed=${SEED})`, () => {
           if (freezes > 0) frozeAgain += 1;
         }
       }),
-      FC_PARAMS
+      soakParams('replacements', FC_PARAMS, () => ({ frames, replacedAfterFreeze, frozeAgain }))
     );
     beat.finish();
     emit(

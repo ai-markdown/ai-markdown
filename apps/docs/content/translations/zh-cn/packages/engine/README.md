@@ -291,6 +291,8 @@ rehype 清洗在流水线中进行，其余工作由渲染器完成：
 
 ## 开发
 
+在仓库根目录执行 `pnpm --filter @ai-markdown/engine fuzz:splice` 可单独检查增量拼接。执行 `pnpm soak plan` 可预览发布所需的验证范围。引擎、core 和两个适配器的验证方法见 [soak 测试指南](https://ai-markdown.github.io/docs/guides/soak-coverage/)。
+
 参见[开发命令](https://ai-markdown.github.io/docs/guides/development-commands/)。
 
 <span id="license"></span>

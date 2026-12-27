@@ -25,6 +25,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import fc from 'fast-check';
+import { soakParams, soakTimeout } from '../../engine/src/components/incrementalParse/soakTelemetry';
 import type { Element, Root as HastRoot, RootContent } from 'hast';
 import type { Nodes as MdastNodes, Root as MdastRoot } from 'mdast';
 import {
@@ -90,7 +91,7 @@ import {
 
 const RUNS = Number(process.env.FUZZ_RUNS ?? 40);
 const SEED = Number(process.env.FUZZ_SEED ?? 20261223);
-const TIMEOUT_MS = Math.max(300_000, RUNS * 10_000);
+const TIMEOUT_MS = soakTimeout(Math.max(300_000, RUNS * 10_000));
 
 const ENGINE_PLUGINS = { highlight, definitionList, removeComments, smartypants, pangu };
 const PROVENANCE = 'sessions';
@@ -689,8 +690,9 @@ const NOTE_MARK = /<sup \{\}><a [^>]*"dataFootnoteRef"[^>]*>[^<]*<\/a><\/sup>|<f
  * its footnotes and the white space between blocks. */
 const outline = (tree: HastRoot): string => tidy(untidy(tree));
 
-function untidy(tree: HastRoot): string {
+function untidy(tree: HastRoot, fallback?: { formula: Element; literal: string }): string {
   const print = (node: HastRoot | RootContent, inPre: boolean): string => {
+    if (fallback && node === fallback.formula) return print({ type: 'text', value: fallback.literal }, inPre);
     if (node.type === 'text') {
       if (inPre) return node.value.replaceAll(' ', '␠').replaceAll('\n', '␊');
       return /^\s*\n\s*$/.test(node.value) ? '' : node.value;
@@ -729,12 +731,21 @@ function withLiteral({ mdast, hast }: PipelineTrees, text: string, tail: MathPre
   };
   // Without a marker the tail only settles which dollars are prices.
   if (tail.marker) visit(mdast);
-  const page = untidy(hast);
-  const end = page.lastIndexOf('\0');
-  if (literal === undefined || end === -1) return [tidy(page)];
-  const start = page.lastIndexOf('\0', end - 1);
-  const protectedPage = tidy(page.slice(0, start) + literal + page.slice(end + 1));
-  return open.length ? [protectedPage, tidy(page)] : [protectedPage];
+  // Substitute before printing. A literal inherits the enclosing pre's
+  // whitespace rules even when raw HTML moved the formula into that block.
+  function lastFormula(node: HastRoot | Element): Element | undefined {
+    for (let i = node.children.length - 1; i >= 0; --i) {
+      const child = node.children[i];
+      if (child.type !== 'element' || isFooter(child)) continue;
+      const found = isFormula(child) ? child : lastFormula(child);
+      if (found) return found;
+    }
+  }
+  if (literal === undefined) return [outline(hast)];
+  const formula = lastFormula(hast);
+  if (!formula) return [outline(hast)];
+  const protectedPage = tidy(untidy(hast, { formula, literal }));
+  return open.length ? [protectedPage, outline(hast)] : [protectedPage];
 }
 
 /** Checks what a chunk shows while a formula is open: the page as it would be
@@ -1004,7 +1015,7 @@ describe(`whole sessions (runs=${RUNS} seed=${SEED})`, () => {
         expect(page.registries.size, 'registries left without chunks').toBe(0);
         reached.emptied += documents;
       }),
-      { numRuns: RUNS, seed: SEED }
+      soakParams('sessions', { numRuns: RUNS, seed: SEED }, () => reached)
     );
     beat.finish();
     process.stdout.write(`[sessions] runs=${RUNS} ${JSON.stringify(reached)}\n`);

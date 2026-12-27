@@ -1,0 +1,74 @@
+{
+  "name": "probe",
+  "requiredLegs": [
+    "fuzz",
+    "dir",
+    "scanner",
+    "census",
+    "oracle",
+    "latex",
+    "math-preview",
+    "state",
+    "core",
+    "react",
+    "vue"
+  ],
+  "parameters": {
+    "fuzz1": {
+      "equals": 300
+    },
+    "fuzz2": {
+      "equals": 300
+    },
+    "fuzz3": {
+      "equals": 100
+    },
+    "fuzz4": {
+      "equals": 400
+    },
+    "fuzz5": {
+      "equals": 200
+    },
+    "fuzz6": {
+      "equals": 60
+    },
+    "fuzz7": {
+      "equals": 40
+    },
+    "fuzz8": {
+      "equals": 15
+    },
+    "fuzz9": {
+      "equals": 15
+    },
+    "oracle": {
+      "equals": 40
+    },
+    "censusK": {
+      "equals": 2
+    },
+    "censusStride": {
+      "equals": 1
+    },
+    "censusNameK": {
+      "equals": 2
+    },
+    "censusNameStride": {
+      "equals": 1
+    },
+    "censusConfigMode": {
+      "equals": "cross"
+    },
+    "fallbackOracleSample": {
+      "equals": 20
+    },
+    "references": {
+      "equals": "optimistic"
+    },
+    "fuzz4Short": {
+      "equals": 400
+    }
+  },
+  "requireFresh": false,
+  "requireCleanTree": false
+}

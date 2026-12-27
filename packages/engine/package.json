@@ -1,6 +1,6 @@
 {
   "name": "@ai-markdown/engine",
-  "version": "3.13.2",
+  "version": "3.13.3",
   "description": "Framework-independent Markdown parsing, incremental transforms, preprocessing and document registries for ai-markdown.",
   "publishConfig": {
     "access": "public"
@@ -93,9 +93,6 @@
     "test": "vitest --run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "fuzz:splice": "vitest --run src/components/incrementalParse/spliceFuzz.test.ts",
-    "soak": "../../scripts/soak/soak.sh",
-    "soak:watch": "../../scripts/soak/soak-watch.sh",
-    "soak:aggregate": "node ../../scripts/soak/soak-aggregate.mjs",
     "soak:coverage": "node ../../scripts/soak/assert-coverage-map.mjs"
   },
   "peerDependencies": {

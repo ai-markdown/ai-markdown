@@ -3,7 +3,7 @@ import { URL } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { classify, dependencyGraph, forRelease, legModules, releaseCampaigns } from './impact.mjs';
+import { classify, dependencyGraph, forRelease, legModules } from './impact.mjs';
 import { LEGS, SUITES, TASK_FILES, legSuite } from './soak-contract.mjs';
 import ts from 'typescript';
 import { parse } from 'yaml';
@@ -45,6 +45,13 @@ test('documentation, version and type-only changes do not require soak, and no a
     ),
     false
   );
+});
+test('root build and install commands affect all packages, runtime and CLI changes require smoke', () => {
+  for (const script of ['build', 'preinstall', 'postbuild', 'install', 'prebuild', 'postinstall'])
+    assert.deepEqual(assess('package.json', '{}', JSON.stringify({ scripts: { [script]: 'changed' } })).suites, SUITES);
+  for (const script of ['soak', 'test:soak-smoke'])
+    assert.equal(level(assess('package.json', '{}', JSON.stringify({ scripts: { [script]: 'changed' } }))), 'smoke');
+  assert.equal(level(assess('.nvmrc', '24.11.0', '24.22.3')), 'smoke');
 });
 test('algorithm, plugin, build and verification changes require soak', () => {
   for (const p of [
@@ -432,33 +439,6 @@ test('publication fails closed for failed checks, missing impact, rejected or ca
   }
 });
 
-test('release evidence counts per suite', () => {
-  const same = { suites: [], reasons: [] };
-  const reactFixed = { suites: ['react'], reasons: ['react changed'] };
-  const run = (directory, commit, legs, followup = same) => ({ directory, commit, legs, followup });
-  assert.deepEqual(releaseCampaigns(SUITES, [run('all', 'a', LEGS)]), [{ directories: ['all'], legs: [...LEGS] }]);
-  // A campaign, then a fix in React and the react leg on it.
-  const campaign = run('all', 'a', LEGS, reactFixed);
-  assert.deepEqual(releaseCampaigns(SUITES, [campaign, run('react', 'b', ['react'])]), [
-    { directories: ['all'], legs: LEGS.filter((leg) => leg !== 'react') },
-    { directories: ['react'], legs: ['react'] },
-  ]);
-  assert.throws(() => releaseCampaigns(SUITES, [campaign]), /Missing legs: react\. .*react changed/);
-  // A change to the parser leaves nothing of it.
-  const parser = { suites: SUITES, reasons: ['parser changed'] };
-  assert.throws(
-    () => releaseCampaigns(['react'], [run('all', 'a', LEGS, parser)]),
-    /Missing legs: react\. .*parser changed/
-  );
-  // A release that changes one adapter needs only its leg, split runs add up.
-  assert.equal(releaseCampaigns(['vue'], [run('vue', 'a', ['vue'])]).length, 1);
-  assert.throws(() => releaseCampaigns(SUITES, [run('vue', 'a', ['vue'])]), /Missing legs: fuzz/);
-  const rest = LEGS.filter((leg) => leg !== 'vue');
-  assert.deepEqual(releaseCampaigns(SUITES, [run('one', 'a', ['vue']), run('two', 'a', rest)]), [
-    { directories: ['one', 'two'], legs: ['vue', ...rest] },
-  ]);
-});
-
 test('Git evidence ranges allow adapter follow-ups but invalidate engine changes', async () => {
   const { mkdtempSync, writeFileSync, mkdirSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -550,7 +530,7 @@ test('policy/control tests use CI, execution tools use smoke, sampling contracts
     'impact.test.mjs',
     'soak-control.test.mjs',
     'check-release.mjs',
-    'soak-watch.sh',
+    'eligibility.mjs',
     'optimization-evidence.mjs',
     'coverage-map.json',
     'README.md',
@@ -558,14 +538,14 @@ test('policy/control tests use CI, execution tools use smoke, sampling contracts
     assert.equal(level(assess(`scripts/soak/${file}`, 'const a=1;', 'const a=2;')), 'none', file);
   for (const file of [
     'smoke.mjs',
-    'soak-runner.mjs',
-    'soak-metadata.mjs',
-    'soak-aggregate.mjs',
+    'controller.mjs',
+    'ledger.mjs',
+    'evidence.mjs',
     'task-setup.mjs',
     'profiles/smoke.json',
   ])
     assert.equal(level(assess(`scripts/soak/${file}`, 'const a=1;', 'const a=2;')), 'smoke', file);
-  for (const file of ['soak.sh', 'soak-contract.mjs', 'profiles/release.json', 'unknown-new-runner.mjs'])
+  for (const file of ['coverage.mjs', 'soak-contract.mjs', 'profiles/release.json', 'unknown-new-runner.mjs'])
     assert.equal(level(assess(`scripts/soak/${file}`, 'const a=1;', 'const a=2;')), 'full', file);
 });
 
@@ -575,7 +555,7 @@ test('only executable leg and shared task contract changes require both smoke an
     ...entries,
     'scripts/soak/test-inventory.json',
     'scripts/soak/soak-contract.mjs',
-    'scripts/soak/soak.sh',
+    'scripts/soak/coverage.mjs',
   ]) {
     const impact = assess(file, 'const a = 1;', 'const a = 2;');
     assert.equal(impact.required, true, file);
@@ -856,7 +836,11 @@ test('CI and release both enforce requested smoke, and policy commands cannot si
       file === 'release.yml' ? 'pnpm check:soak-impact --release-tag "$RELEASE_TAG"' : 'pnpm check:soak-impact';
     assert.equal(steps.find((step) => step.id === stepId).run, command);
     const smoke = steps.find((step) => step.run === 'pnpm test:soak-smoke');
-    assert.equal(smoke.if, `steps.${stepId}.outputs.smoke_required == 'true'`);
+    assert.equal(
+      smoke.if,
+      `steps.${stepId}.outputs.smoke_required == 'true'` +
+        (file === 'release.yml' ? " || steps.tag_soak.outputs.smoke_required == 'true'" : '')
+    );
     assert(!smoke['continue-on-error']);
     assert.equal(steps.find((step) => step.uses === 'actions/upload-artifact@v7').with['include-hidden-files'], true);
     const build = steps.findIndex((step) =>

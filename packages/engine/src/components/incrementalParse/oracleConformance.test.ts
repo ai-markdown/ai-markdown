@@ -31,7 +31,7 @@
  * The engine probe, the (M) span oracle and the pinned-corpus sweep run
  * unconditionally and are unaffected by any of this.
  *
- * The self-test group is the harness-validation half of §2.3: an oracle
+ * The self-test group is the harness-validation half of `2.3: an oracle
  * that has only ever reported zero has not been tested, so the known
  * diverging shapes (formElement, doctype erasure, def-list back-claim,
  * lazy continuation, orphan-footnote retarget) are asserted to FIRE, on
@@ -48,6 +48,7 @@
 
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
+import { inputDigest, recordCoverage, recordFailure, replayAt, soakTimeout } from './soakTelemetry';
 
 import { CATALOG, buildAdvanceOptions } from './testPluginCatalog';
 import { computeFreezeBoundary } from './computeFreezeBoundary';
@@ -69,7 +70,7 @@ import { soakBeat } from './soakHeartbeat';
 
 describe('oracle self-tests (must fire / must stay quiet)', () => {
   test('the formElement counterexample fires at both identity layers', () => {
-    // Design §2.1's fifth condition: the prefix leaves parse5's
+    // Design `2.1's fifth condition: the prefix leaves parse5's
     // formElement pointer non-null (implicitly closed form), so a tail
     // <form> is ignored in the full parse but real in the split parse.
     // Every enumerated (P) condition is clean here — only the identity
@@ -420,8 +421,19 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
     // server lower bound. A timeout here marks a FINISHED sweep failed, so
     // generous is the correct direction; real hangs still die within the
     // frame budget.
-    test(`${name} × ${runs}`, { timeout: Math.max(60_000, runs * 300) }, () => {
-      const docs = fc.sample(arb, { seed: seed + seedOffset, numRuns: runs });
+    test(`${name} × ${runs}`, { timeout: soakTimeout(Math.max(60_000, runs * 300)) }, () => {
+      const sampling = {
+        seed: seed + seedOffset,
+        numRuns: runs,
+        randomType: 'xorshift128plus' as const,
+        unbiased: false,
+        path: '',
+        examples: [],
+        skipEqualValues: false,
+        ignoreEqualValues: false,
+      };
+      const docs = fc.sample(arb, sampling);
+      const inputs = inputDigest();
       const stats: OracleSweepStats = {
         probesRun: 0,
         spliceableProbes: 0,
@@ -444,11 +456,21 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
       // that caused it instead of against the number alone.
       const blindByMarker = new Map<string, number>();
       const blindExamples: string[] = [];
-      docs.forEach((d, i) => {
+      docs.forEach((generated, i) => {
+        const replay = replayAt(name, i);
+        const d = replay ? (replay.sample as FuzzDoc) : generated;
+        inputs.append(d);
         beat.tick();
         const config = CATALOG[d.configIndex % CATALOG.length];
         const blindBefore = stats.fullyBlindDocs;
-        const findings = oracleCheckDoc(d.doc, config, stats, 0, ORACLE_OPTS);
+        let findings: ReturnType<typeof oracleCheckDoc>;
+        try {
+          findings = oracleCheckDoc(d.doc, config, stats, 0, ORACLE_OPTS);
+        } catch (error) {
+          recordFailure(name, String(error), { seed: seed + seedOffset, index: i, sample: d, config: config.label });
+          replay?.record(false);
+          throw error;
+        }
         if (stats.fullyBlindDocs > blindBefore) {
           for (const [marker, re] of Object.entries(COVERAGE_MARKERS)) {
             if (re.test(d.doc)) blindByMarker.set(marker, (blindByMarker.get(marker) ?? 0) + 1);
@@ -470,15 +492,48 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         }
         const defects = findings.filter((f) => f.severity === 'defect');
         if (defects.length > 0) {
+          if (!failures.length)
+            recordFailure(name, formatFindings(defects), {
+              seed: seed + seedOffset,
+              index: i,
+              sample: d,
+              config: config.label,
+            });
           failures.push(
             `#${i} [${config.label}] doc=${JSON.stringify(d.doc).slice(0, 200)} ${formatFindings(defects).slice(0, 600)}`
           );
         }
-        for (const u of snapshotFirings(findings)) {
+        const firings = snapshotFirings(findings);
+        for (const u of firings) {
+          if (!snapFirings.length)
+            recordFailure(name, u, { seed: seed + seedOffset, index: i, sample: d, config: config.label });
           snapFirings.push(`#${i} [${config.label}] doc=${JSON.stringify(d.doc).slice(0, 200)} ${u}`);
         }
+        replay?.record(defects.length === 0 && firings.length === 0);
       });
       beat.finish();
+      recordCoverage({
+        group: name,
+        seed: sampling.seed,
+        randomType: sampling.randomType,
+        unbiased: sampling.unbiased,
+        start: 0,
+        numRuns: docs.length,
+        ...inputs.finish(),
+        fastCheck: fc.__version,
+        numSkips: 0,
+        interrupted: false,
+        failed: failures.length > 0 || snapFirings.length > 0,
+        metrics: {
+          ...stats,
+          definitionChangingProbes: stats.definitionChangingProbes ?? 0,
+          infoFindings: [...infoBuckets.values()].reduce((a, b) => a + b, 0),
+          spliceFloorBase: spliceFloorBase(stats),
+          defects: failures.length,
+          snapshotFirings: snapFirings.length,
+        },
+      });
+      expect(docs.length).toBe(runs);
       const buckets = [...infoBuckets.entries()].sort((a, b) => b[1] - a[1]);
       // Real stream, not `console.log`: this readout only ever speaks on a
       // PASSING run, which is exactly the output vitest 4 drops here (see the
@@ -587,7 +642,7 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         // Re-measured with the misaligned-block and inline families, over three
         // 4000-run sweeps: benign 0.92-1.30%, hazard 5.76-7.64%. The threshold
         // stays. Hazard documents per sweep fell to 965-1042, half of them
-        // under the guard, so the soak runs 5000.
+        // under the guard, so the release profile runs 20,000.
         //
         // THE SAMPLE GUARD IS NOT OPTIONAL, and this floor shipped without
         // it for one commit. `ORACLE_RUNS` scales the corpus, and fast-check
@@ -628,7 +683,7 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         // Read `blindDocs=N/M` from each sweep's readout — one line per
         // family per shard, 24 readings — and take the spread. Use a FRESH
         // seed base above every one already used (20400400-411 and
-        // 20400700-711 are spent), for the reason `soak.sh` insists on
+        // 20400700-711 are spent), for the reason `pnpm soak run` insists on
         // one. No reporter flag is needed: the readout goes through
         // `emit`/`process.stdout.write`, not `console.log`.
         //

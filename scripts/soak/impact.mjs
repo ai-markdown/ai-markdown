@@ -1,5 +1,6 @@
 /* global process, console */
 import { execFileSync } from 'node:child_process';
+import { TextDecoder } from 'node:util';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -44,26 +45,54 @@ const TOOL_ROOTS = ['vitest', 'yaml'];
 const BUILD_ROOTS = ['typescript', 'tsdown'];
 const CONTROL_FILES = new Set([
   'scripts/soak/impact.mjs',
+  'scripts/soak/eligibility.mjs',
   'scripts/soak/check-release.mjs',
+  'scripts/soak/review.mjs',
+  'scripts/soak/display.mjs',
   'scripts/soak/assert-coverage-map.mjs',
   'scripts/soak/coverage-map.json',
-  'scripts/soak/soak-watch.sh',
+  'scripts/soak/coverage-census-faults.mjs',
+  'scripts/soak/compare.mjs',
+  'scripts/soak/backup.mjs',
   'scripts/soak/gate-evidence.sh',
   'scripts/soak/optimization-evidence.mjs',
 ]);
 const SMOKE_FILES = new Set([
-  'scripts/soak/smoke.mjs',
-  'scripts/soak/soak-runner.mjs',
-  'scripts/soak/soak-metadata.mjs',
-  'scripts/soak/soak-aggregate.mjs',
+  ...[
+    'smoke',
+    'controller',
+    'cli',
+    'ledger',
+    'scheduler',
+    'resources',
+    'build',
+    'prepare',
+    'runtime',
+    'supervisor',
+    'transport',
+    'worker',
+    'worker-launch',
+    'worker-state',
+    'worker-remote',
+    'worker-attempt',
+    'worker-heartbeat',
+    'reporter',
+    'evidence',
+    'planning',
+    'pool',
+    'replay',
+    'daemon',
+    'seeds',
+  ].map((name) => `scripts/soak/${name}.mjs`),
+  'scripts/soak/profiles/probe.json',
   'scripts/soak/task-setup.mjs',
   'scripts/soak/profiles/smoke.json',
 ]);
 // The bounded smoke also validates real collection and parameter wiring
 // for these contracts. The full release campaign remains mandatory.
 const TASK_CONTRACT_FILES = new Set([
-  'scripts/soak/soak.sh',
   'scripts/soak/soak-contract.mjs',
+  'scripts/soak/coverage.mjs',
   'scripts/soak/test-inventory.json',
 ]);
 const DEPENDENCY_FIELDS = [
@@ -188,7 +217,7 @@ function runtimeSpecifiers(file, text) {
 export function legModules(read, suite = 'engine') {
   // A path in the Vitest config can load package code too.
   const config = `packages/${suite}/vitest.config.ts`;
-  const paths = executable(read(config), config).matchAll(/['"`]((?:\.{1,2}\/|src\/(?!\*\*))[^'"`]*)/g);
+  const paths = executable(read(config) ?? '', config).matchAll(/['"`]((?:\.{1,2}\/|src\/(?!\*\*))[^'"`]*)/g);
   for (const [, file] of paths) if (path.posix.join(path.posix.dirname(config), file) !== TASK_SETUP) return null;
   const declared = new Map();
   const declares = (importer, name) => {
@@ -536,7 +565,7 @@ export function classify(paths, before, after) {
   for (const file of paths) {
     const a = before(file),
       b = after(file);
-    if (a === b) continue;
+    if (a === b || (/^(?:packages|tests)\//.test(file) && /\.d\.[cm]?ts$/i.test(file))) continue;
     if (file === 'pnpm-lock.yaml') {
       try {
         if (canonical(graph(before, 'full')) !== canonical(graph(after, 'full')))
@@ -580,12 +609,19 @@ export function classify(paths, before, after) {
         reasons.push(`${file}: patch impact could not be resolved`);
       }
     } else if (file === 'package.json') {
+      const build = (text) =>
+        canonical(
+          Object.entries(JSON.parse(text || '{}').scripts ?? {})
+            .filter(([name]) => /^(prebuild|build|postbuild|preinstall|install|postinstall)$/.test(name))
+            .sort(([x], [y]) => x.localeCompare(y))
+        );
+      if (build(a) !== build(b)) reasons.push(file + ': root installation or build changed');
       const inputs = (text) => {
         const manifest = JSON.parse(text || '{}');
         return canonical({
           packageManager: manifest.packageManager,
           scripts: Object.fromEntries(
-            Object.entries(manifest.scripts ?? {}).filter(([name]) => name === 'test:soak-smoke')
+            Object.entries(manifest.scripts ?? {}).filter(([name]) => name === 'test:soak-smoke' || name === 'soak')
           ),
         });
       };
@@ -677,6 +713,8 @@ export function classify(paths, before, after) {
       (SMOKE_FILES.has(file) ? smokeReasons : reasons).push(
         `${file}: soak ${SMOKE_FILES.has(file) ? 'execution/evidence tooling' : 'sampling or verification contract'} changed`
       );
+    } else if (file === '.nvmrc') {
+      smokeReasons.push(file + ': Node runtime changed');
     } else if (file === 'tsconfig.base.json') {
       reasons.push(`${file}: shared compiler configuration changed`);
     } else if (before('pnpm-lock.yaml') || after('pnpm-lock.yaml')) {
@@ -704,59 +742,91 @@ export function classify(paths, before, after) {
   }
   return decision(reasons.list, smokeReasons, suites);
 }
-/** Groups the runs offered for a release by commit and picks the legs of each
- * that count. An adapter fixed after the campaign needs its own leg again, not
- * the engine's: a leg counts as long as nothing its suite loads changed since. */
-export function releaseCampaigns(suites, runs) {
-  const campaigns = new Map();
-  for (const { directory, commit, legs, followup } of runs) {
-    const campaign = campaigns.get(commit) ?? { directories: [], legs: [] };
-    campaigns.set(commit, campaign);
-    campaign.directories.push(directory);
-    campaign.legs.push(...legs.filter((leg) => !followup.suites.includes(legSuite(leg))));
-  }
-  const covered = new Set([...campaigns.values()].flatMap(({ legs }) => legs));
-  const missing = LEGS.filter((leg) => suites.includes(legSuite(leg)) && !covered.has(leg));
-  if (missing.length > 0) {
-    const changes = [...new Set(runs.flatMap(({ followup }) => followup.reasons))];
-    throw new Error(
-      `Soak evidence does not cover the candidate. Missing legs: ${missing.join(', ')}.` +
-        (changes.length > 0 ? ` Changed since the evidence: ${changes.join('; ')}` : '')
-    );
-  }
-  return [...campaigns.values()].filter(({ legs }) => legs.length > 0);
-}
-export function inspect(base, head = 'HEAD', cwd = process.cwd()) {
+export function inspect(base, head = 'HEAD', cwd = process.cwd(), include = () => true) {
   const show = (args) =>
     execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: Infinity, stdio: ['ignore', 'pipe', 'pipe'] });
   const git = (args) => show(args).trim();
-  const target = git(['rev-parse', '--verify', `${head}^{commit}`]);
+  const target = git(['rev-parse', '--verify', '--end-of-options', `${head}^{commit}`]);
   if (!base) {
-    try {
-      base = git(['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', `${target}^`]);
-    } catch {
+    // A local marker such as v3-test must never shorten the release range.
+    // Distinguish an initial train from a failed Git query.
+    const parent = git(['rev-list', '--parents', '-n', '1', target]).split(' ')[1];
+    const tags = parent
+      ? git(['tag', '--merged', parent, '--list', 'v[0-9]*'])
+          .split('\n')
+          .filter((tag) => RELEASE_TAG_PATTERN.test(tag))
+      : [];
+    if (!tags.length) {
       return {
         base: null,
         head: target,
         ...decision(['No preceding train tag; initial verification is required']),
       };
     }
+    const tag = git(['describe', '--tags', '--abbrev=0', ...tags.flatMap((name) => ['--match', name]), parent]);
+    if (!tags.includes(tag)) throw Error('Could not determine the preceding release tag');
+    base = 'refs/tags/' + tag;
   }
-  base = git(['rev-parse', '--verify', `${base}^{commit}`]);
+  base = git(['rev-parse', '--verify', '--end-of-options', `${base}^{commit}`]);
   git(['merge-base', '--is-ancestor', base, target]);
-  const paths = git(['diff', '--name-only', '--no-renames', base, target]).split('\n').filter(Boolean);
-  // Resolving the imports of every suite asks for the same files again and
-  // again, and for many that do not exist.
+  const names = (args) => {
+    // Preserve a leading U+FEFF as part of the path. Decode before splitting,
+    // with invalid UTF-8 fatal so two different names cannot become aliases.
+    const raw = execFileSync('git', args, { cwd, maxBuffer: Infinity });
+    if (!raw.length) return [];
+    const paths = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(raw).split('\0');
+    if (paths.pop() !== '' || paths.includes('')) throw Error('Malformed NUL-delimited Git path list');
+    return paths;
+  };
+  const paths = names(['diff', '--name-only', '--no-renames', '-z', base, target, '--']);
+  // Resolve object ids separately from names. Batch reads cannot interpret a
+  // newline, colon or leading space in a path as part of the Git protocol.
+  const changed = new Set(paths);
+  const blobs = new Map();
   const read = (ref) => {
-    const files = new Set(show(['ls-tree', '-r', '-z', '--full-tree', '--name-only', ref]).split('\0'));
-    const contents = new Map();
+    const files = new Map();
+    const wanted = new Set();
+    for (const entry of names(['ls-tree', '-rz', '--full-tree', ref])) {
+      const split = entry.indexOf('\t');
+      const [, kind, oid] = entry.slice(0, split).split(' ');
+      const file = entry.slice(split + 1);
+      if (split < 0 || !file || !oid || files.has(file)) throw Error('Malformed Git tree entry');
+      files.set(file, oid);
+      if (changed.has(file) || (/^(packages|scripts\/soak|tests)\//.test(file) && isCode(file))) {
+        if (kind !== 'blob') throw Error('Expected blob: ' + file);
+        if (!blobs.has(oid)) wanted.add(oid);
+      }
+    }
+    if (wanted.size) {
+      const bytes = execFileSync('git', ['cat-file', '--batch'], {
+        cwd,
+        input: [...wanted].join('\n') + '\n',
+        maxBuffer: Infinity,
+      });
+      let pos = 0;
+      for (const id of wanted) {
+        const newline = bytes.indexOf(10, pos);
+        const [actual, type, length] = bytes.toString('ascii', pos, newline).split(' ');
+        const end = newline + 1 + Number(length);
+        if (actual !== id || type !== 'blob' || bytes[end] !== 10) throw Error('Invalid Git batch response for ' + id);
+        blobs.set(id, bytes.toString('utf8', newline + 1, end));
+        pos = end + 1;
+      }
+      if (pos !== bytes.length) throw Error('Unexpected data after Git batch');
+    }
     return (file) => {
-      if (!files.has(file)) return '';
-      if (!contents.has(file)) contents.set(file, show(['show', `${ref}:${file}`]));
-      return contents.get(file);
+      const oid = files.get(file);
+      if (!oid) return undefined;
+      if (!blobs.has(oid)) blobs.set(oid, show(['cat-file', 'blob', oid]));
+      return blobs.get(oid);
     };
   };
-  return { base, head: target, ...classify(paths, read(base), read(target)) };
+  const before = read(base),
+    after = read(target);
+  for (const file of paths)
+    if (before(file) === undefined && after(file) === undefined)
+      throw Error(`Missing Git path on both sides: ${JSON.stringify(file)}`);
+  return { base, head: target, ...classify(paths.filter(include), before, after) };
 }
 // An independent tag doesn't ship the engine or reset the next train's baseline.
 export function forRelease(impact, tag) {

@@ -19,6 +19,7 @@ Verification counts are historical results reported for the corresponding candid
 
 | Release                                                                          | Act if you                                                    | What to do                                                                                                                        |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [3.13.3](#3133--streaming-math-and-vue-upgrade)                                  | Use Vue                                                       | Upgrade to Vue 3.5.13 or later in the 3.x line and check how slots and custom components update                                   |
 | [3.13.0](#3130--progressive-math-while-streaming)                                | Doubled backslashes before chemistry commands                 | Remove the workaround and check your KaTeX macros                                                                                 |
 | [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | Style `.aimd-image-trigger img`                               | Update the selector                                                                                                               |
 | [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | Use Vue or have saved footnote links                          | Check [Vue migration](framework-transition.md#vue-adapter-migration) and [Footnote links](framework-transition.md#footnote-links) |
@@ -34,7 +35,7 @@ Verification counts are historical results reported for the corresponding candid
 
 For older 2.x lines, use the [overview of 1.x and 2.x releases](#find-the-release-line-relevant-to-your-upgrade).
 
-**Unreleased changes** are merged in the repository but are not part of any published version. For example, `@ai-markdown/vue@3.13.2` accepts Vue `^3.5.0`. If an unreleased entry raises that minimum, your 3.13.2 installation is not affected, but the version that includes the entry will be. To see what a published version requires, ask the registry:
+**Unreleased changes** are merged in the repository but are not part of any published version. For example, `@ai-markdown/vue@3.13.2` accepts Vue `^3.5.0`. Starting with 3.13.3, the minimum is Vue 3.5.13. To see what a published version requires, ask the registry:
 
 ```sh
 pnpm view @ai-markdown/vue@3.13.2 peerDependencies
@@ -42,10 +43,16 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 ## Unreleased
 
+No pending changes.
+
+## 3.13.3 — Streaming math and Vue upgrade
+
+### 3.13.3
+
 **Changes for Vue applications.** Vue now follows React's rules for updating finished blocks, so an append no longer converts the whole message when you use a slot or a custom `urlTransform`. Check these when you upgrade:
 
 - **Vue version.** The minimum is now Vue 3.5.13. On earlier 3.5 releases, unmounting `AIMarkdownSmoothStream` could throw.
-- **Slots and `urlTransform`.** Finished blocks no longer call them again while they stay the same. The [Vue reference](../reference/vue.md) lists the template slots that Vue replaces on every parent render. Reactive data they read still updates the blocks that use it. If they read a plain variable, make it a `ref` or pass a new function when it changes.
+- **Slots and `urlTransform`.** Finished blocks no longer call them again while they stay the same. The [Vue reference](https://ai-markdown.github.io/docs/vue/) lists the template slots that Vue replaces on every parent render. Reactive data they read still updates the blocks that use it. If they read a plain variable, make it a `ref` or pass a new function when it changes.
 - **`customComponents`.** Editing a plain object in place is no longer noticed. Pass a new object, or use a reactive one. A new object with equal component definitions now keeps the mounted instances.
 - **`streaming` and `metadata`.** A change renders only the components that declare these props, and updates the slots that read them. Declare `props` on functional components that do not need them. A component that declares them is now rendered through a wrapper. If a parent puts a `ref` on it, or matches its name with `KeepAlive`, remove these props and read the values with `useAIMarkdownState()` and `useAIMarkdownMetadata()` instead.
 - **Shared documents.** Inside `AIMarkdownDocuments`, footnote marks and reference links and images now update by themselves. A slot around them receives a wrapper instead of the final `sup`, `a` or `img`. Use a slot or component for that tag to change it.
@@ -57,7 +64,23 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 **Streaming cursor.** React and Vue now find the end of the text by the same rules. In React, the cursor no longer disappears when a component renders the footnotes in an element other than `section`. In Vue, it follows text that a component writes with another window's document.
 
-**Core.** `detectAnchorTextNode`, `reuseBlocks`, `createBlockCache`, `displayPlan` and `scopedFormalTree` are new exports for [adapter authors](building-an-adapter.md).
+**Core.** `detectAnchorTextNode`, `reuseBlocks`, `createBlockCache`, `displayPlan` and `scopedFormalTree` are new exports for [adapter authors](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
+
+**Engine.** Plugin authors can now import `visitTree`, `SKIP` and `EXIT` from `@ai-markdown/engine` to walk syntax trees.
+
+A formula can now hold math inside a text or chemistry argument, as in `$\text{if $x > 0$}$` and `$\ce{A ->[$k$] B}$`. Earlier versions paired the inner dollar signs with the outer ones and broke the formula. These formulas render in finished messages and in the preview while a message streams.
+
+**Other fixes**
+
+- A superscript or subscript after a vertical bar, as in `$\left|x\right|^2$`, now attaches to the bar and is set at its height.
+- Server-rendered formulas containing `‼` show their content again.
+- With `createRemendPreprocessor`, an unfinished image keeps its loading placeholder when its address contains a pair of parentheses, instead of briefly showing its source.
+
+**Streaming.** Chunk boundaries near lists, tables and headings no longer change how the parser pairs math delimiters. When raw HTML moves a formula to a different block, the preview no longer shows it twice. An unfinished formula in a footnote definition no longer replaces a finished formula in the body.
+
+**Packages**
+
+The six main packages share version `3.13.3`. The independent packages move to `@ai-markdown/rehype-katex@1.0.1`, `@ai-markdown/remark-mark-highlight@1.0.8` and `@ai-markdown/code-language-detector@1.1.5`.
 
 ## 3.13.2 — Streaming math and source positions
 

@@ -27,6 +27,7 @@ import {
   createIndentCache,
   indentedCodeRanges,
   containerFence,
+  confirmedBlockEnd,
   destinationRanges,
   possibleDestination,
   needsIndentScan,
@@ -3772,7 +3773,12 @@ const TEXT_CONSTRUCT = new RegExp(
 //   only while the lines are one paragraph. A description line (`: text`)
 //   right after it, or after one blank line, makes each line a term.
 // Constructs before `segments` were settled when they were frozen.
-function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean): boolean {
+function textCheckpoint(
+  segments: readonly Segment[],
+  afterTableRow: boolean,
+  hasContainer: boolean,
+  isBlockEnd: (end: number) => boolean
+) {
   const raw = segments.map(({ text }) => text).join('');
   // Only code blocks are settled: the transform pairs backticks its own way.
   const isBlock = (text: string, before: string | undefined): boolean =>
@@ -3786,8 +3792,11 @@ function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean):
   let paragraphs: { start: number; end: number }[] = [];
   const otherText = /[ \t]*[^ \t\r\n:]/y;
   let start = 0;
+  let inTable = false;
   const settle = (from: number, to: number): void => {
-    const end = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow);
+    const lines = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow, from, isBlockEnd);
+    inTable = lines.inTable;
+    const end = lines.end;
     if (end === 0) return;
     paragraphs = [];
     start = from + end;
@@ -3801,34 +3810,37 @@ function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean):
     start = next;
   }
   settle(start, source.length);
-  return (
+  if (
     paragraphs.some(({ start, end }) => hidesLink(source.slice(start, end), raw.slice(start, end), false)) ||
-    hidesLink(source.slice(start), raw.slice(start), true)
-  );
+    hidesLink(source.slice(start), raw.slice(start), true, hasContainer)
+  )
+    return;
+  return { inTable };
 }
 
 // Where the last heading or table row of a block without blank lines ends. Such
 // a line is a block of its own: no construct reaches into it or out of it. Text
 // above it that could be raw HTML or display math makes it no heading at all.
-function settledLinesEnd(block: string, inTable: boolean): number {
+function settledLinesEnd(block: string, inTable: boolean, offset: number, isBlockEnd: (end: number) => boolean) {
   let end = 0;
-  let previous = { start: 0, text: '' };
   for (const { 0: line, index } of block.matchAll(/[^\r\n]*(?:\r\n?|\n)/g)) {
     const text = line.trim();
-    const isRow = text.includes('|');
-    const isTable = isRow && /^[|:\- ]*-[|:\- ]*$/.test(text) && cellCount(text) === cellCount(previous.text);
-    const above = isTable && !inTable ? previous.start : index;
-    if (isTable || (inTable && isRow) || /^ {0,3}(?:#{1,6}[ \t\r\n]|(?:=+|-+)[ \t]*[\r\n])/.test(line)) {
-      if (!inTable && /<|^\W*\$\$/m.test(block.slice(end, above))) return end;
-      end = index + line.length;
-      inTable = isTable || (inTable && isRow);
-    } else inTable = false;
-    previous = { start: index, text };
+    // A list or quote can interrupt even an established table. In "- | -"
+    // the bullet takes precedence over a divider, and a $$ in the item's
+    // lazy continuation can still pair across a link on a later line.
+    const isRow = text.includes('|') && !/^(?:>|\[\^|(?:[-+*:]|\d{1,9}[.)]|#{1,6})[ \t])/.test(text);
+    // A lazy continuation can look like a table. A line of === can
+    // underline a heading or belong to an open display. Skipping a real
+    // boundary lets the inline scan pair dollars across two paragraphs.
+    const row = inTable && isRow;
+    const divider = !inTable && isRow && dividerColumns(text) > 0;
+    const heading = /^ {0,3}(?:#{1,6}[ \t\r\n]|(?:=+|-+)[ \t]*[\r\n])/.test(line);
+    const boundary = (divider || heading) && isBlockEnd(offset + index + line.search(/[\r\n]/));
+    inTable = row || (divider && boundary);
+    if (inTable || boundary) end = index + line.length;
   }
-  return end;
+  return { end, inTable };
 }
-
-const cellCount = (row: string): number => row.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).length;
 
 // A line that may end the paragraph above it: a list item, a quote, a thematic
 // break, a definition of a footnote or term, or an html block.
@@ -3837,7 +3849,10 @@ const MAY_INTERRUPT = new RegExp(
   'i'
 );
 
-function hidesLink(paragraph: string, raw: string, unfinished: boolean): boolean {
+// An indented line can continue a list even across a blank line or a cut.
+const CONTAINER_LINE = /^\uFEFF?[ \t]*(?:[-+*>]|\d{1,9}[.)]|\[\^|:(?=\s))/m;
+
+function hidesLink(paragraph: string, raw: string, unfinished: boolean, hasContainer = false): boolean {
   TEXT_CONSTRUCT.lastIndex = 0;
   for (let match = TEXT_CONSTRUCT.exec(paragraph); match; match = TEXT_CONSTRUCT.exec(paragraph)) {
     if (match[2] !== undefined) return unfinished;
@@ -3852,10 +3867,24 @@ function hidesLink(paragraph: string, raw: string, unfinished: boolean): boolean
         continue;
       }
       TEXT_CONSTRUCT.lastIndex = closer.lastIndex;
-      // Runs on both sides of such a line are no pair: the second is still open.
-      if (unfinished && MAY_INTERRUPT.test(paragraph.slice(match.index, closer.lastIndex))) return true;
+      // The opener itself may start a flow in a container, or continue
+      // one from an earlier line. Dedent ends that flow without a closer.
+      // The apparent closer can then open text math across the next link.
+      if (unfinished && /[\r\n]/.test(paragraph.slice(match.index, closer.lastIndex))) {
+        let from = match.index;
+        while (from && paragraph[from - 1] !== '\n' && paragraph[from - 1] !== '\r') from--;
+        if (
+          (hasContainer && (paragraph[from] === ' ' || paragraph[from] === '\t')) ||
+          MAY_INTERRUPT.test('\n' + paragraph.slice(from, closer.lastIndex))
+        )
+          return true;
+      }
     }
     const construct = raw.slice(match.index, TEXT_CONSTRUCT.lastIndex);
+    // A block interrupt inside a quoted attribute ends the tag's paragraph.
+    // The new block can start its own open tag or math run, even when the
+    // apparent outer tag ends before the next link.
+    if (unfinished && construct.startsWith('<') && MAY_INTERRUPT.test(construct)) return true;
     if (/[\r\n]/.test(construct) && possibleDestination(construct)) return true;
   }
   return false;
@@ -3976,6 +4005,10 @@ export function createIncrementalLatexPreprocessor(options?: {
   let checked = 0;
   let frozenOut = '';
   let frozenHardEnd = 0;
+  let hasContainer = false;
+  // Pipe escaping tracks transformed rows. Only the raw Markdown scan
+  // can certify a paragraph boundary across a successful freeze.
+  let afterTableRow = false;
   const frozenTable = { columns: 0, atLineStart: true };
   let triggered = false;
   // Failure backoff (2026-08-19 review P2-3): a candidate that is not
@@ -4036,6 +4069,8 @@ export function createIncrementalLatexPreprocessor(options?: {
       frozenSrcEnd = 0;
       frozenOut = '';
       frozenHardEnd = 0;
+      hasContainer = false;
+      afterTableRow = false;
       frozenTable.columns = 0;
       frozenTable.atLineStart = true;
       triggered = false;
@@ -4126,17 +4161,22 @@ export function createIncrementalLatexPreprocessor(options?: {
           onAttempt?.({ activeLength, frozenBytes: 0 });
           return degrade(source, candidate.degradedReason);
         }
+        // Only complete lines reach the probe. A marker stays present on
+        // append even if this particular freeze attempt fails.
+        hasContainer ||= CONTAINER_LINE.test(prefix);
         // The indent scan sees dollars inside paired HTML scopes that the
         // transform masks. A tentative closer can still move a code boundary
         // in this prefix even when the transformed run has no open delimiter.
-        if (
+        const checkpoint =
           candidate.quiescent &&
           !indentCache.tentativeIndent &&
-          !hasUnsettledText(prefixSegments, frozenTable.columns > 0) &&
-          sameProtectedPrefix(scanned, prefixSegments) &&
-          preservesListContext(prefix, candidate.out)
-        )
+          textCheckpoint(prefixSegments, afterTableRow, hasContainer, (end) =>
+            confirmedBlockEnd(end, prefix, preceding, destinationView, indentCache)
+          );
+        if (checkpoint && sameProtectedPrefix(scanned, prefixSegments) && preservesListContext(prefix, candidate.out)) {
+          afterTableRow = checkpoint.inTable;
           freeze(cut, candidate);
+        }
       }
       // A shorter fallback cut (largest cut before the first non-quiescent
       // segment) was designed and rejected: quiescence is segment-granular

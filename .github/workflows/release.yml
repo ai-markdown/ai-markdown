@@ -71,7 +71,9 @@ jobs:
   verify:
     name: Verify release
     outputs:
-      soak_required: ${{ steps.soak.outputs.required }}
+      soak_required: ${{ steps.review.outputs.required }}
+      tag_sha: ${{ steps.target.outputs.tag }}
+      checkout_sha: ${{ steps.target.outputs.checkout }}
     needs: browser-environment
     runs-on: ubuntu-24.04
     container:
@@ -117,22 +119,75 @@ jobs:
       - name: Verify tag matches package version
         run: node scripts/check-release.mjs "$RELEASE_TAG"
 
+      - name: Bind the release tag and workflow checkout
+        id: target
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          tag=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          checkout=$(git rev-parse --verify HEAD)
+          test "$checkout" = "$(git rev-parse --verify "$GITHUB_SHA^{commit}")"
+          test "$checkout" = "$(git rev-parse --verify "$WORKFLOW_SHA^{commit}")"
+          if [[ "$checkout" != "$tag" ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            git diff --exit-code "$tag" "$checkout" -- packages pnpm-lock.yaml pnpm-workspace.yaml package.json patches tsconfig.base.json
+          fi
+          printf 'tag=%s\ncheckout=%s\n' "$tag" "$checkout" >> "$GITHUB_OUTPUT"
+
       # Only a train ships the engine. Keep the bounded smoke check for all tags.
       - name: Assess soak requirement
         id: soak
         run: pnpm check:soak-impact --release-tag "$RELEASE_TAG"
+
+      # A recovery checkout may already include the release tag. Assess both
+      # ranges so a docs-only follow-up cannot discard the original gate.
+      - name: Assess the original release target for recovery
+        id: tag_soak
+        if: steps.target.outputs.tag != steps.target.outputs.checkout
+        env:
+          TAG_SHA: ${{ steps.target.outputs.tag }}
+        run: pnpm check:soak-impact --head "$TAG_SHA" --release-tag "$RELEASE_TAG"
+
+      - name: Record scope for the local release review
+        id: review
+        env:
+          TAG_SHA: ${{ steps.target.outputs.tag }}
+          CHECKOUT_SHA: ${{ steps.target.outputs.checkout }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          CHECKOUT_IMPACT_HEAD: ${{ steps.soak.outputs.head }}
+          TAG_IMPACT_HEAD: ${{ steps.tag_soak.outputs.head }}
+          CHECKOUT_REQUIRED: ${{ steps.soak.outputs.required }}
+          CHECKOUT_SMOKE: ${{ steps.soak.outputs.smoke_required }}
+          TAG_REQUIRED: ${{ steps.tag_soak.outputs.required }}
+          TAG_SMOKE: ${{ steps.tag_soak.outputs.smoke_required }}
+        run: |
+          test -n "$TAG_SHA" && test -n "$CHECKOUT_SHA" && test -n "$WORKFLOW_SHA" || exit 1
+          test "$CHECKOUT_IMPACT_HEAD" = "$CHECKOUT_SHA"
+          if [[ "$CHECKOUT_SHA" = "$TAG_SHA" ]]; then
+            TAG_REQUIRED=$CHECKOUT_REQUIRED
+            TAG_SMOKE=$CHECKOUT_SMOKE
+          else
+            test "$TAG_IMPACT_HEAD" = "$TAG_SHA"
+          fi
+          for value in "$CHECKOUT_REQUIRED" "$CHECKOUT_SMOKE" "$TAG_REQUIRED" "$TAG_SMOKE"; do
+            [[ "$value" = true || "$value" = false ]] || exit 1
+          done
+          required=$CHECKOUT_REQUIRED
+          if [[ "$TAG_REQUIRED" = true ]]; then required=true; fi
+          printf 'required=%s\n' "$required" >> "$GITHUB_OUTPUT"
+          {
+            printf '## Soak review for %s\n\n' "$RELEASE_TAG"
+            printf '%s\n' "- Tag commit $TAG_SHA" "- Verified checkout $CHECKOUT_SHA" "- Workflow commit $WORKFLOW_SHA" "- Local approval required $required"
+            if [[ "$required" = true ]]; then
+              echo 'Recheck the local release summary and current history before approval. Match both commits and the release scope above. Record the check ID and evidence location in the approval comment.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # The post-publish audit compares an independent package that keeps its
       # version against the commit it was published from. Run that comparison
       # before anything is uploaded.
       - name: Verify reused independent versions are unchanged
         run: pnpm check:reused-versions "$RELEASE_TAG"
-
-      - name: Verify recovery uses the tagged package sources
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          git rev-parse --verify "refs/tags/$RELEASE_TAG"
-          git diff --exit-code "$RELEASE_TAG" -- packages pnpm-lock.yaml pnpm-workspace.yaml package.json
 
       # Full quality gate — mirrors CI so a tag can't ship anything main
       # wouldn't accept. Build runs first: mantine's typecheck/tests resolve
@@ -150,15 +205,16 @@ jobs:
         run: pnpm build
 
       - name: Verify soak toolchain (bounded smoke of every leg)
-        if: steps.soak.outputs.smoke_required == 'true'
+        if: steps.soak.outputs.smoke_required == 'true' || steps.tag_soak.outputs.smoke_required == 'true'
         timeout-minutes: 30
         run: pnpm test:soak-smoke
       - name: Upload soak smoke reports
-        if: always() && steps.soak.outputs.smoke_required == 'true'
+        if: always() && (steps.soak.outputs.smoke_required == 'true' || steps.tag_soak.outputs.smoke_required == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: release-soak-smoke
-          path: .soak-logs/toolchain-smoke-*/
+          path: .soak-smoke/
+          if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
 
@@ -247,6 +303,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - name: Recheck reviewed release commits
+        env:
+          REVIEWED_TAG: ${{ needs.verify.outputs.tag_sha }}
+          REVIEWED_CHECKOUT: ${{ needs.verify.outputs.checkout_sha }}
+        run: |
+          test -n "$REVIEWED_TAG" && test -n "$REVIEWED_CHECKOUT" || exit 1
+          test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$REVIEWED_TAG"
+          test "$(git rev-parse --verify HEAD)" = "$REVIEWED_CHECKOUT"
       - name: Setup pnpm + Node
         uses: pnpm/setup@v2
         with:

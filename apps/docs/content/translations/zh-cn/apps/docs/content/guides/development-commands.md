@@ -136,20 +136,26 @@ pnpm preflight
 
 ## soak 测试
 
-| 命令                                               | 用途                                                                                                     |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `pnpm check:soak-coverage`                         | 验证 soak 测试覆盖映射表。                                                                               |
-| `pnpm test:soak-smoke`                             | 用较小的固定预算运行全部分支。用于检查工具，不能作为发布证据。                                           |
-| `pnpm check:soak-impact`                           | 报告自前一个统一版本发布标签以来的改动是否需要 soak 测试；支持 `--base` 和 `--head` 参数用于自定义审计。 |
-| `pnpm check:release-soak --evidence <run-dir>...`  | 验证干净的发布候选版本，并在需要时验证本地 release 配置的 soak 测试证据。                                |
-| `pnpm check:reused-versions [ref]`                 | 独立版本的包自 npm 上已有版本以来发生改动时报错；`ref` 默认为 `HEAD`。                                   |
-| `pnpm check:reused-versions:candidate [ref]`       | 由预检运行的同一检查，仅当 `ref` 的统一版本号尚未发布到 npm 时执行，否则跳过。                           |
-| `pnpm --filter @ai-markdown/engine soak`           | 启动 engine 的 soak 测试运行器。                                                                         |
-| `pnpm --filter @ai-markdown/engine soak:watch`     | 读取 soak 测试执行进度。                                                                                 |
-| `pnpm --filter @ai-markdown/engine soak:aggregate` | 聚合并验证运行结果。                                                                                     |
-| `pnpm --filter @ai-markdown/engine fuzz:splice`    | 运行专项拼接模糊测试（splice fuzz test）。                                                               |
+在仓库根目录执行下列命令。将示例中的 ID 换成 `run` 或 `status` 输出的值。
 
-soak 测试配置与测试证据要求请参阅 [soak 测试覆盖](soak-coverage.md)。engine 的 `soak:coverage` 是检查覆盖映射表的本地入口。
+| 命令                                            | 用途                                                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `pnpm check:soak-coverage`                      | 验证覆盖映射表。                                                                                         |
+| `pnpm test:soak-smoke`                          | 构建包后用固定输入检查全部 11 类测试。                                                                   |
+| `pnpm check:soak-impact`                        | 解释自前一个统一发布标签以来的影响。用 `--base` 和 `--head` 比对指定范围。                               |
+| `pnpm soak plan`                                | 离线预览受影响的包、可复用的证据和阻断原因。                                                             |
+| `pnpm soak run`                                 | 准备隔离目录并运行所需计划。可用 `--workers 8` 限制本机并发，或用 `--host infra:6` 加入受信的 SSH 主机。 |
+| `pnpm soak status --watch`                      | 跨 worktree 观察本项目的批次。脚本可用 `pnpm --silent` 并加 `--json`。                                   |
+| `pnpm soak pause --batch BATCH_ID`              | 停止派发，等正在执行的任务完成。加 `--now` 可立即请求停止。                                              |
+| `pnpm soak resume --batch BATCH_ID`             | 核对各次执行记录后继续原工作。如需 SSH 主机，请重新指定。                                                |
+| `pnpm soak verify RUN_ID`                       | 离线校验某个包的归档。                                                                                   |
+| `pnpm soak replay --failure FAILURE_ID`         | 复现已登记的失败。                                                                                       |
+| `pnpm check:release-soak --tag TAG`             | 按发布目标核对证据和待处理事项。批准前加 `--check CHECK_ID` 复核。                                       |
+| `pnpm check:reused-versions [ref]`              | 将独立版本的包与 npm 比对。默认使用 `HEAD`。                                                             |
+| `pnpm check:reused-versions:candidate [ref]`    | 统一版本尚未发布时运行上述版本复用检查。                                                                 |
+| `pnpm --filter @ai-markdown/engine fuzz:splice` | 运行增量拼接专项模糊测试。                                                                               |
+
+测试预算、失败处理、远端执行、备份和审批规则见 [soak 测试覆盖](soak-coverage.md)。
 
 <span id="performance-and-versions"></span>
 

@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import { soakParams, soakTimeout } from '../components/incrementalParse/soakTelemetry';
 import { describe, expect, test } from 'vitest';
 import { testEnv } from '../components/incrementalParse/spliceArbiterHarness';
 import { soakBeat } from '../components/incrementalParse/soakHeartbeat';
@@ -8,7 +9,7 @@ import { probe, renderer } from './mathPreviewProbe';
 
 const runs = Number(testEnv('FUZZ_RUNS') ?? 200);
 const seed = Number(testEnv('FUZZ_SEED') ?? 20261218);
-const timeout = Math.max(180_000, runs * 100);
+const timeout = soakTimeout(Math.max(180_000, runs * 100));
 const render = renderer();
 const wrappers = [
   ['$', '$'],
@@ -205,9 +206,14 @@ function examples({
 
 // Preserve independent negative streams but report the seed expected by the
 // runner as well as the internal fast-check seed, path and shrunk example.
-function check<T>(kind: 'positive' | 'negative', arb: fc.Arbitrary<T>, run: (data: T) => void) {
+function check<T>(
+  kind: 'positive' | 'negative',
+  arb: fc.Arbitrary<T>,
+  readMetrics: () => object,
+  run: (data: T) => void
+) {
   const fcSeed = kind === 'negative' ? seed ^ 0x3344 : seed;
-  const result = fc.check(fc.property(arb, run), { numRuns: runs, seed: fcSeed });
+  const result = fc.check(fc.property(arb, run), soakParams(kind, { numRuns: runs, seed: fcSeed }, readMetrics));
   if (result.failed) {
     const title = kind === 'negative' ? 'protected text' : 'visible checkpoints';
     const replay = [
@@ -278,7 +284,8 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
       chains: 0,
       previews: 0,
     };
-    check('positive', sample, (data) => {
+    const readMetrics = () => ({ ...metrics, distinct: distinct.size, counts, families: Object.fromEntries(families) });
+    check('positive', sample, readMetrics, (data) => {
       beat.tick();
       const { head, index, sizes, rewind, freezeThreshold } = data;
       const [open, close] = wrappers[index];
@@ -1678,6 +1685,7 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
     const negativeSeed = check(
       'negative',
       negative,
+      () => ({ ...metrics, distinct: distinct.size, counts: Object.fromEntries(counts) }),
       ({ value, extra, context, alt, lead, start, shape, joint, variant, worded }) => {
         beat.tick();
         const amount = '$' + value.toLocaleString('en-US');

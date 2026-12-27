@@ -1,0 +1,137 @@
+/* global process, AbortController, clearInterval, setInterval */
+import { createInterface } from 'node:readline';
+import { once } from 'node:events';
+import { createReadStream, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { claimHost } from './worker-state.mjs';
+import { heartbeat, LEASE_MS } from './worker-heartbeat.mjs';
+import { originals, perform, releaseOriginals } from './worker-attempt.mjs';
+
+// One independent, bounded command per pipe. The host channel never carries
+// task output or file contents, nor does a task channel renew the host lease.
+const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
+const controller = new AbortController();
+const { signal } = controller;
+const abort = () => controller.abort();
+const send = (message) => !process.stdout.destroyed && process.stdout.write(JSON.stringify(message) + '\n');
+for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(name, abort);
+for (const stream of [process.stdin, process.stdout]) stream.on('error', abort);
+lines.on('error', abort);
+lines.on('close', abort);
+process.stdout.on('close', abort);
+
+async function serveHost(request, control) {
+  const host = claimHost(request.stateDir, request.batchId);
+  const cleanup = [];
+  control.release = (ack) => {
+    try {
+      releaseOriginals(request.stateDir, host, ack);
+    } catch (error) {
+      cleanup.push({ attemptId: ack.identity?.attemptId, error: error.message });
+    }
+  };
+  let lastRoundTripAt,
+    expires = 0,
+    healthy = false,
+    previous;
+  const update = () => {
+    if (signal.aborted) return;
+    try {
+      const ready = host.refresh(expires, healthy);
+      if (ready === previous) return;
+      previous = ready;
+      send({ host: { hostId: host.hostId, hostEpoch: host.hostEpoch, ready, lastRoundTripAt } });
+    } catch (error) {
+      send({ error: error.message });
+      abort();
+    }
+  };
+  control.renew = (active) => {
+    healthy = active;
+    if (healthy) {
+      expires = Date.now() + LEASE_MS;
+      lastRoundTripAt = new Date().toISOString();
+    }
+    previous = undefined;
+    update();
+  };
+  control.beat.probe();
+  const refresh = setInterval(() => {
+    if (!previous && healthy) update();
+  }, 1000);
+  try {
+    if (!signal.aborted) await once(signal, 'abort');
+  } finally {
+    clearInterval(refresh);
+    host.close();
+  }
+  return { status: 'closed', cleanup };
+}
+
+async function transfer({ dir, identity }) {
+  const receipt = JSON.parse(readFileSync(join(dir, 'attempt.json'), 'utf8'));
+  if (!isDeepStrictEqual(receipt.identity, identity)) throw Error('Wrong retrieval identity');
+  const indexed = new Set(receipt.files.map((file) => file.path));
+  if (
+    indexed.size !== receipt.files.length ||
+    originals.some((path) => existsSync(join(dir, path)) !== indexed.has(path))
+  )
+    throw Error('Remote receipt does not bind all originals');
+  for (const { path } of receipt.files) {
+    if (!originals.includes(path)) throw Error('Unknown file in receipt');
+    for await (const bytes of createReadStream(join(dir, path))) {
+      if (signal.aborted) throw Error('Interrupted retrieval');
+      if (!send({ file: path, data: bytes.toString('base64') })) await once(process.stdout, 'drain', { signal });
+    }
+  }
+  return { receipt };
+}
+
+async function main(request) {
+  const control = { send, signal, abort };
+  let allow;
+  const permission = new Promise((resolve) => {
+    allow = resolve;
+  });
+  signal.addEventListener('abort', () => allow(false), { once: true });
+  const beat = heartbeat({ send, renew: (ready) => control.renew?.(ready), expire: abort });
+  control.beat = beat;
+  control.permission = async () => {
+    if (signal.aborted) return;
+    send({ authorize: true });
+    if (!(await permission)) abort();
+  };
+  lines.on('line', (line) => {
+    try {
+      const message = JSON.parse(line);
+      if (beat.receive(message)) return;
+      if (message.stop) abort();
+      else if (message.grant) allow(true);
+      else if (message.release && control.release && !signal.aborted) control.release(message.release);
+      else abort();
+    } catch {
+      abort();
+    }
+  });
+  try {
+    if (request.action === 'open') return await serveHost(request, control);
+    beat.probe();
+    if (request.action === 'fetch') return await transfer(request);
+    if (!['start', 'reconcile'].includes(request.action)) throw Error('Unknown worker command');
+    return await perform(request, control);
+  } finally {
+    beat.close();
+  }
+}
+
+lines.once('line', async (line) => {
+  try {
+    send({ result: await main(JSON.parse(line)) });
+  } catch (error) {
+    send({ error: error.message });
+  } finally {
+    lines.close();
+    process.stdin.destroy();
+  }
+});
