@@ -144,6 +144,9 @@ test('execution keeps a supported Node even with an installed pin, a symlink or 
       encoding: 'utf8',
       timeout: 5000,
     });
+  // Keep the runner's Git configuration when simulating a different home.
+  // Release containers trust the mounted checkout through this file.
+  if (env.HOME) env.GIT_CONFIG_GLOBAL ??= join(env.HOME, '.gitconfig');
   env.HOME = home;
   writeFileSync(node, '#!/bin/sh\necho pinned\n', { mode: 0o700 });
   const current = resume();

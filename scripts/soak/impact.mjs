@@ -754,7 +754,9 @@ export function inspect(base, head = 'HEAD', cwd = process.cwd(), include = () =
     const tags = parent
       ? git(['tag', '--merged', parent, '--list', 'v[0-9]*'])
           .split('\n')
-          .filter((tag) => RELEASE_TAG_PATTERN.test(tag))
+          // v3.13.3 stopped before the first npm upload. Keep its changes
+          // in the release range until a published train includes them.
+          .filter((tag) => RELEASE_TAG_PATTERN.test(tag) && tag !== 'v3.13.3')
       : [];
     if (!tags.length) {
       return {
