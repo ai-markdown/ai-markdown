@@ -100,6 +100,6 @@ pnpm test:published-release "${RELEASE_TAG:?Set RELEASE_TAG to an existing relea
 
 ## 更新文档
 
-统一发布时，`pnpm version-packages` 会更新两种语言的版本说明和指定的 React 示例。打标签前，核对中英文发布说明。
+统一发布时，`pnpm version-packages` 会同步更新中英文文档中的[当前版本号和示例](documentation-site.md#keep-current-versions-accurate)。打标签前，核对中英文发布说明。
 
 两种发布都要更新行为有变化的指南。旧的测量数据和发布记录保留原来的版本。发布后，[验证公开部署](documentation-site.md#verify-the-public-deployment)。

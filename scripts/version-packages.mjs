@@ -8,8 +8,7 @@
 // - Updates "version" for packages in TRAIN and skips independently versioned packages
 // - Pins every peer on another release-train package (the Mantine integration's React adapter, the
 //   adapters' optional stylesheet package) to exactly <new-version>
-// - Rewrites React version references in README files and an allowlist of guides
-//   (install snippets, examples)
+// - Updates selected version examples in READMEs and bilingual guides
 
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -97,6 +96,20 @@ const TRANSLATED_CONTENT_DIR = join(
 );
 const TRACKING_GUIDES = ['extending-via-subpackage.md', 'getting-started.md'];
 const THIRD_PARTY_GUIDE = 'extending-via-subpackage.md';
+// These guides also discuss older versions. Only move the example that
+// matches the previous train, leaving every other version reference alone.
+const tagLink = (version) => `[\`v${version}\`](https://github.com/ai-markdown/ai-markdown/tree/v${version})`;
+const exampleUpdates = new Map();
+for (const dir of [GUIDES_DIR, join(TRANSLATED_CONTENT_DIR, 'guides')]) {
+  exampleUpdates.set(join(dir, 'troubleshooting.md'), (text) =>
+    text.replace(/^pnpm add --save-exact @ai-markdown\/styles@(\S+)$/gm, (command, version) =>
+      version === rootOldVersion ? command.replace(version, newVersion) : command
+    )
+  );
+  exampleUpdates.set(join(dir, 'api-conventions.md'), (text) =>
+    text.replace(tagLink(rootOldVersion), tagLink(newVersion))
+  );
+}
 const readmePaths = [
   join(ROOT, 'README.md'),
   ...packageDirs.map((dir) => join(PACKAGES_DIR, dir, 'README.md')),
@@ -104,6 +117,7 @@ const readmePaths = [
   ...['react', 'vue', 'react-mantine'].map((name) => join(ROOT, 'apps', 'docs', 'content', 'reference', `${name}.md`)),
   ...TRACKING_GUIDES.map((name) => join(TRANSLATED_CONTENT_DIR, 'guides', name)),
   ...['react', 'vue', 'react-mantine'].map((name) => join(TRANSLATED_CONTENT_DIR, 'reference', `${name}.md`)),
+  ...exampleUpdates.keys(),
 ];
 const VERSION = String.raw`\d+\.\d+\.\d+(?:-[\w.]+)?`;
 const PEER_SNIPPET = new RegExp(`("${REACT_PKG_NAME}":\\s*")\\^?${VERSION}(")`, 'g');
@@ -112,7 +126,10 @@ for (const readmePath of readmePaths) {
   if (!existsSync(readmePath)) continue;
   const before = readFileSync(readmePath, 'utf-8');
   const range = readmePath.endsWith(THIRD_PARTY_GUIDE) && !newVersion.includes('-') ? `^${newVersion}` : newVersion;
-  let after = before.replace(PEER_SNIPPET, `$1${range}$2`).replace(INLINE_REFERENCE, `$1${newVersion}`);
+  const updateExample = exampleUpdates.get(readmePath);
+  let after = updateExample
+    ? updateExample(before)
+    : before.replace(PEER_SNIPPET, `$1${range}$2`).replace(INLINE_REFERENCE, `$1${newVersion}`);
   // The requirements page names the checkout's train explicitly. Keep the
   // versioned statement narrow so historical release descriptions never move.
   if (readmePath === join(GUIDES_DIR, 'getting-started.md')) {

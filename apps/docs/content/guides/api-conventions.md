@@ -78,7 +78,7 @@ Parsing and most option names are the same. These are written differently:
 1. Run `pnpm list "@ai-markdown/*"` to get the installed version.
 2. Look for the feature in the [release notes](release-highlights.md). This site follows the `main` branch, so entries under [Unreleased](release-highlights.md#unreleased) are not on npm yet.
 3. Read the type declarations of the installed package in your editor.
-4. Open the repository at the matching tag, such as [`v3.13.2`](https://github.com/ai-markdown/ai-markdown/tree/v3.13.2).
+4. Open the repository at the matching tag, such as [`v3.13.4`](https://github.com/ai-markdown/ai-markdown/tree/v3.13.4).
 
 ## Shared packages
 

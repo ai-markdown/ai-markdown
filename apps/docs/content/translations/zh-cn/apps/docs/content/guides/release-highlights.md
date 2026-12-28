@@ -37,7 +37,9 @@
 
 更早的 2.x 版本见 [1.x 和 2.x 版本概览](#find-the-release-line-relevant-to-your-upgrade)。
 
-**尚未发布的变化**已经合并到仓库，但不包含在任何已发布的版本中。例如，`@ai-markdown/vue@3.13.2` 接受 Vue `^3.5.0`。从 3.13.4 起，最低版本提高到 Vue 3.5.13。要查看某个已发布版本的要求，可以查询 npm：
+[尚未发布](#unreleased)一节记录已合并到 `main`、尚未发布到 npm 的改动。
+
+请按实际安装的版本核对对等依赖。例如，`@ai-markdown/vue@3.13.2` 接受 Vue `^3.5.0`，而 3.13.4 要求 Vue `^3.5.13`。以下命令可查询旧版的要求。
 
 ```sh
 pnpm view @ai-markdown/vue@3.13.2 peerDependencies
@@ -47,7 +49,7 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 ## 尚未发布
 
-暂无其他待发布的改动。
+**数学公式**　解析器现在会保留 `\reflectbox` 中的嵌套公式。例如，`$\reflectbox{a $x_1$ b}$` 中的内层美元符号只标记 `x_1`，外层美元符号仍包围整个公式。
 
 <span id="3134--streaming-math-and-vue-upgrade"></span>
 

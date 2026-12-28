@@ -104,9 +104,9 @@ Keep shared React and Vue examples on one page with framework tabs, as in [Quick
 
 ## Keep current versions accurate
 
-The [package requirements page](getting-started.md) names the current train. `pnpm version-packages <version>` updates that statement on the English and Chinese pages, along with allowlisted React install and peer snippets in English and Chinese. Avoid repeating the train version in other introductory prose; link to the requirements page or the relevant peer table instead.
+`pnpm version-packages <version>` updates the [package overview](getting-started.md), selected React install and peer examples, the [stylesheet install command](troubleshooting.md#the-build-cannot-find-ai-markdownstyles) and the [Git tag example](api-conventions.md#check-a-version-difference) in both languages. Link to the package overview for the current version in other guides.
 
-`pnpm test:release-control` checks the requirements statement against the root manifest and the integration peer snippets against Mantine's manifest. It also exercises candidate-to-stable updates on the actual requirements page while keeping release history unchanged. These checks cover the version statements and peer snippets, not every API or external dependency requirement: review framework and Node requirements when their manifests change.
+`pnpm test:release-control` checks those examples against the package manifests and tests candidate and stable updates on the actual guides. Review framework and Node.js requirements separately when their manifests change.
 
 Historical releases, migration records and benchmark measurements keep their original versions. Do not add them to the updater's current-guide allowlist. Published npm README snapshots belong to their original tarballs; changing a repository README does not replace an already published version.
 

@@ -104,6 +104,6 @@ newer release advances the channel, the older audit intentionally fails its chan
 
 ## Update the documentation
 
-For a train, `pnpm version-packages` updates the version statement and selected React snippets in both languages. Review the English and Chinese release notes before tagging.
+For a train, `pnpm version-packages` updates the [current version and examples](documentation-site.md#keep-current-versions-accurate) in both languages. Review the English and Chinese release notes before tagging.
 
 For either tag, update the guides whose behavior changed. Leave old measurements and release records at their original versions. After publication, [verify the public deployment](documentation-site.md#verify-the-public-deployment).

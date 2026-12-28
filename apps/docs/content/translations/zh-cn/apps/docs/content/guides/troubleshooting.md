@@ -93,10 +93,10 @@ It is **raining**. See the [forecast](https://example.com/forecast).
 
 ## 构建时找不到 `@ai-markdown/styles`
 
-从 3.8.0 起，样式表需要单独安装。将 `3.13.2` 换成[基本检查](#basic-check)中查到的框架包版本。更早的版本见[迁移](framework-transition.md#look-up-an-error)。
+从 3.8.0 起，需要单独安装 `@ai-markdown/styles`。请先做[基本检查](#basic-check)，再把下面命令中的版本号换成项目里 `@ai-markdown/react` 或 `@ai-markdown/vue` 的实际版本号。更早的版本见[迁移](framework-transition.md#look-up-an-error)。
 
 ```sh
-pnpm add --save-exact @ai-markdown/styles@3.13.2
+pnpm add --save-exact @ai-markdown/styles@3.13.4
 ```
 
 Mantine 在使用表格、图片等[可选组件](optional-components.md)时需要这个包。

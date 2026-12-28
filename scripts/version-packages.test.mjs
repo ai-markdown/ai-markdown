@@ -192,6 +192,44 @@ test('the real requirements page follows candidate and stable bumps without rewr
   }
 });
 
+test('only the current stylesheet command and tag link follow the train in both languages', (t) => {
+  const current = JSON.parse(read(resolve('.'), 'package.json')).version;
+  const root = fixture(current);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const guides = 'apps/docs/content/guides';
+  const examples = [
+    ['troubleshooting.md', `pnpm add --save-exact @ai-markdown/styles@${current}`],
+    ['api-conventions.md', `[\`v${current}\`](https://github.com/ai-markdown/ai-markdown/tree/v${current})`],
+  ];
+  const pages = [];
+  for (const dir of [guides, `apps/docs/content/translations/zh-cn/${guides}`]) {
+    mkdirSync(join(root, dir), { recursive: true });
+    for (const [name, example] of examples) {
+      const path = join(dir, name);
+      const source = read(resolve('.'), path);
+      assert.ok(source.includes(example), path);
+      writeFileSync(join(root, path), source);
+      pages.push({ path, source, example });
+    }
+  }
+  for (const version of ['3.1.0-rc.1', '3.1.0']) {
+    run(root, version);
+    for (const { path, source, example } of pages)
+      assert.equal(read(root, path), source.replace(example, example.replaceAll(current, version)), path);
+  }
+});
+
+test('the stylesheet example preserves CRLF and matches only the complete previous version', (t) => {
+  const root = fixture('3.13.4');
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, 'apps', 'docs', 'content', 'guides', 'troubleshooting.md');
+  const command = 'pnpm add --save-exact @ai-markdown/styles@';
+  const guide = (version) => `${command}3.13.40\r\n${command}3.13.4-rc.1\r\n${command}${version}\r\n`;
+  writeFileSync(file, guide('3.13.4'));
+  run(root, '3.13.5');
+  assert.equal(readFileSync(file, 'utf8'), guide('3.13.5'));
+});
+
 test('current integration peer snippets match the Mantine manifest', () => {
   const expected = JSON.parse(read(resolve('.'), 'packages', 'react-mantine', 'package.json')).peerDependencies[
     '@ai-markdown/react'

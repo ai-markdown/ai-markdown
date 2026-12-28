@@ -14,7 +14,7 @@ AI Markdown 是 React 和 Vue 的 Markdown 组件，用来显示 AI 模型正在
 
 <nav class="framework-paths not-content" aria-label="快速开始">
   <a href="guides/quick-start.md?framework=react"><strong>React 19</strong><span>@ai-markdown/react</span></a>
-  <a href="guides/quick-start.md?framework=vue"><strong>Vue 3.5</strong><span>@ai-markdown/vue</span></a>
+  <a href="guides/quick-start.md?framework=vue"><strong>Vue 3.5.13+</strong><span>@ai-markdown/vue</span></a>
   <a href="guides/quick-start.md?framework=mantine"><strong>React + Mantine 9</strong><span>@ai-markdown/react-mantine</span></a>
 </nav>
 

@@ -35,7 +35,9 @@ Verification counts are historical results reported for the corresponding candid
 
 For older 2.x lines, use the [overview of 1.x and 2.x releases](#find-the-release-line-relevant-to-your-upgrade).
 
-**Unreleased changes** are merged in the repository but are not part of any published version. For example, `@ai-markdown/vue@3.13.2` accepts Vue `^3.5.0`. Starting with 3.13.4, the minimum is Vue 3.5.13. To see what a published version requires, ask the registry:
+The [Unreleased](#unreleased) section covers changes on `main` that have yet to reach npm.
+
+Check the peer dependencies of the version you use. For example, `@ai-markdown/vue@3.13.2` accepts Vue `^3.5.0`, while 3.13.4 requires Vue `^3.5.13`. To check the older version, run the following command.
 
 ```sh
 pnpm view @ai-markdown/vue@3.13.2 peerDependencies
@@ -43,7 +45,7 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 ## Unreleased
 
-No pending changes.
+**Math.** The parser now preserves nested math inside `\reflectbox`. In `$\reflectbox{a $x_1$ b}$`, the inner dollar signs delimit `x_1` and the outer pair encloses the entire formula.
 
 ## 3.13.4 — Streaming math and Vue upgrade
 

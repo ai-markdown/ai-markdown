@@ -10,7 +10,7 @@ AI Markdown is a Markdown component for React and Vue that displays a message wh
 
 <nav class="framework-paths not-content" aria-label="Quick start">
   <a href="guides/quick-start.md?framework=react"><strong>React 19</strong><span>@ai-markdown/react</span></a>
-  <a href="guides/quick-start.md?framework=vue"><strong>Vue 3.5</strong><span>@ai-markdown/vue</span></a>
+  <a href="guides/quick-start.md?framework=vue"><strong>Vue 3.5.13+</strong><span>@ai-markdown/vue</span></a>
   <a href="guides/quick-start.md?framework=mantine"><strong>React + Mantine 9</strong><span>@ai-markdown/react-mantine</span></a>
 </nav>
 

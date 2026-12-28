@@ -91,7 +91,7 @@ node -p "Object.keys(require('@ai-markdown/react/package.json').exports).join('\
 1. 运行 `pnpm list "@ai-markdown/*"` 查看已安装的版本。
 2. 在[版本更新](release-highlights.md)中查找该功能。本站跟随 `main` 分支，[Unreleased](release-highlights.md#unreleased) 下的内容尚未发布到 npm。
 3. 在编辑器中查看已安装包的类型声明。
-4. 打开对应标签的仓库，例如 [`v3.13.2`](https://github.com/ai-markdown/ai-markdown/tree/v3.13.2)。
+4. 打开对应标签的仓库，例如 [`v3.13.4`](https://github.com/ai-markdown/ai-markdown/tree/v3.13.4)。
 
 <span id="shared-packages"></span>
 

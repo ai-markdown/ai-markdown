@@ -118,9 +118,9 @@ React 和 Vue 共用的主题放在同一页，用标签切换示例，参见[�
 
 ## 保持当前版本准确
 
-[包安装要求页面](getting-started.md)写明了当前统一版本号。`pnpm version-packages <version>` 会更新中英文页面的当前版本说明，以及中英文白名单内的 React 安装与对等依赖代码片段。避免在其他引导文案中重复出现该版本号；改用链接指向安装要求页面或相关对等依赖表格。
+`pnpm version-packages <version>` 会同步更新中英文[包概览](getting-started.md)中的版本号、指定的 React 安装和对等依赖示例、[样式包安装命令](troubleshooting.md#the-build-cannot-find-ai-markdownstyles)以及 [Git 标签示例](api-conventions.md#check-a-version-difference)。其他指南需要提到当前版本时，链接到包概览即可。
 
-`pnpm test:release-control` 会对照根目录清单核验安装要求说明，并对照 Mantine 清单核验集成对等依赖代码片段。它还会在真实的安装要求页面上测试候选版到稳定版的更新流程，同时保持发布历史不变。这些检查覆盖了版本声明与对等依赖代码片段，并非涵盖每个 API 或外部依赖项要求：当框架与 Node 的清单变更时，仍需人工核查它们的版本要求。
+`pnpm test:release-control` 会对照包清单核验这些示例，并用实际指南测试候选版和稳定版的版本更新。框架和 Node.js 的版本要求发生变化时，仍需单独核对。
 
 历史发布记录、迁移记录与基准测试数据保留其原始版本。不要将它们添加到更新器的当前指南白名单中。已发布的 npm README 快照属于原始 tarball 产物；修改代码库中的 README 并不会替换已发布的版本。
 
