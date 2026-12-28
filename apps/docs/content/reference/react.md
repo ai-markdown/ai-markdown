@@ -12,8 +12,10 @@ React components, hooks and types for rendering streaming Markdown.
 
 ## Installation
 
+Requires React 19 and React DOM 19.
+
 ```bash
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 - `core` and `engine` are installed automatically at the same version.

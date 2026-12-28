@@ -16,7 +16,9 @@
 
 ## Highlighting and copying
 
-Install a highlighter and register the component under `pre`. This example uses highlight.js:
+Install a highlighter and register the component under `pre`. This example uses highlight.js.
+
+Omit `@ai-markdown/styles` if already installed. If your adapter is on an older release, [install the matching version of the styles package](troubleshooting.md#the-build-cannot-find-ai-markdownstyles) separately.
 
 <!-- framework-tabs -->
 
@@ -806,7 +808,7 @@ export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { status: Statu
 
 **React + Mantine**
 
-Custom language previews use the React toolbar. Keep the providers and styles from the [quick start](quick-start.md?framework=mantine) and add `@ai-markdown/styles` at the same version as `@ai-markdown/react`.
+Custom language previews use the React toolbar. Keep the providers and styles from the [quick start](quick-start.md?framework=mantine) and [install `@ai-markdown/styles`](troubleshooting.md#the-build-cannot-find-ai-markdownstyles) at the same version as `@ai-markdown/react`.
 
 ```bash
 pnpm add @ai-markdown/styles

@@ -11,8 +11,10 @@ Vue components, composables and types for rendering streaming Markdown.
 
 ## Installation
 
+Requires Vue 3.5.13 or a later 3.x release.
+
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles katex
 ```
 
 - `core` and `engine` are installed automatically at the same version.

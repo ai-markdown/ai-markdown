@@ -13,8 +13,10 @@
 
 ## 安装
 
+需要 Vue 3.5.13 或更高的 3.x 版本。
+
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles katex
 ```
 
 - `core` 和 `engine` 会自动安装为相同版本。

@@ -262,7 +262,7 @@ defineProps<{ content: string }>();
 
 **React + Mantine**
 
-Install the image and table styles at the same version as `@ai-markdown/react`.
+For images and tables, [match the styles](troubleshooting.md#the-build-cannot-find-ai-markdownstyles) to your installed version of `@ai-markdown/react`.
 
 ```bash
 pnpm add @ai-markdown/styles
@@ -567,7 +567,7 @@ In the diagram source view, the copy button uses the theme's `copyLabel` and `co
 
 ### Default objects
 
-The defaults can also be imported, for example to check a translation for completeness:
+To check a translation for completeness, import the defaults from `@ai-markdown/core`. Use the same version as your React or Vue adapter.
 
 ```bash
 pnpm add @ai-markdown/core

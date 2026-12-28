@@ -60,8 +60,10 @@ AI Markdown 由九个包组成。大多数应用只需按[快速开始](quick-st
 
 <span id="react-19"></span>
 
+需要 React 19 和 React DOM 19。
+
 ```bash
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 `@ai-markdown/styles` 是可选的。自行提供全部样式时可以不安装。
@@ -70,8 +72,10 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 
 <span id="vue-35"></span>
 
+需要 Vue 3.5.13 或更高的 3.x 版本。
+
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles katex
 ```
 
 `@ai-markdown/styles` 是可选的。自行提供全部样式时可以不安装。
@@ -81,14 +85,15 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 <span id="react-with-mantine-9"></span>
 <span id="react-与-mantine-9"></span>
 
+需要 Mantine 9，以及与之兼容的 React 19 和 React DOM 19。
+
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19.2.0 react-dom@^19.2.0 \
-  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex mermaid@^12.4.1
+  @mantine/core @mantine/hooks @mantine/code-highlight \
+  highlight.js katex mermaid@^12.4.1
 ```
 
-- 所有 `@mantine/*` 包（包括 `@mantine/hooks`）使用同一版本。检查 React 和 React DOM 是否满足该版本的对等依赖要求。
+- 所有 `@mantine/*` 包的版本都要与 `@mantine/core` 一致。已使用 Mantine 的项目只需补装缺少的包。
 - Mantine 使用其他高亮器时，可以不安装 `highlight.js`。
 - 使用[独立入口](#default-and-independent-entries)时，可以不安装 `mermaid`。
 - 使用[表格](tables.md)、[图片](images.md)组件或[自定义语言预览](code-blocks.md?framework=mantine#custom-rendering-for-a-language)的工具栏时，另需安装 `@ai-markdown/styles`。
@@ -108,7 +113,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 以下两个插件可单独用于 unified 流水线，不需要 React 或 Vue：
 
 ```bash
-pnpm add @ai-markdown/rehype-katex katex@^0.19
+pnpm add @ai-markdown/rehype-katex katex
 pnpm add @ai-markdown/remark-mark-highlight
 ```
 
@@ -167,7 +172,7 @@ pnpm add @ai-markdown/code-language-detector
 
 本指南针对 `3.13.4` 版本系列。该版本之后合并、尚未发布的改动见[未发布](release-highlights.md#unreleased)。
 
-省略版本号时，默认安装 npm 的 `latest` 版本。需要可复现的构建时，请固定版本并保留锁文件。对比已安装的版本与 npm 上的版本：
+有些包管理器会等新版本发布一段时间后才允许安装。省略版本号时，你可能会装到较早的版本。需要可复现的构建时，请固定版本并保留锁文件。可以用以下命令对比已安装版本和 npm 的 `latest`，并查看对等依赖要求。
 
 ```bash
 pnpm list "@ai-markdown/*"

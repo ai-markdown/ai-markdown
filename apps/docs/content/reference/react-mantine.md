@@ -9,14 +9,16 @@ Mantine typography, code blocks and diagrams for the [React package](react.md).
 
 ## Installation
 
+Use Mantine 9 with compatible versions of React 19 and React DOM 19.
+
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19.2.0 react-dom@^19.2.0 \
-  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex mermaid@^12.4.1
+  @mantine/core @mantine/hooks @mantine/code-highlight \
+  highlight.js katex mermaid@^12.4.1
 ```
 
-- Keep all three Mantine packages at the same version and check their React requirements. For example, Mantine 9.9.1 requires React and React DOM `^19.2.0`.
+- Check the React requirements of your Mantine version. For example, Mantine 9.9.1 requires React and React DOM `^19.2.0`.
+- Match `@mantine/hooks` and `@mantine/code-highlight` to your `@mantine/core` version. Match `@ai-markdown/react-mantine` to `@ai-markdown/react`.
 - For [tables and images](#custom-components) or a [custom language renderer](../guides/code-blocks.md?framework=mantine#custom-rendering-for-a-language), add `@ai-markdown/styles` at the same version as `@ai-markdown/react`.
 
 ### Peer dependencies
@@ -233,7 +235,7 @@ Without `colorScheme`, the component follows `MantineProvider`. Under `auto` it 
 
 ## Custom components
 
-Tables and images can be [registered](../guides/optional-components.md) too. They are the components of the React package, and their styles come from `@ai-markdown/styles`:
+Tables and images can be [registered](../guides/optional-components.md) too. They use the React components. [Match the version](../guides/troubleshooting.md#the-build-cannot-find-ai-markdownstyles) of `@ai-markdown/styles` to `@ai-markdown/react`.
 
 ```bash
 pnpm add @ai-markdown/styles

@@ -27,8 +27,10 @@ Start in an existing app. Builds and server rendering require Node.js 22.12 or l
 
 ### React
 
+Requires React 19 and React DOM 19.
+
 ```bash
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 ```tsx
@@ -50,8 +52,10 @@ Save this as `Answer.tsx`. Try `<Answer content="Hello **world**!" />` or [strea
 
 ### Vue
 
+Requires Vue 3.5.13 or a later 3.x release.
+
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles katex
 ```
 
 ```vue
@@ -78,14 +82,15 @@ Save this as `Answer.vue`. Try `<Answer content="Hello **world**!" />` or [strea
 
 Use [`@ai-markdown/react-mantine`](./packages/react-mantine/README.md#quick-start) for Mantine 9 typography, highlighted code and Mermaid diagrams. It accepts the same `content` and `streaming` props as the React component.
 
+Use React 19 and React DOM 19 versions supported by your Mantine release.
+
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19.2.0 react-dom@^19.2.0 \
-  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex mermaid@^12.4.1
+  @mantine/core @mantine/hooks @mantine/code-highlight \
+  highlight.js katex mermaid@^12.4.1
 ```
 
-Match the versions within each scope (`@ai-markdown` and `@mantine`). Follow the [Mantine quick start](https://ai-markdown.github.io/docs/guides/quick-start/?framework=mantine) for providers and CSS import order.
+Match `@ai-markdown/react-mantine` to `@ai-markdown/react`. If you already use Mantine, add only the missing Mantine packages at the same version as `@mantine/core`. Follow the [Mantine quick start](https://ai-markdown.github.io/docs/guides/quick-start/?framework=mantine) for providers and CSS import order.
 
 [Streaming chat](https://ai-markdown.github.io/docs/guides/chat/?framework=mantine) · [Code blocks](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine) · [Mantine props](https://ai-markdown.github.io/docs/react/mantine/#props)
 

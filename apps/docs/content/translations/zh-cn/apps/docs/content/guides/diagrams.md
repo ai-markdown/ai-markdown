@@ -24,6 +24,8 @@
 
 ## 渲染 Mermaid 图表
 
+如果已经安装了 `@ai-markdown/styles`，可从命令中省略它。使用旧版适配器时，请单独[补装同版本的样式包](troubleshooting.md#the-build-cannot-find-ai-markdownstyles)。
+
 <!-- framework-tabs -->
 
 **React**

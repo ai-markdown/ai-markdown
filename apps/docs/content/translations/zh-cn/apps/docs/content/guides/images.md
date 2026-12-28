@@ -21,6 +21,8 @@
 
 把组件注册到 `img`，将示例中的两个图片路径换成自己的。
 
+已安装 `@ai-markdown/styles` 的项目可以跳过安装命令。补装时，请[选择与 React 或 Vue 适配器相同的版本](troubleshooting.md#the-build-cannot-find-ai-markdownstyles)。
+
 <!-- framework-tabs -->
 
 **React**
@@ -85,8 +87,6 @@ export function Photos() {
 ```
 
 <!-- /framework-tabs -->
-
-`@ai-markdown/styles` 的版本要与框架包相同。
 
 | 操作       | 鼠标和触摸                       | 键盘                            |
 | ---------- | -------------------------------- | ------------------------------- |

@@ -16,33 +16,36 @@ To parse Markdown or generate HTML in Node.js, start with [Engine and Core witho
 
 **React**
 
-```bash
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
-```
+Requires React 19 and React DOM 19.
 
-Requires React and React DOM 19.
+```bash
+pnpm add @ai-markdown/react @ai-markdown/styles katex
+```
 
 **Vue**
 
+Requires Vue 3.5.13 or a later 3.x release.
+
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles katex
 ```
 
-Requires Vue 3.5.13 or a later Vue 3 release. `@ai-markdown/vue@3.13.2` also accepts older 3.5 patches, but unmounting the smooth streaming component can throw there.
+`@ai-markdown/vue@3.13.2` accepts earlier Vue 3.5 patches, but unmounting the smooth streaming component can throw on those versions.
 
 For an upgrade from `3.10.0` or earlier, see the [Vue migration](framework-transition.md#vue-adapter-migration).
 
 **React + Mantine**
 
+Use Mantine 9 with compatible versions of React 19 and React DOM 19.
+
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19.2.0 react-dom@^19.2.0 \
-  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex mermaid@^12.4.1
+  @mantine/core @mantine/hooks @mantine/code-highlight \
+  highlight.js katex mermaid@^12.4.1
 ```
 
-- In an existing Mantine 9 app, check the peer dependencies of your version. For example, Mantine 9.9.1 requires React and React DOM `^19.2.0`.
-- Keep `@mantine/core`, `@mantine/hooks` and `@mantine/code-highlight` on the same version.
+- Mantine 9.9.1, for example, requires React and React DOM `^19.2.0`.
+- If you already use Mantine, add only the missing Mantine packages at the same version as `@mantine/core`.
 - Keep `@ai-markdown/react-mantine` and `@ai-markdown/react` on the same version.
 - Install `mermaid` for the default entry. Without it, some bundlers fail while Vite builds the app without working diagrams. See [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out).
 

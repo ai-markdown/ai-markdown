@@ -53,8 +53,10 @@ Optional components are part of the package. Import and [register](optional-comp
 
 <span id="react-19"></span>
 
+Requires React 19 and React DOM 19.
+
 ```bash
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 `@ai-markdown/styles` is optional. Leave it out to supply all CSS yourself.
@@ -63,8 +65,10 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 
 <span id="vue-35"></span>
 
+Requires Vue 3.5.13 or a later 3.x release.
+
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles katex
 ```
 
 `@ai-markdown/styles` is optional. Leave it out to supply all CSS yourself.
@@ -73,14 +77,15 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 
 <span id="react-with-mantine-9"></span>
 
+Use Mantine 9 with compatible versions of React 19 and React DOM 19.
+
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19.2.0 react-dom@^19.2.0 \
-  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex mermaid@^12.4.1
+  @mantine/core @mantine/hooks @mantine/code-highlight \
+  highlight.js katex mermaid@^12.4.1
 ```
 
-- Keep all `@mantine/*` packages, including `@mantine/hooks`, on one version. Check that React and React DOM meet that version's peer requirements.
+- Keep all `@mantine/*` packages on the same version as `@mantine/core`. In an existing Mantine app, install only the missing packages.
 - Leave out `highlight.js` when Mantine uses another highlighter.
 - Leave out `mermaid` with an [independent entry](#default-and-independent-entries).
 - Add `@ai-markdown/styles` for [tables](tables.md), [images](images.md) or the toolbar for [custom language previews](code-blocks.md?framework=mantine#custom-rendering-for-a-language).
@@ -97,7 +102,7 @@ All three integrations require KaTeX even without math in the content.
 These two plugins work in a unified pipeline without React or Vue:
 
 ```bash
-pnpm add @ai-markdown/rehype-katex katex@^0.19
+pnpm add @ai-markdown/rehype-katex katex
 pnpm add @ai-markdown/remark-mark-highlight
 ```
 
@@ -150,7 +155,7 @@ pnpm add @ai-markdown/code-language-detector
 
 This guide targets the `3.13.4` package train. See [Unreleased](release-highlights.md#unreleased) for any changes merged after that version.
 
-An unversioned install uses npm's `latest` tag. For reproducible builds, pin exact versions and keep the lockfile. Compare your installation with npm:
+If your package manager enforces a minimum release age, an unversioned install can select an older release. Pin exact versions and keep the lockfile for reproducible builds. Compare your installation with npm's `latest` tag and peer requirements.
 
 ```bash
 pnpm list "@ai-markdown/*"

@@ -18,7 +18,7 @@ AI Markdown 的 React、Vue 和 Mantine 渲染器已内置这个插件。使用�
 运行下面的 Markdown 转 HTML 示例时，一次装好解析器、公式语法插件、HTML 转换器和序列化工具。
 
 ```bash
-pnpm add @ai-markdown/rehype-katex katex@^0.19 \
+pnpm add @ai-markdown/rehype-katex katex \
   unified remark-parse remark-math remark-rehype rehype-stringify
 ```
 

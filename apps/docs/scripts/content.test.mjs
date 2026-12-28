@@ -75,6 +75,33 @@ test('public package lists match the release manifest in every language', () => 
   }
 });
 
+test('adapter install commands agree across READMEs and guides in every language', () => {
+  const read = (source) => readFileSync(resolve(root, source), 'utf8');
+  const { mermaid } = JSON.parse(read('packages/react-mantine/package.json')).peerDependencies;
+  const examples = {
+    react: '@ai-markdown/styles katex',
+    vue: '@ai-markdown/styles katex',
+    'react-mantine': `@ai-markdown/react @mantine/core @mantine/hooks @mantine/code-highlight highlight.js katex mermaid@${mermaid}`,
+  };
+  const guides = ['apps/docs/content/guides/quick-start.md', 'apps/docs/content/guides/getting-started.md'];
+  const entries = pages();
+  for (const [adapter, dependencies] of Object.entries(examples)) {
+    const expected = `pnpm add @ai-markdown/${adapter} ${dependencies}`;
+    const sources = ['README.md', `packages/${adapter}/README.md`];
+    const reference = `apps/docs/content/reference/${adapter}.md`;
+    for (const { source, canonicalSource = source } of entries) {
+      if (canonicalSource === reference || guides.includes(canonicalSource)) sources.push(source);
+    }
+    for (const source of sources) {
+      const commands = read(source)
+        .replace(/\\\r?\n/g, '')
+        .replace(/[ \t]+/g, ' ')
+        .split(/\r?\n/);
+      assert.ok(commands.includes(expected), `${source} is missing ${expected}`);
+    }
+  }
+});
+
 test('each package reference lists its public import paths in both languages', () => {
   const entries = pages();
   const missing = [];

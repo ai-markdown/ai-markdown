@@ -23,7 +23,9 @@
 
 ## 代码高亮与复制
 
-安装高亮器，并把组件注册到 `pre`。以下示例使用 highlight.js：
+安装高亮器，并把组件注册到 `pre`。以下示例使用 highlight.js。
+
+如果已经安装了 `@ai-markdown/styles`，可从命令中省略它。使用旧版适配器时，请单独[补装同版本的样式包](troubleshooting.md#the-build-cannot-find-ai-markdownstyles)。
 
 <!-- framework-tabs -->
 
@@ -831,7 +833,7 @@ export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { status: Statu
 
 **React + Mantine**
 
-自定义语言预览使用 React 的工具栏。保留[快速开始](quick-start.md?framework=mantine)中的 Provider 和样式，另装与 `@ai-markdown/react` 同版本的 `@ai-markdown/styles`。
+自定义语言预览使用 React 的工具栏。保留[快速开始](quick-start.md?framework=mantine)中的 Provider 和样式，并[补装与 `@ai-markdown/react` 同版本的 `@ai-markdown/styles`](troubleshooting.md#the-build-cannot-find-ai-markdownstyles)。
 
 ```bash
 pnpm add @ai-markdown/styles
