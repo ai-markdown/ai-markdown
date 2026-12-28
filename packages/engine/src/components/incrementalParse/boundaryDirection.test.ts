@@ -22,10 +22,11 @@
 
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
-import { soakParams, soakTimeout } from './soakTelemetry';
+import { failCoverage, soakParams, soakTimeout } from './soakTelemetry';
 import isEqual from 'lodash-es/isEqual';
 
 import { attributeHastChildren } from './attributeHastChildren';
+import { lateDefinitionFuture } from './boundaryDirectionHarness';
 import { abstractSignature } from './checkpointAbstraction';
 import { computeFreezeBoundary, type FreezeScanCheckpointInternal } from './computeFreezeBoundary';
 import { CATALOG, scannerProfile } from './testPluginCatalog';
@@ -107,6 +108,8 @@ describe(`boundary direction battery (runs=${RUNS} seed=${SEED}, futures=${FUTUR
   test('frozen output is stable under every hazard future', { timeout: TIMEOUT_MS }, () => {
     let boundaries = 0;
     let compared = 0;
+    let targetedPrefixes = 0;
+    let targetedComparisons = 0;
     const beat = soakBeat('futures', RUNS);
     fc.assert(
       fc.property(fc.oneof(benignDocArb, hazardDocArb), fc.integer({ min: 1, max: 7 }), (fuzz: FuzzDoc, cutDenom) => {
@@ -125,26 +128,40 @@ describe(`boundary direction battery (runs=${RUNS} seed=${SEED}, futures=${FUTUR
 
         const base = frozenRegion(prefix, boundary, config);
         if (base.count > 0) compared += 1;
-        for (const future of FUTURES) {
+        const targeted = lateDefinitionFuture(prefix.slice(0, boundary));
+        if (targeted) targetedPrefixes++;
+        for (const future of targeted ? [...FUTURES, targeted] : FUTURES) {
           const extended = frozenRegion(prefix + future, boundary, config);
           if (extended.count !== base.count || !isEqual(extended.children, base.children)) {
             expect.fail(
               `UNDER-BLOCK: boundary=${boundary} prefix=${JSON.stringify(prefix)} future=${JSON.stringify(future)} — frozen region changed (${base.count} → ${extended.count} children)`
             );
           }
+          if (future === targeted) targetedComparisons++;
         }
       }),
-      soakParams('futures', { numRuns: RUNS, seed: SEED }, () => ({ boundaries, compared, futures: FUTURES.length }))
+      soakParams('futures', { numRuns: RUNS, seed: SEED }, () => ({
+        boundaries,
+        compared,
+        futures: FUTURES.length,
+        targetedPrefixes,
+        targetedComparisons,
+      }))
     );
     beat.finish();
     (process as unknown as { stdout?: { write(text: string): void } }).stdout?.write(
-      `[direction] samples=${RUNS} boundaries=${boundaries} compared=${compared}\n`
+      `[direction] samples=${RUNS} boundaries=${boundaries} compared=${compared} targeted=${targetedComparisons}/${targetedPrefixes}\n`
     );
     // A boundary whose frozen region holds no positioned node compares
     // nothing under any future (a region of definitions, for one), so the
     // floor counts prefixes that had something to compare:
     // 18-22% of the runs, measured.
-    expect(compared, 'prefixes with frozen output to compare').toBeGreaterThan(RUNS / 8);
+    if (compared <= RUNS / 8)
+      failCoverage(
+        'futures',
+        SEED,
+        `direction coverage: compared=${compared}, required >${RUNS / 8} (FUZZ_SEED=${SEED} FUZZ_RUNS=${RUNS})`
+      );
   });
 });
 

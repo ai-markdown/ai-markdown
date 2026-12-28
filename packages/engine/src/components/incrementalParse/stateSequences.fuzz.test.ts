@@ -31,11 +31,12 @@
 
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
-import { soakParams, soakTimeout } from './soakTelemetry';
+import { failCoverage, soakParams, soakTimeout } from './soakTelemetry';
 import isEqual from 'lodash-es/isEqual';
 
 import { preprocessAIMDFrame } from '../../preprocessors';
 import { createIncrementalLatexPreprocessor } from '../../preprocessors/latex';
+import { sameFrame } from '../../preprocessors/mathPreviewProbe';
 import { seamDocArb, soupDocArb } from '../../preprocessors/latexEntryFuzz';
 import { collectDefLabels, createDefLabelScanner, type DefLabels } from '../collectDefLabels';
 import { buildPhantomSuffix, createPhantomSuffixCloser, phantomSuffixCloser } from '../remarkInjectPhantomDefs';
@@ -61,6 +62,15 @@ const FC_PARAMS = { numRuns: RUNS, seed: SEED } as const;
 const emit = (line: string): void => {
   (process as unknown as { stdout?: { write(text: string): void } }).stdout?.write(line);
 };
+
+function minimum(group: 'sessions' | 'replacements', metric: string, count: number, floor: number) {
+  if (count >= floor) return;
+  failCoverage(
+    group,
+    SEED,
+    `state ${group} coverage: ${metric}=${count}, minimum=${floor} (FUZZ_SEED=${SEED} FUZZ_RUNS=${RUNS})`
+  );
+}
 
 // ── parse sessions ──────────────────────────────────────────────────────
 
@@ -167,7 +177,7 @@ const stepArb: fc.Arbitrary<Step> = fc.oneof(
 interface Reached {
   frames: number;
   incremental: number;
-  /** Incremental frames after at least one change of the kind. */
+  /** Incremental frames after a change of this kind since the last reset. */
   after: Record<'rewrite' | 'config' | 'math' | 'labels', number>;
   /** Incremental frames of a caller that leaves the `$$` grammar open. */
   undeclared: number;
@@ -202,8 +212,9 @@ function driveSession(first: string, startConfig: number, steps: readonly Step[]
   // the setting changes — the lifetimes pipelineSession and the adapters use.
   let closer = createPhantomSuffixCloser(config.math !== false);
   let scanner = createScanner(config);
-  const changed = { rewrite: false, config: false, math: false, labels: false };
-  let suppliedLabels = 0;
+  const changed = new Set<keyof Reached['after']>();
+  let suppliedFootnotes = new Set<string>();
+  let suppliedLinks = new Set<string>();
 
   const frame = (why: string): boolean => {
     const grammar = { math: config.math !== false, definitionList: config.defList };
@@ -226,9 +237,11 @@ function driveSession(first: string, startConfig: number, steps: readonly Step[]
       if (streamed) reached.closed += 1;
       phantomSuffix = streamed + definitions;
     }
-    const supplied = missingFootnotes.size + missingLinks.size;
-    if (supplied < suppliedLabels) reached.withdrawn += 1;
-    suppliedLabels = supplied;
+    // A withdrawal and a new definition can arrive on the same frame.
+    if (!suppliedFootnotes.isSubsetOf(missingFootnotes) || !suppliedLinks.isSubsetOf(missingLinks))
+      reached.withdrawn += 1;
+    suppliedFootnotes = missingFootnotes;
+    suppliedLinks = missingLinks;
 
     const options: AdvanceOptions = {
       ...buildCrossChunkAdvanceOptions(missingFootnotes, missingLinks, config),
@@ -239,21 +252,34 @@ function driveSession(first: string, startConfig: number, steps: readonly Step[]
     // An unchanged frame returns the previous one: no splice to count.
     const repeated = state !== null && state.content === content && state.phantomSuffix === phantomSuffix;
     const result = advanceIncrementalParse(state, content, options);
-    state = result.nextState;
+    const { boundary, nextState, usedIncremental } = result;
+    const spliced = usedIncremental && !repeated;
+    const where = `incremental=${usedIncremental} boundary=${boundary} suffix=${JSON.stringify(phantomSuffix)}`;
+    // A full parse can prepare a positive stable boundary for the next frame.
+    // An identical frame can reuse a tree with a zero boundary.
+    if (!usedIncremental && boundary !== 0) fail('full parse reported a splice boundary', where);
+    const sharedBoundary = Math.min(state?.stableBoundary ?? 0, nextState.stableBoundary);
+    if (spliced && !(Number.isSafeInteger(boundary) && boundary > 0 && boundary <= sharedBoundary))
+      fail('splice outside the shared stable prefix', `${where} sharedBoundary=${sharedBoundary}`);
+    if (nextState.content !== content || nextState.phantomSuffix !== phantomSuffix)
+      fail('retained text or suffix differs from frame inputs', where);
+    if (nextState.mathFlow !== options.mathFlow)
+      fail('retained mathFlow differs', `${where} actual=${nextState.mathFlow} expected=${options.mathFlow}`);
+    if (nextState.gfmTaskListItems !== options.gfmTaskListItems) fail('retained gfmTaskListItems differs', where);
+    state = nextState;
     const expected = runFullWith(content + phantomSuffix, options);
-    const where = `incremental=${result.usedIncremental} boundary=${result.boundary} suffix=${JSON.stringify(phantomSuffix)}`;
     if (!isEqual(result.mdast, expected.mdast))
       fail('mdast differs', `${where} ${diffLocation(result.mdast, expected.mdast as never)}`);
     if (!isEqual(result.hast, expected.hast))
       fail('hast differs', `${where} ${diffLocation(result.hast, expected.hast as never)}`);
 
     reached.frames += 1;
-    if (result.usedIncremental && !repeated) {
+    if (spliced) {
       reached.incremental += 1;
       if (!declared) reached.undeclared += 1;
-      for (const kind of ['rewrite', 'config', 'math', 'labels'] as const) if (changed[kind]) reached.after[kind] += 1;
+      for (const kind of changed) reached.after[kind] += 1;
     }
-    return result.usedIncremental && !repeated;
+    return spliced;
   };
 
   const append = (length: number): void => {
@@ -276,18 +302,20 @@ function driveSession(first: string, startConfig: number, steps: readonly Step[]
         const kept = take(content, Math.floor((content.length * step.keep) / 100));
         content = withoutBom(kept + take(step.next, step.shown));
         pending = step.next.slice(content.length - kept.length);
-        if (!content.startsWith(before)) changed.rewrite = true;
+        if (!content.startsWith(before)) changed.add('rewrite');
         break;
       }
       case 'edit': {
         const before = content;
         const kept = take(content, Math.floor((content.length * step.at) / 100));
         content = withoutBom(kept + step.insert + content.slice(kept.length + step.cut));
-        if (!content.startsWith(before)) changed.rewrite = true;
+        if (!content.startsWith(before)) changed.add('rewrite');
         break;
       }
       case 'reset':
+        // A parse reset leaves the scanner, closer and supplied labels intact.
         state = null;
+        changed.clear();
         break;
       case 'blanks': {
         // A paragraph break the preprocessor takes back a frame later, as it
@@ -303,16 +331,16 @@ function driveSession(first: string, startConfig: number, steps: readonly Step[]
         const next = CONFIGS[step.index];
         if ((next.math !== false) !== (config.math !== false) || step.declared !== declared) {
           closer = step.declared ? createPhantomSuffixCloser(next.math !== false) : createPhantomSuffixCloser();
-          changed.math = true;
+          changed.add('math');
         }
         declared = step.declared;
         if (next.math !== config.math || next.defList !== config.defList) scanner = createScanner(next);
-        if (next !== config) changed.config = true;
+        if (next !== config) changed.add('config');
         config = next;
         break;
       }
       case 'labels':
-        if (step.footnotes !== footnotes || step.links !== links) changed.labels = true;
+        if (step.footnotes !== footnotes || step.links !== links) changed.add('labels');
         footnotes = step.footnotes;
         links = step.links;
         break;
@@ -363,18 +391,12 @@ describe(`state sequences (runs=${RUNS} seed=${SEED})`, () => {
     );
     beat.finish();
     emit(`[state] sessions=${RUNS} ${JSON.stringify(reached)}\n`);
-    // Measured under the shipped reference mode over 7 seeds of 300 sessions,
-    // per session at the lowest: incremental share 0.20, frames after a change
-    // 0.64, rewinds 0.12, withdrawn 0.29, closed 0.66.
-    expect(reached.incremental / reached.frames, 'incremental share').toBeGreaterThan(0.1);
+    // Strictly more than 10% of all frames must splice.
+    minimum('sessions', 'incremental', reached.incremental, Math.floor(reached.frames / 10) + 1);
     for (const [kind, frames] of Object.entries(reached.after))
-      expect(frames, `incremental frames after a ${kind} change`).toBeGreaterThanOrEqual(Math.max(1, RUNS / 10));
-    expect(reached.undeclared, 'incremental frames without a math declaration').toBeGreaterThanOrEqual(
-      Math.max(1, RUNS / 20)
-    );
-    expect(reached.rewinds, 'blank lines taken back and spliced').toBeGreaterThanOrEqual(Math.max(1, RUNS / 20));
-    expect(reached.withdrawn, 'labels withdrawn').toBeGreaterThanOrEqual(Math.max(1, RUNS / 20));
-    expect(reached.closed, 'suffixes behind a closer').toBeGreaterThanOrEqual(Math.max(1, RUNS / 20));
+      minimum('sessions', 'after.' + kind, frames, Math.max(1, RUNS / 10));
+    for (const key of ['undeclared', 'rewinds', 'withdrawn', 'closed'] as const)
+      minimum('sessions', key, reached[key], Math.max(1, RUNS / 20));
   });
 
   test('latex replacements: every frame equals the stateless result', { timeout: TIMEOUT_MS }, () => {
@@ -396,7 +418,7 @@ describe(`state sequences (runs=${RUNS} seed=${SEED})`, () => {
           const streamed = preprocessAIMDFrame(snapshot, { streaming: true, latexPreprocessor });
           const fresh = preprocessAIMDFrame(snapshot, { streaming: true });
           frames += 1;
-          if (JSON.stringify(streamed) !== JSON.stringify(fresh))
+          if (!sameFrame(streamed, fresh))
             expect.fail(
               `latex state differs ${note}: snapshot=${JSON.stringify(snapshot)}\n` +
                 `  stateless: ${JSON.stringify(fresh)}\n  streamed:  ${JSON.stringify(streamed)}`
@@ -425,7 +447,7 @@ describe(`state sequences (runs=${RUNS} seed=${SEED})`, () => {
     );
     // A replacement tests nothing unless something was frozen to drop, and
     // half of what can go wrong needs the second document to freeze too.
-    expect(replacedAfterFreeze, 'documents replaced after a freeze').toBeGreaterThanOrEqual(Math.max(1, RUNS / 10));
-    expect(frozeAgain, 'replacements that froze again').toBeGreaterThanOrEqual(Math.max(1, RUNS / 10));
+    minimum('replacements', 'replacedAfterFreeze', replacedAfterFreeze, Math.max(1, RUNS / 10));
+    minimum('replacements', 'frozeAgain', frozeAgain, Math.max(1, RUNS / 10));
   });
 });

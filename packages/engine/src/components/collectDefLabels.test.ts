@@ -393,6 +393,17 @@ describe('createDefLabelScanner', () => {
     expect(second).toBe(first);
   });
 
+  test('the default parser honors definition lists without math and preserves unchanged answers', () => {
+    const scanner = createDefLabelScanner({ math: false, definitionList: true });
+    const source = 'Term\n: [b]: /beta';
+    const initial = scanner.scan(source);
+    expect(asPlain(initial)).toEqual({ fn: [], link: ['B'] });
+    expect(scanner.scan(source + '2')).toBe(initial);
+    const next = scanner.scan(source + '2\n\n[^b]: note');
+    expect(asPlain(next)).toEqual({ fn: ['B'], link: ['B'] });
+    expect(next).not.toBe(initial);
+  });
+
   test('non-append change (regeneration) falls back to a full parse', () => {
     const scanner = createDefLabelScanner();
     scanner.scan('[old]: /url\n\ntext');

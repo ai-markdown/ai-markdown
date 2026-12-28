@@ -36,9 +36,15 @@
 
 import { expect } from 'vitest';
 import isEqual from 'lodash-es/isEqual';
+import type { Nodes as MdastNode } from 'mdast';
 
 import { parseStage, transformStage } from '../markdown';
-import { buildPhantomSuffix, createPhantomSuffixCloser, phantomSuffixCloser } from '../remarkInjectPhantomDefs';
+import {
+  buildPhantomSuffix,
+  createPhantomSuffixCloser,
+  phantomDefinitionsOf,
+  phantomSuffixCloser,
+} from '../remarkInjectPhantomDefs';
 import { advanceIncrementalParse, type AdvanceOptions, type IncrementalParseState } from './advanceIncrementalParse';
 import { adapterGrammar, buildAdvanceOptions, type CatalogConfig } from './testPluginCatalog';
 
@@ -134,9 +140,6 @@ export function diffLocation(actual: unknown, expected: unknown, path = 'root'):
 export interface StreamStats {
   frames: number;
   incrementalFrames: number;
-  /** Incremental frames that also re-rendered frozen blocks whose link
-   *  definition values changed (referenceRepair.ts) — optimistic mode only. */
-  repairedFrames: number;
 }
 
 export interface StreamOptions {
@@ -244,29 +247,12 @@ function runStream(
   const progress = streamOptions?.progress;
   let state: IncrementalParseState | null = null;
   let incrementalFrames = 0;
-  let repairedFrames = 0;
-  // A splice transforms its tail once; a second transform on the same
-  // incremental frame looks for references to repair. Finding none it returns
-  // the tree it was given, the same on every call; a repair builds a new one.
-  let transforms = 0;
-  let repaired = false;
-  const measured: AdvanceOptions = {
-    ...options,
-    measure: (stage, fn) => {
-      const value = fn();
-      if (stage === 'transform' && ++transforms === 2) repaired = value !== null && value !== fn();
-      return value;
-    },
-  };
 
   snapshots.forEach((snapshot, frame) => {
     if (progress) progress.frame = frame;
-    transforms = 0;
-    repaired = false;
-    const result = advanceIncrementalParse(state, snapshot, measured);
+    const result = advanceIncrementalParse(state, snapshot, options);
     state = result.nextState;
     if (result.usedIncremental) incrementalFrames += 1;
-    if (result.usedIncremental && repaired) repairedFrames += 1;
 
     // The engine has already run for this frame; only the comparison is
     // sampled, and only on fallback frames.
@@ -294,7 +280,7 @@ function runStream(
         `If zero engagement IS the assertion here, pass { minIncrementalFrames: 0 }.`
     );
   }
-  return { frames: snapshots.length, incrementalFrames, repairedFrames };
+  return { frames: snapshots.length, incrementalFrames };
 }
 
 /** One cross-chunk frame: chunk content plus the registry's missing labels
@@ -303,6 +289,13 @@ export interface FramePair {
   content: string;
   footnotes: string[];
   links: string[];
+}
+
+// A generated closer extends source spans. Only omit positions on actual
+// mdast nodes, preserving metadata (including data.position) verbatim.
+function withoutPositions(node: MdastNode): unknown {
+  const { position: _position, ...rest } = node;
+  return 'children' in rest ? { ...rest, children: rest.children.map(withoutPositions) } : rest;
 }
 
 /**
@@ -314,10 +307,12 @@ export function runCrossChunk(
   name: string,
   frames: FramePair[],
   optionsFor: (f: FramePair) => AdvanceOptions
-): { incrementalFrames: number; results: boolean[] } {
+): { incrementalFrames: number; results: boolean[]; changes: number } {
   let state: IncrementalParseState | null = null;
   let incrementalFrames = 0;
   const results: boolean[] = [];
+  let previousDefs: string | undefined;
+  let changes = 0;
   let streamCloser: ReturnType<typeof createPhantomSuffixCloser> | null = null;
   frames.forEach((frame, i) => {
     const frameOptions = optionsFor(frame);
@@ -359,8 +354,7 @@ export function runCrossChunk(
         rehypePlugins: [],
         remarkRehypeOptions: {},
       }).mdast;
-      const strip = (t: unknown) => JSON.stringify(t, (k, v) => (k === 'position' ? undefined : v));
-      if (strip(bare) !== strip(closed)) {
+      if (!isEqual(withoutPositions(bare), withoutPositions(closed))) {
         expect.fail(
           `${name} frame=${i} closer ${JSON.stringify(closer)} is not output-neutral for ${JSON.stringify(frame.content)}`
         );
@@ -369,6 +363,11 @@ export function runCrossChunk(
     const options = { ...frameOptions, phantomSuffix: suffix };
     const result = advanceIncrementalParse(state, frame.content, options);
     state = result.nextState;
+    // Count definitions actually consumed by the engine. An open fence can
+    // change the closer without any registry update.
+    const consumed = phantomDefinitionsOf(state.phantomSuffix);
+    if (previousDefs !== undefined && previousDefs !== consumed) changes++;
+    previousDefs = consumed;
     if (result.usedIncremental) incrementalFrames += 1;
     results.push(result.usedIncremental);
 
@@ -387,5 +386,5 @@ export function runCrossChunk(
       expect.fail(`${label} — mdast mismatch: ${diffLocation(result.mdast, full.mdast)}`);
     }
   });
-  return { incrementalFrames, results };
+  return { incrementalFrames, results, changes };
 }

@@ -120,6 +120,22 @@ describe('advanceIncrementalParse — gates', () => {
     expect(spliced.nextState.stableBoundary).toBe(full.nextState.stableBoundary);
   });
 
+  test('changing definition-list support rescans unchanged text in both directions', () => {
+    // A definition can still reach the preceding term across a blank line.
+    const text = 'term\n\n';
+    const plain = { ...BASE(), ...ADAPTER_GRAMMAR };
+    const lists = { ...buildAdvanceOptions(CATALOG[2]), ...ADAPTER_GRAMMAR };
+    const initial = advanceIncrementalParse(null, text, plain);
+    const fresh = advanceIncrementalParse(null, text, lists);
+    expect(initial.nextState.stableBoundary).toBeGreaterThan(0);
+    expect(fresh.nextState.stableBoundary).toBe(0);
+
+    const enabled = advanceIncrementalParse(initial.nextState, text, lists);
+    const disabled = advanceIncrementalParse(enabled.nextState, text, plain);
+    expect(enabled.nextState.stableBoundary).toBe(fresh.nextState.stableBoundary);
+    expect(disabled.nextState.stableBoundary).toBe(initial.nextState.stableBoundary);
+  });
+
   test('measure hook: scan runs once per new content, zero-scan short-circuits skip it', () => {
     const stages: string[] = [];
     const options = {

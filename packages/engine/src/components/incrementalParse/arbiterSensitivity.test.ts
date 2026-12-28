@@ -22,9 +22,11 @@ import { describe, expect, test, vi } from 'vitest';
 import isEqual from 'lodash-es/isEqual';
 
 import { DEFAULT_PAYLOAD } from '../../fixtures/scenarios';
+import * as markdown from '../markdown';
 import { advanceIncrementalParse, type IncrementalParseState } from './advanceIncrementalParse';
-import { buildAdvanceOptions, CATALOG } from './testPluginCatalog';
-import { assertStreamEquivalence, runFull } from './spliceArbiterHarness';
+import * as repair from './referenceRepair';
+import { adapterGrammar, buildAdvanceOptions, buildCrossChunkAdvanceOptions, CATALOG } from './testPluginCatalog';
+import { assertStreamEquivalence, assertStreamEquivalenceFor, runCrossChunk, runFull } from './spliceArbiterHarness';
 import { scheduleSnapshots } from './fuzzGenerators';
 import { codePointSnapshots } from './codePointSnapshots';
 
@@ -134,5 +136,63 @@ describe('arbiter sensitivity (planted faults MUST be detected)', () => {
     expect(sepIdx).toBeGreaterThanOrEqual(0);
     corrupted.children.splice(sepIdx, 1);
     expect(isEqual(corrupted, expected.hast)).toBe(false);
+  });
+
+  test('the second repair must reach the next frame, not a measurement of the first', () => {
+    const doc = 'See [id]\n\n[id]: /a';
+    const config = CATALOG[0];
+    const options = { ...buildAdvanceOptions(config), ...adapterGrammar(config), optimisticReferences: true };
+    const original = repair.repairReferenceValues;
+    const calls: string[] = [];
+    const spy = vi.spyOn(repair, 'repairReferenceValues').mockImplementation((input) => {
+      calls.push(input.source);
+      const result = original(input);
+      if (calls.length === 2 && result) return { ...result, children: [] };
+      return result;
+    });
+    try {
+      expect(() =>
+        assertStreamEquivalenceFor('repair', [doc.slice(0, 9), doc, doc + 'b', doc + 'bc'], options, 'optimistic')
+      ).toThrow(/frame=3 .*hast mismatch/);
+      expect(calls).toEqual([doc + 'b', doc + 'bc']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test.each(['order', 'metadata', 'symbol', 'children'])('closer neutrality — %s', (change) => {
+    const content = 'See [SPEC].\n\n~~~ts\nlet a=1;';
+    const frame = { content, footnotes: ['A1'], links: ['SPEC'] };
+    const original = markdown.parseStage;
+    let injected = false;
+    const spy = vi.spyOn(markdown, 'parseStage').mockImplementation((options) => {
+      const result = original(options);
+      const { children } = result.mdast;
+      const code = children.at(-1);
+      if (code?.type !== 'code') return result;
+      const closed = options.children === content + '\n~~~';
+      if (change === 'metadata') Object.assign(code, { data: { position: closed ? 2 : 1 } });
+      if (closed) {
+        injected = true;
+        if (change === 'order') {
+          const { type, ...rest } = code;
+          children[children.length - 1] = { ...rest, type };
+        }
+        if (change === 'symbol') Object.assign(code, { [Symbol('extra')]: true });
+        if (change === 'children') children.reverse();
+      }
+      return result;
+    });
+    try {
+      const run = () =>
+        runCrossChunk('closer', [frame], () =>
+          buildCrossChunkAdvanceOptions(new Set(frame.footnotes), new Set(frame.links))
+        );
+      if (change === 'order') expect(run).not.toThrow();
+      else expect(run).toThrow(/not output-neutral/);
+      expect(injected).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
