@@ -330,6 +330,8 @@ test('oracle validates both actual seeds, independent totals, and strict blind, 
     spliceableProbes: 100000,
     incrementalProbes: 75000,
     definitionChangingProbes: 10000,
+    definitionChangingSplices: 5000,
+    eligibleIncrementalProbes: 70000,
     spliceFloorBase: 90000,
     snapshotNodesCompared: 150000,
     snapshotPositions: 100000,
@@ -343,6 +345,7 @@ test('oracle validates both actual seeds, independent totals, and strict blind, 
   const hazard = sample('hazard', plan.seedBase + 301, 0, 20000, metrics);
   const attempt = (other) => validateTaskCoverage(plan, task, { coverage: [benign, other] });
   attempt(hazard);
+  attempt({ ...hazard, metrics: { ...metrics, incrementalProbes: 50001, eligibleIncrementalProbes: 45001 } });
   assert.throws(() => attempt({ ...hazard, seed: benign.seed }), /input/);
   assert.throws(() => attempt({ ...hazard, driven: 5000 }), /incomplete/);
   for (const change of [
@@ -350,6 +353,10 @@ test('oracle validates both actual seeds, independent totals, and strict blind, 
     { probesRun: 102000 },
     { documentsProbed: 0 },
     { incrementalProbes: 100001 },
+    { definitionChangingSplices: 10001, eligibleIncrementalProbes: 64999 },
+    { definitionChangingSplices: undefined },
+    { eligibleIncrementalProbes: 70001 },
+    { incrementalProbes: 95001, eligibleIncrementalProbes: 90001 },
     { snapshotPositions: 100001 },
   ])
     assert.throws(() => attempt({ ...hazard, metrics: { ...metrics, ...change } }), /invalid soak coverage/);
@@ -358,7 +365,8 @@ test('oracle validates both actual seeds, independent totals, and strict blind, 
     { snapshotFirings: 1 },
     { fullyBlindDocs: 600 },
     { snapshotNodesCompared: 100000 },
-    { incrementalProbes: 45000 },
+    // The unadjusted 50,000 / 90,000 would incorrectly clear the strict floor.
+    { incrementalProbes: 50000, eligibleIncrementalProbes: 45000 },
     { snapshotPositions: 50000 },
   ])
     assert.throws(() => attempt({ ...hazard, metrics: { ...metrics, ...change } }), CoverageFailure);
@@ -467,6 +475,22 @@ test('census reconstructs owned ordinals, schedules and P2/P3 work for each band
     assert.throws(() => validateTaskCoverage(plan, task, { coverage: changed }), /invalid soak coverage/);
   }
   const [fragment, name, bfs, defList] = coverage;
+  const profiles = fragment.metrics.profiles;
+  const withProfiles = (profiles) =>
+    validateTaskCoverage(plan, task, {
+      coverage: [{ ...fragment, metrics: { ...fragment.metrics, profiles } }, name, bfs, defList],
+    });
+  withProfiles(profiles.map((s) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(s)).reverse()))));
+  for (const changed of [
+    profiles.toReversed(),
+    [profiles[1], profiles[1]],
+    [profiles[0].replace('false', 'true'), profiles[1]],
+    [profiles[0].replace('}', ',"referenceTaint":false}'), profiles[1]],
+    [JSON.parse(profiles[0]), profiles[1]],
+    ['{', profiles[1]],
+    profiles.slice(1),
+  ])
+    assert.throws(() => withProfiles(changed), /invalid soak coverage.*domain/);
   for (const [band, change] of [
     [0, { boundaries: 0 }],
     [0, { probes: 675 }],

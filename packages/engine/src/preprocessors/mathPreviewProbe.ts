@@ -11,6 +11,7 @@ import {
 import { sanitizeSchema } from '../components/sanitizeSchema';
 import { defaultEnginePlugins } from '../plugins/catalog';
 import { renderMathPreview } from '../components/renderMathPreview';
+import type { preprocessAIMDFrame } from './index';
 import type { MathPreviewTail } from './mathTail';
 
 export function observe(root: Root | null) {
@@ -20,6 +21,7 @@ export function observe(root: Root | null) {
   let count = 0;
   let displays = 0;
   const classes = new Set<string>();
+  let scriptRows = '';
   // Inline markup and link targets outside formulas, in document order.
   const markup: string[] = [];
   const links: unknown[] = [];
@@ -81,6 +83,13 @@ export function observe(root: Root | null) {
           count++;
         }
         if (name === 'katex-display') displays++;
+        // Fractions and radicals can already supply both vertical-list
+        // classes. Keep the row counts of visible scripts in reading order.
+        if (visible && name === 'msupsub') {
+          const list = node.children[0];
+          const names = list?.type === 'element' && list.properties.className;
+          scriptRows += Array.isArray(names) && names.includes('vlist-t2') ? '2' : '1';
+        }
         classes.add(String(name));
       }
     }
@@ -94,6 +103,7 @@ export function observe(root: Root | null) {
     count,
     displays,
     classes,
+    scriptRows,
     markup,
     links,
     cells,
@@ -101,6 +111,30 @@ export function observe(root: Root | null) {
     notes,
     cellNotes,
   };
+}
+
+type Observation = ReturnType<typeof observe>;
+type Frame = ReturnType<typeof preprocessAIMDFrame>;
+
+// The engine has no ambient Node types. Keep the comparison in the test harness.
+const { isDeepStrictEqual } = (
+  process as unknown as {
+    getBuiltinModule(name: 'node:util'): { isDeepStrictEqual(a: unknown, b: unknown): boolean };
+  }
+).getBuiltinModule('node:util');
+
+export function sameFrame(a: Frame, b: Frame) {
+  return isDeepStrictEqual(a, b);
+}
+
+// Compare a complete preview with the same formula rendered after closure.
+// Subscripts and superscripts can have identical glyphs in the same order.
+export function sameFormula(a: Observation, b: Observation) {
+  return a.text === b.text && a.scriptRows === b.scriptRows && isDeepStrictEqual(a.classes, b.classes);
+}
+
+export function sameMarkup(a: Observation, b: Observation) {
+  return isDeepStrictEqual(a.links, b.links) && isDeepStrictEqual(a.markup, b.markup);
 }
 
 export function probe(preview: MathPreviewTail | undefined) {

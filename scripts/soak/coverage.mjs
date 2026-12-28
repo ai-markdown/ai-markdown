@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const census = JSON.parse(readFileSync(new URL('./profiles/census.json', import.meta.url), 'utf8'));
+const censusProfiles = census.profiles.map((profile) => JSON.parse(profile));
 const floors = JSON.parse(readFileSync(new URL('./profiles/latex.json', import.meta.url), 'utf8'));
 export class CoverageFailure extends Error {
   name = 'CoverageFailure';
@@ -182,9 +183,17 @@ function validateProbes(tails, rounds, where) {
 function validateOracle(m, n, where) {
   counts(
     m,
-    'probesRun spliceableProbes incrementalProbes definitionChangingProbes spliceFloorBase snapshotNodesCompared snapshotPositions documentsProbed fullyBlindDocs defects snapshotFirings infoFindings'
+    'probesRun spliceableProbes incrementalProbes definitionChangingProbes definitionChangingSplices eligibleIncrementalProbes spliceFloorBase snapshotNodesCompared snapshotPositions documentsProbed fullyBlindDocs defects snapshotFirings infoFindings'
   );
   requireEvidence(m.spliceFloorBase === m.spliceableProbes - m.definitionChangingProbes, where + ' splice denominator');
+  // A splice that repaired a definition is real work, but its probe was
+  // excluded from the denominator. Exclude it from the numerator as well.
+  requireEvidence(
+    m.definitionChangingSplices <= m.definitionChangingProbes &&
+      m.eligibleIncrementalProbes === m.incrementalProbes - m.definitionChangingSplices &&
+      m.eligibleIncrementalProbes <= m.spliceFloorBase,
+    where + ' splice numerator'
+  );
   const rounds = (m.probesRun - m.spliceableProbes) / 2;
   validateProbes(m.spliceableProbes, rounds, where);
   requireEvidence(
@@ -202,7 +211,7 @@ function validateOracle(m, n, where) {
       m.spliceableProbes > 0 &&
       m.spliceableProbes <= m.probesRun &&
       m.spliceFloorBase > 0 &&
-      m.incrementalProbes / m.spliceFloorBase > 0.5 &&
+      m.eligibleIncrementalProbes / m.spliceFloorBase > 0.5 &&
       m.snapshotNodesCompared / m.spliceableProbes > 1 &&
       m.snapshotPositions / m.spliceableProbes > 0.5 &&
       m.fullyBlindDocs <= m.documentsProbed &&
@@ -463,6 +472,20 @@ function censusParts(band, depth, shards) {
   expectedCensus.set(key, result);
   return result;
 }
+// Keep the order of profiles and every option value. The insertion order of
+// keys in the scanner's serialized object has no effect on a scan.
+function sameCensusProfiles(profiles) {
+  if (!Array.isArray(profiles) || profiles.length !== censusProfiles.length) return false;
+  try {
+    return isDeepStrictEqual(
+      profiles.map((s) => typeof s === 'string' && JSON.parse(s)),
+      censusProfiles
+    );
+  } catch {
+    return false;
+  }
+}
+
 function checkCensus(plan, task, rows) {
   requireEvidence(
     isDeepStrictEqual(
@@ -507,9 +530,7 @@ function checkCensus(plan, task, rows) {
     const depth = group === 'fragment' ? plan.parameters.censusK : plan.parameters.censusNameK;
     const expected = censusParts(group, depth, plan.shards)[task.shard];
     requireEvidence(
-      digest === expected.digest &&
-        isDeepStrictEqual(m?.catalog, census.catalog) &&
-        isDeepStrictEqual(m?.profiles, census.profiles),
+      digest === expected.digest && isDeepStrictEqual(m?.catalog, census.catalog) && sameCensusProfiles(m?.profiles),
       where + ' domain'
     );
     for (const [field, value] of Object.entries(expected.counters))

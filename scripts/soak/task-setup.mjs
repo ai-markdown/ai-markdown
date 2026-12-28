@@ -26,10 +26,14 @@ globalThis.__aimdSoak = {
 if (context.replay) {
   if (!identity.runId.startsWith('replay-')) throw Error('Diagnostic input outside a replay');
   const input = JSON.parse(readFileSync(resolve(dir, 'input.json'), 'utf8'));
+  let recorded = false;
   globalThis.__aimdSoak.replay = {
     ...input,
-    record(passed) {
-      writeRecord(dir, 'assertion.json', { identity, group: input.group, index: input.index, passed });
+    record(passed, witness) {
+      if (recorded) throw Error('Duplicate replay assertion');
+      recorded = true;
+      const location = task.leg === 'census' ? { witness } : { index: input.index };
+      writeRecord(dir, 'assertion.json', { identity, group: input.group, ...location, passed });
     },
   };
 }

@@ -982,6 +982,26 @@ describe('computeFreezeBoundary — reference taint', () => {
     expect(computeFreezeBoundary(text, OFF)).toBe(0);
   });
 
+  // A conservative boundary in optimistic mode can silently force a full
+  // parse and still produce the right tree. Pin the resumed boundary itself.
+  for (const referenceTaint of [true, false]) {
+    test.each([
+      ['[x]\n\n', OFF, referenceTaint ? 0 : 5],
+      ['[x]\n\nb\n', ON, referenceTaint ? 0 : 5],
+      ['a\n\n', OFF, 3],
+      ['a\n\nb\n', ON, 3],
+    ])(`resume after one character of %j (referenceTaint=${referenceTaint})`, (text, grammar, expected) => {
+      const profile = { ...grammar, gfmTaskListItems: true, referenceTaint };
+      const { checkpoint } = scanFreezeBoundary(text.slice(0, 1), profile);
+      const fresh = scanFreezeBoundary(text, profile);
+      const resumed = scanFreezeBoundary(text, profile, checkpoint);
+      expect(fresh.checkpoint).not.toBe(checkpoint);
+      expect(resumed.checkpoint).toBe(checkpoint);
+      expect(fresh.boundary).toBe(expected);
+      expect(resumed.boundary).toBe(fresh.boundary);
+    });
+  }
+
   test('a settled definition releases the taint', () => {
     // NOTE: the closing word must not be a substring of earlier text
     // ('tail' ⊂ 'details' bit us once).

@@ -30,6 +30,65 @@ function journal(ledger, run, plan) {
   }
 }
 
+// Census walks the original shard in order. The document ordinal alone
+// cannot identify the config, frame, scanner check or raw probe that failed.
+function censusTarget(source, selected, namedTest) {
+  const { identity, kind, message, ...witness } = source;
+  const { group, stage, ordinal, config, sample, schedule, frame, probe, tail } = witness;
+  const nonempty = (value) => typeof value === 'string' && value.length > 0;
+  const location =
+    stage === 'P3'
+      ? nonempty(probe) &&
+        (probe === 'prepare' || probe === 'boundary' ? tail === undefined : nonempty(tail)) &&
+        schedule === undefined &&
+        frame === undefined
+      : (stage === 'P1' || stage === 'P2') &&
+        Array.isArray(schedule?.cuts) &&
+        schedule.cuts.length > 0 &&
+        Array.isArray(schedule.snapshots) &&
+        schedule.snapshots.at(-1) === sample &&
+        Number.isSafeInteger(frame) &&
+        frame >= 0 &&
+        frame < schedule.snapshots.length &&
+        probe === undefined &&
+        tail === undefined;
+  if (
+    !same(identity, selected.identity) ||
+    kind !== 'assertion' ||
+    !nonempty(message) ||
+    !['fragment', 'name'].includes(group) ||
+    !Number.isSafeInteger(ordinal) ||
+    ordinal < 1 ||
+    !nonempty(config) ||
+    typeof sample !== 'string' ||
+    !location ||
+    source.index !== undefined
+  )
+    throw Error('Missing or conflicting census replay coordinate');
+  return { source, witness, namedTest };
+}
+
+export function matchesCensus({ source, witness, namedTest }, records, passed) {
+  if (records?.length !== 1) return false;
+  const { taskId, identity, assertion, observed, reported, status } = records[0];
+  if (
+    taskId !== source.identity.taskId ||
+    identity?.taskId !== taskId ||
+    !same(assertion, { identity, group: source.group, witness, passed })
+  )
+    return false;
+  if (passed) return status === 'passed' && !observed && !reported;
+  return (
+    status === 'failed' &&
+    same(observed, { ...source, identity }) &&
+    (!namedTest ||
+      (reported?.kind === 'test' &&
+        same(reported.identity, identity) &&
+        same(reported.names, namedTest.names) &&
+        reported.message === namedTest.message))
+  );
+}
+
 // Match a repaired run to the exact input and optional shrunk witness
 // reproduced on the original commit. A failure ID alone is insufficient.
 export function replayEvidence(original, selected, history) {
@@ -37,6 +96,11 @@ export function replayEvidence(original, selected, history) {
   const source = original?.originals['failure.json'];
   const counterexample = original?.originals['counterexample.json'];
   const namedTest = original?.originals['reporter-failure.json'];
+  const census =
+    issue?.kind === 'failed' && selected.identity.taskId?.startsWith('census-') && source?.kind === 'assertion'
+      ? censusTarget(source, selected, namedTest)
+      : undefined;
+  if (census && counterexample) throw Error('Unexpected shrunk census input');
   const diagnostic = !!(
     issue?.kind === 'failed' &&
     source &&
@@ -54,21 +118,27 @@ export function replayEvidence(original, selected, history) {
         row.reproduced &&
         row.commit === issue.commit &&
         row.triggerDigest === triggerDigest &&
-        same(row.attempts, [selected.identity.attemptId])
+        same(row.attempts, [selected.identity.attemptId]) &&
+        (!census || matchesCensus(census, row.records, false))
     );
-  return { source, counterexample, namedTest, diagnostic, triggerDigest, baseline };
+  return { source, counterexample, namedTest, diagnostic, census, triggerDigest, baseline };
 }
 
 function verifyReplayFiles(ledger, replay, correction, batches) {
   const registered = ledger.history('replays');
-  if (correction) {
-    const issue = batches.flatMap((batch) => batch.issues).find((i) => i.failureId === replay.failureId);
+  const issue = batches.flatMap((batch) => batch.issues).find((i) => i.failureId === replay.failureId);
+  let census;
+  if (correction || (issue?.kind === 'failed' && issue.taskId?.startsWith('census-'))) {
     const original = readFailure(ledger, batches, issue);
-    const { source, diagnostic, baseline, triggerDigest, counterexample } = replayEvidence(
+    const evidence = replayEvidence(
       original,
       original.attempt,
       registered.filter((r) => r.replayId === replay.baseline)
     );
+    const { source, diagnostic, baseline, triggerDigest, counterexample } = evidence;
+    census = evidence.census;
+    if (!baseline || triggerDigest !== replay.triggerDigest || (census && !matchesCensus(census, replay.records, true)))
+      throw Error('Missing or conflicting original assertion and replay pair');
     const matches = (row, passed) =>
       row.records.length === (counterexample?.sample === undefined ? 1 : 2) &&
       row.records.every(
@@ -79,12 +149,8 @@ function verifyReplayFiles(ledger, replay, correction, batches) {
           r.assertion.passed === passed
       );
     if (
-      !diagnostic ||
-      source.kind !== 'assertion' ||
-      !baseline ||
-      triggerDigest !== replay.triggerDigest ||
-      !matches(baseline, false) ||
-      !matches(replay, true)
+      correction &&
+      (!diagnostic || source.kind !== 'assertion' || !matches(baseline, false) || !matches(replay, true))
     )
       throw Error('Missing or conflicting original assertion and replay pair');
   }
@@ -105,6 +171,19 @@ function verifyReplayFiles(ledger, replay, correction, batches) {
       for (const file of row.files) {
         if (!/^[a-z0-9-]+[.](jsonl?|log)$/.test(file.path) || digest(indexFile(folder, file.path)) !== digest(file))
           throw Error('Replay original differs from the ledger');
+      }
+      if (census) {
+        if (row.identity.runId !== key || row.dir !== issue.taskId || item.scope !== 'whole task')
+          throw Error('Wrong census replay identity');
+        for (const [name, value] of Object.entries({
+          'input.json': census.source,
+          'assertion.json': row.assertion,
+          'failure.json': row.observed,
+          'reporter-failure.json': row.reported,
+        })) {
+          const actual = row.files.some((file) => file.path === name) ? readJSON(join(folder, name)) : undefined;
+          if (!same(actual, value)) throw Error('Conflicting census replay evidence: ' + name);
+        }
       }
     }
   }

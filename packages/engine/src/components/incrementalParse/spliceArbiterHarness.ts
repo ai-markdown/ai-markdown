@@ -110,15 +110,25 @@ export function fallbackOracleSampleFromEnv(): number {
   return n;
 }
 
-/** Locate the first differing top-level child for a debuggable message. */
-export function diffLocation(actual: { children: unknown[] }, expected: { children: unknown[] }): string {
-  const max = Math.max(actual.children.length, expected.children.length);
-  for (let i = 0; i < max; i++) {
-    if (!isEqual(actual.children[i], expected.children[i])) {
-      return `first differing top-level child index=${i} actual=${JSON.stringify(actual.children[i])?.slice(0, 300)} expected=${JSON.stringify(expected.children[i])?.slice(0, 300)}`;
+function showDifference(value: unknown): string {
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length <= 300 ? text : `${text.slice(0, 300)}… (length=${text.length} hash=${snapshotHash(text)})`;
+}
+
+/** On failure only, find the first differing field before shortening its
+ * value. Replay must distinguish different defects at the same frame, even
+ * if they occur beyond the first 300 characters of a serialized node. */
+export function diffLocation(actual: unknown, expected: unknown, path = 'root'): string {
+  if (actual && expected && typeof actual === 'object' && typeof expected === 'object') {
+    const a = actual as Record<string, unknown>;
+    const b = expected as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (Object.hasOwn(a, key) === Object.hasOwn(b, key) && isEqual(a[key], b[key])) continue;
+      const child = Array.isArray(a) ? `${path}[${key}]` : `${path}.${key}`;
+      return diffLocation(a[key], b[key], child);
     }
   }
-  return 'roots differ outside children (position/data)';
+  return `${path} actual=${showDifference(actual)} expected=${showDifference(expected)}`;
 }
 
 export interface StreamStats {
@@ -149,6 +159,9 @@ export interface StreamOptions {
    * module header. Only the soak legs set this.
    */
   fallbackOracleSample?: number;
+  /** Set before advancing, including frames that throw. Only an actual
+   *  comparison can witness a passing census replay. */
+  progress?: { frame: number; onPass?: () => void };
 }
 
 /**
@@ -228,6 +241,7 @@ function runStream(
   streamOptions?: StreamOptions
 ): StreamStats {
   const fallbackSample = streamOptions?.fallbackOracleSample ?? 1;
+  const progress = streamOptions?.progress;
   let state: IncrementalParseState | null = null;
   let incrementalFrames = 0;
   let repairedFrames = 0;
@@ -246,6 +260,7 @@ function runStream(
   };
 
   snapshots.forEach((snapshot, frame) => {
+    if (progress) progress.frame = frame;
     transforms = 0;
     repaired = false;
     const result = advanceIncrementalParse(state, snapshot, measured);
@@ -263,11 +278,12 @@ function runStream(
     const where = () =>
       `${typeof name === 'function' ? name() : name} [${label}] frame=${frame} len=${snapshot.length} boundary=${result.boundary} incremental=${result.usedIncremental}`;
     if (!isEqual(result.hast, expected.hast)) {
-      expect.fail(`${where()} — hast mismatch: ${diffLocation(result.hast, expected.hast as never)}`);
+      expect.fail(`${where()} — hast mismatch: ${diffLocation(result.hast, expected.hast)}`);
     }
     if (!isEqual(result.mdast, expected.mdast)) {
-      expect.fail(`${where()} — mdast mismatch: ${diffLocation(result.mdast, expected.mdast as never)}`);
+      expect.fail(`${where()} — mdast mismatch: ${diffLocation(result.mdast, expected.mdast)}`);
     }
+    progress?.onPass?.();
   });
 
   const floor = streamOptions?.minIncrementalFrames ?? 1;
@@ -365,10 +381,10 @@ export function runCrossChunk(
     const fullHast = transformStage(full);
     const label = `${name} frame=${i} len=${frame.content.length} incremental=${result.usedIncremental}`;
     if (!isEqual(result.hast, fullHast)) {
-      expect.fail(`${label} — hast mismatch: ${diffLocation(result.hast, fullHast as never)}`);
+      expect.fail(`${label} — hast mismatch: ${diffLocation(result.hast, fullHast)}`);
     }
     if (!isEqual(result.mdast, full.mdast)) {
-      expect.fail(`${label} — mdast mismatch: ${diffLocation(result.mdast, full.mdast as never)}`);
+      expect.fail(`${label} — mdast mismatch: ${diffLocation(result.mdast, full.mdast)}`);
     }
   });
   return { incrementalFrames, results };

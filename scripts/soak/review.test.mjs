@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { newBatch, issueFor, recoverDispatches } from './controller.mjs';
 import { git, repository } from './prepare.mjs';
-import { snapshot, recordReplay } from './replay.mjs';
+import { snapshot, recordReplay, replayOutcome } from './replay.mjs';
 import { review, histories, repair, approvedSuites, replayEvidence } from './review.mjs';
 import { Ledger, atomic, locations, attemptDirectory } from './ledger.mjs';
 import { TASK_FILES } from './soak-contract.mjs';
@@ -141,6 +141,146 @@ test('replacing an accepted replay original invalidates the repair even if the s
   assert.equal(histories(ledger).repairs[0].replay.verified, true);
   atomic(join(dir, 'assertion.json'), { passed: false });
   assert.equal(histories(ledger).repairs[0].replay.verified, false);
+});
+
+const schedule = { cuts: [1], snapshots: ['a', 'ab'] };
+for (const location of [
+  { stage: 'P1', schedule, frame: 0 },
+  { stage: 'P2', schedule, frame: 1 },
+  { stage: 'P3', probe: 'prepare' },
+  { stage: 'P3', probe: 'plain', tail: 'probe tail text\n' },
+  { stage: 'P3', probe: 'engine:plain', tail: 'probe tail text\n' },
+]) {
+  test(
+    'census replay identifies the exact check at ' + location.stage + ' ' + (location.probe ?? location.frame),
+    () => {
+      const taskId = 'census-0-0';
+      const attempt = { identity: { taskId, runId: 'engine-a', attemptId: 'a' } };
+      const witness = { group: 'fragment', ordinal: 53, sample: 'ab', config: 'baseline', ...location };
+      const source = { identity: attempt.identity, kind: 'assertion', message: 'mismatch', ...witness };
+      const named = { identity: attempt.identity, kind: 'test', names: ['fragment', 'all cuts'], message: 'mismatch' };
+      const issue = { kind: 'failed', failureId: 'failure', commit: 'original' };
+      const original = { issue, originals: { 'failure.json': source, 'reporter-failure.json': named } };
+      const evidence = replayEvidence(original, attempt, []);
+      const identity = { taskId, runId: 'replay-a', attemptId: 'b' };
+      const reported = { ...named, identity };
+      const assertion = { identity, group: source.group, witness, passed: false };
+      const observed = { ...source, identity };
+      const failed = { identity, taskId, assertion, observed, reported, status: 'failed' };
+      const reproduce = (change) =>
+        replayOutcome({ issue, evidence, isOriginal: true, records: [{ ...failed, ...change }] }).reproduced;
+      assert.equal(reproduce({}), true);
+      assert.equal(reproduce({ observed: reported }), false);
+      assert.equal(reproduce({ observed: { ...observed, message: 'different' } }), false);
+      assert.equal(reproduce({ reported: { ...reported, names: ['other test'] } }), false);
+      assert.equal(reproduce({ assertion: undefined }), false);
+      const row = {
+        ...issue,
+        attempts: ['a'],
+        triggerDigest: evidence.triggerDigest,
+        reproduced: true,
+        records: [failed],
+      };
+      const withBaseline = replayEvidence(original, attempt, [row]);
+      const fixed = { identity, taskId, status: 'passed', assertion: { ...assertion, passed: true } };
+      const verify = (record, input = withBaseline) =>
+        replayOutcome({ issue, evidence: input, isOriginal: false, records: [record] }).verified;
+      assert.equal(verify(fixed), true);
+      assert.equal(verify(fixed, evidence), false);
+      assert.equal(verify({ ...fixed, assertion: undefined }), false);
+      for (const difference of [
+        { ordinal: 54 },
+        { sample: 'ac' },
+        { group: 'name' },
+        { config: 'other' },
+        ...(location.stage === 'P3'
+          ? [{ probe: 'other' }, { tail: 'different' }]
+          : [
+              { stage: location.stage === 'P1' ? 'P2' : 'P1' },
+              { frame: 1 - location.frame },
+              { schedule: { ...schedule, cuts: [2] } },
+            ]),
+      ]) {
+        const other = { ...assertion, witness: { ...witness, ...difference } };
+        assert.equal(reproduce({ observed: { ...observed, ...difference }, assertion: other }), false);
+        assert.equal(verify({ ...fixed, assertion: { ...other, passed: true } }), false);
+      }
+      delete source.stage;
+      assert.throws(() => replayEvidence(original, attempt, []), /census replay coordinate/);
+    }
+  );
+}
+
+test('structured failures cannot use the same-named reporter fallback', () => {
+  const task = { taskId: 'oracle-0-0' };
+  const namedTest = { kind: 'test', names: ['oracle'], message: 'floor' };
+  const source = { kind: 'coverage', message: 'floor' };
+  const outcome = (original, observed) =>
+    replayOutcome({
+      task,
+      evidence: { namedTest, source: original },
+      isOriginal: true,
+      records: [{ taskId: task.taskId, observed }],
+    }).reproduced;
+  assert.equal(outcome(undefined, namedTest), true);
+  assert.equal(outcome(source, source), true);
+  assert.equal(outcome(source, namedTest), false);
+  assert.equal(outcome({ kind: 'assertion' }, namedTest), false);
+});
+
+test('an archived census repair requires the target and observed witness in both replays', (t) => {
+  const { ledger, root, base } = fixture(t);
+  const taskId = 'census-0-0';
+  const batch = newBatch(repository(root), base, ['engine']);
+  const attempt = { identity: { taskId, runId: 'engine-a', attemptId: 'a' }, status: 'failed', groupGone: true };
+  const run = { runId: attempt.identity.runId, suite: 'engine', attempts: [attempt] };
+  batch.runs.push(run);
+  const issue = issueFor(batch, run, attempt, 'failed', 'mismatch');
+  ledger.create(batch);
+  const witness = { group: 'name', ordinal: 1, config: 'baseline', sample: 'a', stage: 'P3', probe: 'prepare' };
+  const source = { identity: attempt.identity, kind: 'assertion', message: 'mismatch', ...witness };
+  atomic(join(attemptDirectory(ledger.stateDir, attempt.identity), 'failure.json'), source);
+  const { triggerDigest } = replayEvidence({ issue, originals: { 'failure.json': source } }, attempt, []);
+  const register = (replayId, passed, actual = witness) => {
+    const folder = join(ledger.stateDir, 'replays', replayId);
+    const dir = join(folder, taskId);
+    const identity = { runId: replayId, taskId, attemptId: 'b' };
+    const assertion = { identity, group: witness.group, passed, witness };
+    const observed = passed ? undefined : { ...source, identity };
+    const status = passed ? 'passed' : 'failed';
+    const files = [];
+    for (const [name, data] of Object.entries({
+      'input.json': source,
+      'assertion.json': { ...assertion, witness: actual },
+      'failure.json': observed,
+    })) {
+      if (!data) continue;
+      atomic(join(dir, name), data);
+      files.push(indexFile(dir, name));
+    }
+    const replay = {
+      failureId: issue.failureId,
+      replayId,
+      attempts: ['a'],
+      triggerDigest,
+      verified: passed,
+      reproduced: !passed,
+      baseline: passed ? 'replay-a' : undefined,
+      scope: 'whole task',
+      commit: passed ? 'fixed' : issue.commit,
+      records: [{ taskId, identity, dir: taskId, assertion, observed, status, files }],
+    };
+    atomic(join(folder, 'replay.json'), replay);
+    ledger.append('replays', replayId, replay);
+    if (passed) ledger.append('repairs', 'repair-' + replayId, { replay });
+  };
+  register('replay-a', false);
+  register('replay-b', true);
+  register('replay-c', true, { ...witness, probe: 'other' });
+  assert.deepEqual(
+    histories(ledger).repairs.map((item) => item.replay.verified),
+    [true, false]
+  );
 });
 
 test('a false positive binds the original assertion, both replays and the unaffected resume scope', (t) => {

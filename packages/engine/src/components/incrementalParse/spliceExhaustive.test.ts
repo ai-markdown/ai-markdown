@@ -86,7 +86,8 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { inputDigest, recordCoverage, recordFailure, soakTimeout } from './soakTelemetry';
+import { failCoverage, inputDigest, recordCoverage, soakTimeout } from './soakTelemetry';
+import { CensusCursor } from './censusHarness';
 
 import { computeFreezeBoundary, type FreezeScanCheckpoint } from './computeFreezeBoundary';
 import { SCANNER_NAME_LISTS } from './scannerNameLists';
@@ -618,19 +619,26 @@ const alignCut = (doc: string, at: number): number => {
  * probed at zero distance there. What that argument does NOT cover is a
  * boundary landing mid-token, which is where it stops being free.
  */
-function driveRawFrozen(doc: string, config: CatalogConfig, stats: RawFrozenStats): void {
+function driveRawFrozen(doc: string, config: CatalogConfig, stats: RawFrozenStats, cursor: CensusCursor): void {
   const boundary = computeFreezeBoundary(doc, scannerProfile(config)).boundary;
+  cursor.onPass?.();
   if (boundary <= 0) return;
   stats.boundaries += 1;
   const positionsOnEntry = stats.positions;
-  const docMdast = runFull(doc, config).mdast as NodeLike;
-  const checkRaw = prepareSnapshotRawCheck(doc, boundary, config, docMdast);
-  for (const probe of probeTailsFor(doc.slice(0, boundary))) {
+  cursor.probe = 'prepare';
+  const docRun = runFull(doc, config);
+  const checkRaw = prepareSnapshotRawCheck(doc, boundary, config, docRun.mdast as NodeLike);
+  const probes = probeTailsFor(doc.slice(0, boundary));
+  cursor.onPass?.();
+  for (const probe of probes) {
     // An empty tail compares `raw(doc)` against itself: it cannot fire, and
     // counting it would pad the anti-vacuity readout with positions that
     // assert nothing.
     if (probe.tail === '') continue;
+    cursor.probe = probe.id;
+    cursor.tail = probe.tail;
     const snap = checkRaw(probe.tail);
+    cursor.onPass?.();
     stats.probes += 1;
     stats.nodesCompared += snap.nodesCompared;
     if (snap.nodesCompared > 0) stats.positions += 1;
@@ -653,7 +661,9 @@ function driveRawFrozen(doc: string, config: CatalogConfig, stats: RawFrozenStat
     // So: engine divergence FAILS; a raw-only firing is counted and its
     // shape recorded, because a latent under-block masked by a guard is
     // exactly the thing that ships the day the guard is relaxed.
-    const engine = engineProbe(doc, probe.tail, config);
+    // Clearing the raw trigger alone cannot verify an earlier engine failure.
+    cursor.probe = 'engine:' + probe.id;
+    const engine = engineProbe(doc, probe.tail, config, docRun);
     if (engine.usedIncremental) stats.firedEngaged += 1;
     // COLLECT, do not throw. A census is a 10-to-60-minute run; stopping at
     // the first firing spends all of it to learn one shape, and the triage
@@ -666,11 +676,12 @@ function driveRawFrozen(doc: string, config: CatalogConfig, stats: RawFrozenStat
       `inc=${engine.usedIncremental} — ${snap.detail}` +
       (engine.disagreement === null ? '' : `\n    ENGINE: ${engine.disagreement}`);
     if (engine.disagreement !== null) {
-      if (!stats.defects) recordFailure('census', line, { sample: doc, config: config.label, probe: probe.id });
+      if (!stats.defects) cursor.failure(line);
       stats.defects += 1;
       if (stats.defectSamples.length < MAX_SAMPLES) stats.defectSamples.push(line);
       continue;
     }
+    cursor.onPass?.();
     // The key is (config, moved node) and deliberately NOT (config, probe,
     // moved node). Keying on the probe was the first version and it wasted
     // the whole sample budget: one document fires on ~13 of its 14 tails
@@ -750,7 +761,8 @@ function scheduleFor(doc: string, cuts: number[]): Schedule {
 function drive(
   doc: string,
   { cuts, snapshots }: Schedule,
-  config: CatalogConfig
+  config: CatalogConfig,
+  progress: CensusCursor
 ): { frames: number; incrementalFrames: number } {
   // P1 — the arbiter throws with a labeled diff on any mismatch. The
   // engagement floor is an AGGREGATE over the whole census (asserted at the
@@ -760,11 +772,16 @@ function drive(
     () => `exhaustive doc=${JSON.stringify(doc)} cuts=${JSON.stringify(cuts)}`,
     snapshots,
     config,
-    { minIncrementalFrames: 0, fallbackOracleSample: FALLBACK_SAMPLE }
+    { minIncrementalFrames: 0, fallbackOracleSample: FALLBACK_SAMPLE, progress }
   );
 }
 
-function checkScannerResume(doc: string, snapshots: string[], profile: ReturnType<typeof scannerProfile>): number {
+function checkScannerResume(
+  doc: string,
+  snapshots: string[],
+  profile: ReturnType<typeof scannerProfile>,
+  cursor: CensusCursor
+): number {
   // P2 — resumed scan ≡ fresh scan, own lineage.
   //
   // WHAT P2 DOES NOT LICENSE, written here because this is where anyone
@@ -787,6 +804,7 @@ function checkScannerResume(doc: string, snapshots: string[], profile: ReturnTyp
   let checkpoint: FreezeScanCheckpoint | null = null;
   let framesCompared = 0;
   for (const snapshot of snapshots) {
+    cursor.frame = framesCompared;
     const fresh = computeFreezeBoundary(snapshot, profile);
     const resumed = computeFreezeBoundary(snapshot, profile, checkpoint);
     if (resumed.boundary !== fresh.boundary) {
@@ -796,6 +814,7 @@ function checkScannerResume(doc: string, snapshots: string[], profile: ReturnTyp
     }
     checkpoint = resumed.checkpoint;
     framesCompared += 1;
+    cursor.onPass?.();
   }
   return framesCompared;
 }
@@ -828,6 +847,7 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
   for (let k = 1; k <= maxK; k++) planned += tokens.length ** k;
   const beat = soakBeat(band, planned);
   const inputs = inputDigest();
+  const cursor = new CensusCursor(band);
   let p3DocConfigs = 0;
   const out: SweepStats = {
     docs: 0,
@@ -871,6 +891,8 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
         continue;
       }
       const doc = idx.map((i) => tokens[i]).join('');
+      cursor.ordinal = out.docs;
+      cursor.sample = doc;
       inputs.append([out.docs, doc]);
       // Rotation picks the config by a HASH of the document counter, not by
       // `docs % CONFIGS.length`, for the reason the shard comment above
@@ -901,14 +923,18 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
       }
       const checkedProfiles = new Set<string>();
       for (const [configIndex, config] of configs.entries()) {
+        cursor.config = config.label;
         // P3 first: it is per-document, not per-schedule, and it does not
         // care whether anything below engages.
         if (RAW_FROZEN) {
           p3DocConfigs++;
+          cursor.stage = 'P3';
+          cursor.probe = 'boundary';
+          cursor.tail = undefined;
           try {
-            driveRawFrozen(doc, config, out.rawFrozen);
+            driveRawFrozen(doc, config, out.rawFrozen, cursor);
           } catch (error) {
-            recordFailure(band, String(error), { ordinal: out.docs, config: config.label, sample: doc, stage: 'P3' });
+            cursor.failure(error);
             throw error;
           }
         }
@@ -925,18 +951,22 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
         // docs rather than the same residue class every time), followed by
         // the deterministic thirds sample for a mid-stream resume.
         for (const schedule of schedules) {
+          cursor.stage = 'P1';
+          cursor.schedule = schedule;
+          cursor.frame = 0;
           try {
-            const s = drive(doc, schedule, config);
+            const s = drive(doc, schedule, config, cursor);
             out.frames += s.frames;
             out.incrementalFrames += s.incrementalFrames;
             out.schedules += 1;
             if (checkProfile) {
-              out.scannerResume.frames += checkScannerResume(doc, schedule.snapshots, profiles[configIndex]);
+              cursor.stage = 'P2';
+              out.scannerResume.frames += checkScannerResume(doc, schedule.snapshots, profiles[configIndex], cursor);
               out.scannerResume.lineages += 1;
               out.scannerResume.profiles.add(profileKey);
             }
           } catch (error) {
-            recordFailure(band, String(error), { ordinal: out.docs, config: config.label, sample: doc, schedule });
+            cursor.failure(error);
             throw error;
           }
         }
@@ -991,6 +1021,15 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
   return out;
 }
 
+function mustExceed(group: string, actual: number, threshold: number, reason: string) {
+  if (!(actual > threshold))
+    failCoverage(
+      group,
+      undefined,
+      `${reason} (actual=${actual}, required > ${threshold}, shard=${SHARD_INDEX}/${SHARD_TOTAL})`
+    );
+}
+
 /**
  * Shared reporting and anti-vacuity floors.
  *
@@ -1005,7 +1044,7 @@ function reportAndAssert(band: string, tokens: readonly string[], maxK: number, 
   // if the odometer or alphabet is refactored). `docs` counts the whole
   // walk; `schedules` counts only this shard's driven work.
   expect(s.docs).toBeGreaterThanOrEqual(tokens.length ** maxK);
-  expect(s.schedules * SHARD_TOTAL).toBeGreaterThan(s.docs);
+  mustExceed(band, s.schedules * SHARD_TOTAL, s.docs, `${band} census drove too few schedules`);
   const profileCount = new Set(CONFIGS.map((config) => JSON.stringify(scannerProfile(config)))).size;
   const configsPerDoc = CONFIG_MODE === 'cross' ? CONFIGS.length : 1;
   const profilesPerDoc = CONFIG_MODE === 'cross' ? profileCount : 1;
@@ -1015,7 +1054,7 @@ function reportAndAssert(band: string, tokens: readonly string[], maxK: number, 
   expect(s.scannerResume.frames * configsPerDoc, `P2/${band} omitted a fresh/resumed frame comparison`).toBe(
     s.frames * profilesPerDoc
   );
-  expect(s.scannerResume.profiles.size, `P2/${band} drove no scanner profiles`).toBeGreaterThan(0);
+  mustExceed(band, s.scannerResume.profiles.size, 0, `P2/${band} drove no scanner profiles`);
   expect([...s.scannerResume.profiles].sort(), `P2/${band} omitted a selected scanner profile`).toEqual(
     [...s.scannerResume.expectedProfiles].sort()
   );
@@ -1055,11 +1094,13 @@ function reportAndAssert(band: string, tokens: readonly string[], maxK: number, 
   // dressing 0.05% up as a coverage guarantee: the name band's real
   // anti-vacuity guard is P3's node density below, which does not care
   // whether anything spliced.
-  expect(s.frames).toBeGreaterThan(0);
-  expect(
+  mustExceed(band, s.frames, 0, `P1/${band} drove no frames`);
+  mustExceed(
+    band,
     s.incrementalFrames / s.frames,
+    band === 'fragment' ? 0.005 : 0.0005,
     `the ${band} census drove ${s.frames} frames and spliced ${s.incrementalFrames} — the path collapsed`
-  ).toBeGreaterThan(band === 'fragment' ? 0.005 : 0.0005);
+  );
   // P3's own anti-vacuity floor. `probes` guards the outer loop (a refactor
   // that stops reaching `driveRawFrozen`, or an alphabet that stops
   // granting boundaries); the node DENSITY guards the instrument, which is
@@ -1155,24 +1196,30 @@ function reportAndAssert(band: string, tokens: readonly string[], maxK: number, 
   // honest reading of a green run is "the instrument says it looked",
   // not "the instrument looked".
   if (RAW_FROZEN) {
-    expect(s.rawFrozen.probes, `P3/${band} drove no probe tails — the raw-layer property never ran`).toBeGreaterThan(0);
-    expect(
+    mustExceed(band, s.rawFrozen.probes, 0, `P3/${band} drove no probe tails — the raw-layer property never ran`);
+    mustExceed(
+      band,
       s.rawFrozen.nodesCompared / s.rawFrozen.probes,
+      0.03,
       `P3/${band} drove ${s.rawFrozen.probes} probes and compared ${s.rawFrozen.nodesCompared} frozen nodes — the instrument went blind`
-    ).toBeGreaterThan(0.03);
+    );
     // `s.docs` counts the WHOLE space walk; this process drove 1/SHARD_TOTAL
     // of it, times one config per document under rotation and all of them
     // under cross.
     const docConfigsDriven = (s.docs / SHARD_TOTAL) * (CONFIG_MODE === 'cross' ? CONFIGS.length : 1);
-    expect(
+    mustExceed(
+      band,
       s.rawFrozen.documentsProbed / docConfigsDriven,
+      0.01,
       `P3/${band} probed ${s.rawFrozen.documentsProbed} of ${Math.round(docConfigsDriven)} document-configs — its reach collapsed`
-    ).toBeGreaterThan(0.01);
-    expect(
+    );
+    mustExceed(
+      band,
       (s.rawFrozen.documentsProbed - s.rawFrozen.fullyBlindDocs) / s.rawFrozen.documentsProbed,
+      0.02,
       `P3/${band} compared nothing at all on ${s.rawFrozen.fullyBlindDocs} of ${s.rawFrozen.documentsProbed} probed documents — ` +
         `a per-document blinding the corpus-wide density cannot see`
-    ).toBeGreaterThan(0.02);
+    );
   }
 }
 
@@ -1494,8 +1541,8 @@ function bfsReport(label: string, r: BfsResult): void {
   ).toEqual([]);
   // Anti-vacuity: a search that expands nothing reports perfect coverage
   // of nothing. Measured at the committed defaults in the commit message.
-  expect(r.visited, `[bfs:${label}] visited nothing`).toBeGreaterThan(BFS_TOKENS.length);
-  expect(r.states, `[bfs:${label}] found only ${r.states} distinct abstract states`).toBeGreaterThan(20);
+  mustExceed('bfs-' + label, r.visited, BFS_TOKENS.length, `[bfs:${label}] visited nothing`);
+  mustExceed('bfs-' + label, r.states, 20, `[bfs:${label}] found only ${r.states} distinct abstract states`);
   // The first two F20 stages are PINNED as reached, because they are what
   // makes this search worth running: the surface censuses need eight line
   // tokens to build that state and this one is at it in two. If a change
@@ -1505,10 +1552,12 @@ function bfsReport(label: string, r: BfsResult): void {
   // unreached, and pinning an unreached stage as unreached would freeze a
   // gap into a requirement.
   for (const stage of F20_CHAIN.slice(0, 2)) {
-    expect(
-      r.chainWitness.has(stage.id),
-      `[bfs:${label}] F20 chain stage ${stage.id} is no longer reachable — the search lost the state it exists to find`
-    ).toBe(true);
+    if (!r.chainWitness.has(stage.id))
+      failCoverage(
+        'bfs-' + label,
+        undefined,
+        `[bfs:${label}] F20 chain stage ${stage.id} is no longer reachable — the search lost the state it exists to find`
+      );
   }
 }
 
