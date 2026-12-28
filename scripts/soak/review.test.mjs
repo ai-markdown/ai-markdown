@@ -48,6 +48,11 @@ function fixture(t) {
   return { head, base, folder, root, ledger, save };
 }
 
+function countReplayReads(t, ledger) {
+  const history = t.mock.method(ledger, 'history');
+  return () => history.mock.calls.filter((call) => call.arguments[0] === 'replays').length;
+}
+
 test('worktree replay sees staged, unstaged and untracked files, without changing source or index', (t) => {
   const { folder, root, head } = fixture(t);
   writeFileSync(join(root, 'README.md'), 'staged');
@@ -138,7 +143,12 @@ test('replacing an accepted replay original invalidates the repair even if the s
   atomic(join(folder, 'replay.json'), replay);
   ledger.append('replays', replayId, replay);
   ledger.append('repairs', 'repair', { replay });
-  assert.equal(histories(ledger).repairs[0].replay.verified, true);
+  // A second claim on the same replay must still match the registered record.
+  ledger.append('repairs', 'conflict', { replay: { ...replay, commit: 'other' } });
+  assert.deepEqual(
+    histories(ledger).repairs.map((item) => item.replay.verified),
+    [true, false]
+  );
   atomic(join(dir, 'assertion.json'), { passed: false });
   assert.equal(histories(ledger).repairs[0].replay.verified, false);
 });
@@ -274,13 +284,18 @@ test('an archived census repair requires the target and observed witness in both
     ledger.append('replays', replayId, replay);
     if (passed) ledger.append('repairs', 'repair-' + replayId, { replay });
   };
+  const reads = countReplayReads(t, ledger);
+  const verified = () => histories(ledger).repairs.map((item) => item.replay.verified);
   register('replay-a', false);
+  assert.deepEqual(verified(), []);
+  assert.equal(reads(), 0);
   register('replay-b', true);
   register('replay-c', true, { ...witness, probe: 'other' });
-  assert.deepEqual(
-    histories(ledger).repairs.map((item) => item.replay.verified),
-    [true, false]
-  );
+  assert.deepEqual(verified(), [true, false]);
+  assert.equal(reads(), 1);
+  register('replay-d', true);
+  assert.deepEqual(verified(), [true, false, true]);
+  assert.equal(reads(), 2);
 });
 
 test('a false positive binds the original assertion, both replays and the unaffected resume scope', (t) => {
@@ -361,7 +376,9 @@ test('a false positive binds the original assertion, both replays and the unaffe
   const rechecked = register('replay-d', true, triggerDigest, save());
   assert.throws(() => repair(root, ledger, { ...record, recheck: 'replay-missing' }), /matching/);
   assert.throws(() => repair(root, ledger, { ...record, recheck: 'replay-c' }), /conflicting/);
+  const reads = countReplayReads(t, ledger);
   repair(root, ledger, { ...record, recheck: 'replay-d' });
+  assert.equal(reads(), 1);
   assert.deepEqual(approvedSuites(root, ledger, batch), ['engine']);
   rmSync(rechecked);
   assert.equal(histories(ledger).repairs.at(-1).recheck.verified, false);

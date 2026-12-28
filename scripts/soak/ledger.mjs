@@ -190,6 +190,18 @@ export class Ledger {
     }
     return last;
   }
+  verifyJournal({ identity, lastSeq }, original) {
+    // A contiguous prefix alone would miss a stray row beyond a gap.
+    const rows = this.db
+      .prepare('SELECT seq, payload FROM events WHERE attempt=? ORDER BY seq')
+      .all(identity.attemptId);
+    if (
+      rows.length !== lastSeq ||
+      rows.some((row, i) => row.seq !== i + 1) ||
+      digest(rows.map((row) => JSON.parse(row.payload))) !== digest(original)
+    )
+      throw Error('Incomplete or conflicting controller journal');
+  }
   history(table) {
     if (!['checks', 'repairs', 'replays'].includes(table)) throw Error('Unknown ledger table');
     return (

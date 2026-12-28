@@ -133,38 +133,110 @@ function read(dir, name) {
 }
 
 const checkedFiles = new Set(['events.jsonl', 'task.log', 'vitest.json', 'runtime.json']);
-function checkSidecars(dir) {
-  check(
-    !['failure.json', 'reporter-failure.json', 'counterexample.json'].some((name) => existsSync(join(dir, name))),
-    'Known failure in attempt'
-  );
+export const sidecars = ['failure.json', 'reporter-failure.json', 'counterexample.json'];
+
+// Each independently written signal can survive a broken pipe, a truncated
+// journal or a damaged sibling. Keep the first bound failure AND any anomaly.
+export function readSignals(dir, identity, journal = true) {
+  let failure, problem;
+  const events = [];
+  for (const path of sidecars) {
+    if (!existsSync(join(dir, path))) continue;
+    try {
+      const item = parse(read(dir, path));
+      check(same(item?.identity, identity), 'Mismatched failure receipt');
+      check(text(item.message) || text(item.kind), 'Malformed failure receipt');
+      failure ??= { path, message: String(item.message ?? item.kind).slice(0, 2048) };
+    } catch (error) {
+      problem ??= error;
+    }
+  }
+  if (journal && existsSync(join(dir, 'events.jsonl'))) {
+    try {
+      const lines = read(dir, 'events.jsonl').toString('utf8').split('\n');
+      // A missing newline can only supply a failure signal, never a
+      // journal row or authority to complete an attempt.
+      const tail = lines.pop();
+      if (tail) {
+        try {
+          const item = JSON.parse(tail);
+          if (item?.kind === 'failed' && same(item.identity, identity)) failure ??= { message: item.message };
+        } catch {
+          /* A writer may still be appending the last line. */
+        }
+      }
+      for (const [i, line] of lines.entries()) {
+        try {
+          const event = JSON.parse(line);
+          check(same(event?.identity, identity), 'Wrong event identity');
+          if (event.kind === 'failed') failure ??= { message: event.message };
+          check(event.seq === i + 1, 'Wrong event sequence');
+          events.push(event);
+        } catch (error) {
+          problem ??= error;
+        }
+      }
+    } catch (error) {
+      problem ??= error;
+    }
+  }
+  return { failure, problem, events };
 }
-function sealed(plan, task, identity, dir, status) {
+
+function checkSidecars(dir) {
+  check(!sidecars.some((name) => existsSync(join(dir, name))), 'Known failure in attempt');
+}
+function readSeal(identity, dir, status) {
   const receipt = parse(read(dir, 'attempt.json'));
   check(
     same(receipt.identity, identity) && receipt.status === status && receipt.groupGone === true,
     'Attempt identity, outcome or cleanup differs'
   );
-  checkSidecars(dir);
+  const allowed = status === 'failed' ? new Set([...checkedFiles, ...sidecars]) : checkedFiles;
+  if (status !== 'failed') checkSidecars(dir);
   const files = new Map();
   for (const item of receipt.files) {
-    check(checkedFiles.has(item.path) && !files.has(item.path), 'Unexpected or duplicate attempt file');
+    check(allowed.has(item.path) && !files.has(item.path), 'Unexpected or duplicate attempt file');
     const bytes = read(dir, item.path);
     check(bytes.length === item.size && sha256(bytes) === item.sha256, 'Evidence hash mismatch: ' + item.path);
     files.set(item.path, bytes);
   }
-  for (const name of checkedFiles) check(files.has(name) === existsSync(join(dir, name)), 'Unbound evidence: ' + name);
+  for (const name of allowed) check(files.has(name) === existsSync(join(dir, name)), 'Unbound evidence: ' + name);
   const log = files.get('task.log')?.toString('utf8');
   check(log && same(JSON.parse(log.split('\n', 1)[0]).identity, identity), 'Wrong task log identity');
-  const events = files
-    .get('events.jsonl')
-    ?.toString('utf8')
+  const journal = files.get('events.jsonl')?.toString('utf8');
+  check(journal?.endsWith('\n'), 'Incomplete attempt events');
+  const events = journal
     .trimEnd()
     .split('\n')
     .map((line) => JSON.parse(line));
   check(events?.length > 0 && events.length === receipt.lastSeq, 'Incomplete attempt events');
   for (const [i, event] of events.entries())
     check(same(event.identity, identity) && event.seq === i + 1, 'Wrong event identity or sequence');
+  return { receipt, files, events, log };
+}
+
+// These results can close a process group but can never certify a plan.
+export function verifyIncident(identity, dir, status) {
+  check(['failed', 'invalid', 'unresolved'].includes(status), 'Unknown incident');
+  const { receipt, events, files } = readSeal(identity, dir, status);
+  check(
+    events[0].kind === 'accepted' && events.at(-1).kind === 'stopped' && events.at(-1).status === status,
+    'Missing incident termination'
+  );
+  let failed = events.some((event) => event.kind === 'failed');
+  for (const name of sidecars) {
+    if (!files.has(name)) continue;
+    const item = parse(files.get(name));
+    check(same(item?.identity, identity) && (text(item.message) || text(item.kind)), 'Invalid failure evidence');
+    failed = true;
+  }
+  check(failed === (status === 'failed'), 'Inconsistent failure evidence');
+  return receipt;
+}
+
+function sealed(plan, task, identity, dir, status) {
+  const { receipt, files, events, log } = readSeal(identity, dir, status);
   const kinds = events.map((e) => e.kind);
   if (status === 'neverStarted') {
     check(

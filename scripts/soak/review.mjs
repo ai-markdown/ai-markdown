@@ -18,15 +18,12 @@ function journal(ledger, run, plan) {
   const reserved = ledger.db.prepare('SELECT 1 FROM seeds WHERE key=?');
   if (plan.runKind === 'fresh' && seedKeys(plan).some((key) => !reserved.get(key)))
     throw Error('Missing seed reservation');
-  const events = ledger.db.prepare('SELECT payload FROM events WHERE attempt=? ORDER BY seq');
-  for (const { identity, lastSeq } of run.attempts) {
-    const original = readFileSync(join(attemptDirectory(ledger.stateDir, identity), 'events.jsonl'), 'utf8')
+  for (const attempt of run.attempts) {
+    const original = readFileSync(join(attemptDirectory(ledger.stateDir, attempt.identity), 'events.jsonl'), 'utf8')
       .trimEnd()
       .split('\n')
       .map((line) => JSON.parse(line));
-    const received = events.all(identity.attemptId).map((row) => JSON.parse(row.payload));
-    if (received.length !== lastSeq || digest(received) !== digest(original))
-      throw Error('Incomplete or conflicting controller journal');
+    ledger.verifyJournal(attempt, original);
   }
 }
 
@@ -124,8 +121,7 @@ export function replayEvidence(original, selected, history) {
   return { source, counterexample, namedTest, diagnostic, census, triggerDigest, baseline };
 }
 
-function verifyReplayFiles(ledger, replay, correction, batches) {
-  const registered = ledger.history('replays');
+function verifyReplayFiles(ledger, replay, correction, batches, registered) {
   const issue = batches.flatMap((batch) => batch.issues).find((i) => i.failureId === replay.failureId);
   let census;
   if (correction || (issue?.kind === 'failed' && issue.taskId?.startsWith('census-'))) {
@@ -190,6 +186,10 @@ function verifyReplayFiles(ledger, replay, correction, batches) {
 }
 
 export function histories(ledger) {
+  return readHistories(ledger).history;
+}
+
+function readHistories(ledger) {
   const batches = ledger.batches();
   const plans = [],
     issues = [],
@@ -257,16 +257,20 @@ export function histories(ledger) {
     }
   }
   const repairs = ledger.history('repairs');
+  // Share only the ledger rows within this synchronous review. Each reference
+  // still verifies its own baseline, manifest and files.
+  let registered;
+  const replays = () => (registered ??= ledger.history('replays'));
   for (const repair of repairs)
     for (const key of ['replay', 'recheck']) {
       if (repair[key] == null) continue;
       try {
-        verifyReplayFiles(ledger, repair[key], repair.classification === 'test-false-positive', batches);
+        verifyReplayFiles(ledger, repair[key], repair.classification === 'test-false-positive', batches, replays());
       } catch (error) {
         repair[key] = { verified: false, error: error.message };
       }
     }
-  return { batches, plans, issues, active, ignoredProofs, repairs };
+  return { history: { batches, plans, issues, active, ignoredProofs, repairs }, replays };
 }
 
 function ref(root, tag) {
@@ -398,7 +402,7 @@ function readFailure(ledger, batches, issue) {
 }
 
 export function repair(root, ledger, records) {
-  const history = histories(ledger);
+  const { history, replays } = readHistories(ledger);
   return ledger.transaction(() =>
     [records].flat().map((record) => {
       const issue = history.issues.find((i) => i.failureId === record.failureId);
@@ -409,17 +413,16 @@ export function repair(root, ledger, records) {
       if (issue.kind !== 'failed') item.priorRunIds = history.batches.flatMap((b) => b.runs.map((r) => r.runId));
       for (const key of ['replay', 'recheck']) {
         if (item[key] == null) continue;
-        const replay = ledger
-          .history('replays')
-          .find(
-            (row) =>
-              row.replayId === item[key] &&
-              row.failureId === issue.failureId &&
-              row.verified &&
-              (key === 'recheck' || row.commit === (issue.kind === 'unresolved' ? issue.commit : item.commit))
-          );
+        const registered = replays();
+        const replay = registered.find(
+          (row) =>
+            row.replayId === item[key] &&
+            row.failureId === issue.failureId &&
+            row.verified &&
+            (key === 'recheck' || row.commit === (issue.kind === 'unresolved' ? issue.commit : item.commit))
+        );
         if (!replay) throw Error('No matching verified replay');
-        verifyReplayFiles(ledger, replay, item.classification === 'test-false-positive', history.batches);
+        verifyReplayFiles(ledger, replay, item.classification === 'test-false-positive', history.batches, registered);
         item[key] = replay;
       }
       const { suites, impact } = repairScope(issue, item, root);

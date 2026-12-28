@@ -78,11 +78,20 @@ async function transfer({ dir, identity }) {
     originals.some((path) => existsSync(join(dir, path)) !== indexed.has(path))
   )
     throw Error('Remote receipt does not bind all originals');
+  for (const path of indexed) if (!originals.includes(path)) throw Error('Unknown file in receipt');
   for (const { path } of receipt.files) {
-    if (!originals.includes(path)) throw Error('Unknown file in receipt');
     for await (const bytes of createReadStream(join(dir, path))) {
-      if (signal.aborted) throw Error('Interrupted retrieval');
-      if (!send({ file: path, data: bytes.toString('base64') })) await once(process.stdout, 'drain', { signal });
+      // An interrupted transfer ends without a receipt. Keep disk and
+      // integrity errors distinct even if stdin closes at the same time.
+      if (signal.aborted) return;
+      if (!send({ file: path, data: bytes.toString('base64') })) {
+        try {
+          await once(process.stdout, 'drain', { signal });
+        } catch (error) {
+          if (signal.aborted && error.code === 'ABORT_ERR') return;
+          throw error;
+        }
+      }
     }
   }
   return { receipt };
@@ -127,7 +136,8 @@ async function main(request) {
 
 lines.once('line', async (line) => {
   try {
-    send({ result: await main(JSON.parse(line)) });
+    const result = await main(JSON.parse(line));
+    if (result !== undefined) send({ result });
   } catch (error) {
     send({ error: error.message });
   } finally {

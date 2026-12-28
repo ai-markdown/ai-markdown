@@ -128,6 +128,8 @@ function held(lock) {
   lock.exec('ROLLBACK');
   return false;
 }
+export class DispatchConflict extends Error {}
+
 export function dispatch({ stateDir, plan, identity, dir, action }) {
   const db = journal(stateDir);
   const owner = new DatabaseSync(lockFile(stateDir));
@@ -151,11 +153,11 @@ export function dispatch({ stateDir, plan, identity, dir, action }) {
     const mode = transaction(db, () => {
       const row = lease(db);
       if (row.id !== identity.hostId || row.epoch < identity.hostEpoch)
-        throw Error('Wrong execution host or generation');
+        throw new DispatchConflict('Wrong execution host or generation');
       const prior = db.prepare('SELECT * FROM dispatch WHERE id=?').get(key);
       if (prior) {
         if (!isDeepStrictEqual(JSON.parse(prior.identity), identity) || prior.location !== dir)
-          throw Error('Conflicting attempt identity or location');
+          throw new DispatchConflict('Conflicting attempt identity or location');
         return 'existing';
       }
       // The negative result and a fence against a late delivery are atomic.

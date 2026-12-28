@@ -116,11 +116,12 @@ export function observe(h, entry, elapsed) {
 function wall(h, work) {
   return estimate(h, work.plan, work.task).expectedMs;
 }
-export function select(work, hosts, started) {
+export function select(work, hosts, started, occupied = (h) => h.active.length) {
   const ready = hosts.filter((h) => h.ready && h.admitted && !h.removing && h.slots > 0);
   const slots = ready.reduce((n, item) => n + item.slots, 0);
   for (const h of ready) h.backlog = work.length > slots;
-  const free = ready.filter((h) => h.active.length < h.slots);
+  const load = new Map(ready.map((h) => [h, occupied(h)]));
+  const free = ready.filter((h) => load.get(h) < h.slots);
   if (!free.length || !work.length) return;
 
   // Rank only slots that can start now. A busy host has no promised finish time.
@@ -131,7 +132,7 @@ export function select(work, hosts, started) {
     const alternatives = item.avoidHostId ? eligible.filter((h) => h.hostId !== item.avoidHostId) : eligible;
     const choices = alternatives.length ? alternatives : eligible;
     const host = choices.reduce((a, b) =>
-      (wall(a, item) - wall(b, item) || a.active.length / a.slots - b.active.length / b.slots) <= 0 ? a : b
+      (wall(a, item) - wall(b, item) || load.get(a) / a.slots - load.get(b) / b.slots) <= 0 ? a : b
     );
     const priority = !started.has(item.task.leg)
       ? item.task.leg === 'math-preview'

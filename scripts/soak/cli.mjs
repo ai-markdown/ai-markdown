@@ -5,7 +5,16 @@ import { resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { mkdirSync } from 'node:fs';
-import { newBatch, control, pending, recoverDispatches } from './controller.mjs';
+import {
+  newBatch,
+  control,
+  finalPhase,
+  hasAllPlans,
+  pausedRun,
+  pending,
+  pendingPlan,
+  recoverDispatches,
+} from './controller.mjs';
 import { locations, Ledger, readJSON } from './ledger.mjs';
 import { Pool, parseHost } from './pool.mjs';
 import { repository, git, preferLocalNode } from './prepare.mjs';
@@ -86,6 +95,24 @@ function parse() {
   else requireArg(!args.length && (command !== 'repair' || !!v.file));
   return { opts, args, v };
 }
+// Keep the recorded phase visible. For selection and advice, check which
+// plans still need attention without reinterpreting live or safety states.
+function actionPhase(batch) {
+  if (!['cancelled', 'paused', 'incomplete'].includes(batch.phase)) return batch.phase;
+  const phase = finalPhase(batch);
+  // A writer may have saved the last successful run but not the batch verdict.
+  if (phase === 'passed') return 'incomplete';
+  // A late receipt can settle the last superseded plan. Only a fresh
+  // batch can then supply evidence for that suite.
+  if (
+    (phase === 'incomplete' || phase === 'paused') &&
+    !batch.issues.length &&
+    batch.runs.every((r) => r.superseded || r.status === 'passed') &&
+    hasAllPlans(batch)
+  )
+    return 'cancelled';
+  return phase;
+}
 function describe(batch, head, live = false) {
   const { batchId, phase, repository, runs, issues } = batch;
   const needs = issues.find((i) => i.kind === 'failed') ?? issues[0];
@@ -99,7 +126,10 @@ function describe(batch, head, live = false) {
             .filter((alias) => alias && alias !== 'local' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(alias))
         ),
       ];
-  const resume = 'pnpm soak resume --batch ' + batchId + needsHosts.map((alias) => ' --host ' + alias).join('');
+  const action = actionPhase(batch);
+  const target = action === 'paused' && !needs ? pausedRun(batch)?.runId : undefined;
+  const resume =
+    'pnpm soak resume ' + (target ?? '--batch ' + batchId) + needsHosts.map((alias) => ' --host ' + alias).join('');
   const runInfo = runs.map(({ attempts, ...run }) => ({
     ...run,
     awaitingLatexCoverage:
@@ -159,9 +189,11 @@ function describe(batch, head, live = false) {
         ? 'pnpm soak failure ' + needs.failureId
         : phase === 'passed'
           ? 'pnpm check:release-soak'
-          : controllerActive
-            ? 'pnpm soak status --batch ' + batchId + ' --watch'
-            : resume,
+          : action === 'cancelled'
+            ? 'pnpm soak run'
+            : controllerActive
+              ? 'pnpm soak status --batch ' + batchId + ' --watch'
+              : resume,
   };
 }
 function lookup(batches, opts) {
@@ -186,9 +218,8 @@ function status(batches, opts, head, live) {
     'paused',
     'incomplete',
   ];
-  const open = batches
-    .filter((b) => order.includes(b.phase))
-    .sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase));
+  const priority = (b) => order.indexOf(actionPhase(b));
+  const open = batches.filter((b) => priority(b) >= 0).sort((a, b) => priority(a) - priority(b));
   const rows = (open.length ? open : batches.slice(0, 1)).map(row);
   return rows.length === 1 ? rows[0] : { batches: rows, next: rows.length ? undefined : 'pnpm soak run' };
 }
@@ -264,10 +295,7 @@ async function start(ledger, opts, v) {
     const head = repository(root);
     requireArg(!head.dirty, 'Commit the candidate before starting a batch');
     const match = all.find(
-      (b) =>
-        b.repository.commit === head.commit &&
-        (b.runs.some((r) => !r.cancelled && !r.superseded && r.status === 'pending') || !b.runs.length) &&
-        !b.stopped
+      (b) => b.repository.commit === head.commit && (b.runs.some(pendingPlan) || !b.runs.length) && !b.stopped
     );
     if (match) return result(describe(match, head.commit), 4);
     const decision = review(root, ledger);
@@ -396,13 +424,7 @@ async function main() {
     const batch = lookup(ledger.batches(), opts);
     recoverDispatches(batch, ledger.stateDir);
     control(batch, opts);
-    batch.phase = batch.stopped
-      ? 'failed'
-      : batch.runs.some((r) => r.attempts.some(pending))
-        ? 'unresolved'
-        : batch.paused || batch.runs.some((r) => r.paused)
-          ? 'paused'
-          : 'incomplete';
+    batch.phase = finalPhase(batch);
     ledger.save(batch);
     return accepted(batch);
   } finally {

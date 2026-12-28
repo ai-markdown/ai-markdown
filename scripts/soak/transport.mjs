@@ -20,13 +20,15 @@ import { heartbeat } from './worker-heartbeat.mjs';
 import { ssh, workerCommand } from './worker-remote.mjs';
 import { originals, indexFile } from './worker-attempt.mjs';
 import { writeRecord } from './reporter.mjs';
-import { confirmedFailure, digest, verifyAttempt, verifyReceipt } from './evidence.mjs';
+import { confirmedFailure, digest, verifyAttempt, verifyIncident, verifyReceipt } from './evidence.mjs';
 
 export { prepareRemote, cleanupRemote } from './worker-remote.mjs';
 export { runCommand } from './supervisor.mjs';
 
 const worker = fileURLToPath(new URL('./worker.mjs', import.meta.url));
 const local = (host) => host.alias === 'local';
+// A worker's own unresolved result cannot certify a channel loss.
+const channelLost = Symbol('channelLost');
 
 // Checkout paths, transport selection and cleanup belong to the controller.
 // A host message can only report admission identity and current health.
@@ -45,7 +47,11 @@ function hostState(message, previous) {
   return { hostId, hostEpoch, ready, lastRoundTripAt };
 }
 
-function channel(host, request, { signal, onEvent, onHost, onFile, transferIdleMs = 120_000 } = {}) {
+function channel(
+  host,
+  request,
+  { signal, onEvent, onHost, onFile, onInvalid, onResult, transferIdleMs = 120_000 } = {}
+) {
   const proc = local(host)
     ? spawn(process.execPath, [host.isolated ? join(host.root, 'scripts/soak/worker.mjs') : worker], {
         cwd: host.isolated ? host.root : undefined,
@@ -57,6 +63,7 @@ function channel(host, request, { signal, onEvent, onHost, onFile, transferIdleM
   const lines = createInterface({ input: proc.stdout, crlfDelay: Infinity });
   let closing = false,
     done = false,
+    workerError = false,
     reply,
     problem,
     diagnostic = '',
@@ -79,9 +86,11 @@ function channel(host, request, { signal, onEvent, onHost, onFile, transferIdleM
     problem ??= error;
     close();
   };
-  // A healthy SSH lease cannot stand in for delivery of the originals.
-  if (onFile) {
-    transferTimer = setTimeout(() => reject(Error('No progress receiving worker evidence')), transferIdleMs);
+  // A lookup can only replay a finite journal and return a receipt. Pings
+  // cannot extend its wait. Never impose this timer on task execution.
+  if (onFile || request.action === 'reconcile') {
+    const message = onFile ? 'No progress receiving worker evidence' : 'No response to worker receipt lookup';
+    transferTimer = setTimeout(() => reject(Error(message)), transferIdleMs);
     transferTimer.unref();
   }
   // A worker's observation of a healthy pipe never overrides a missed
@@ -116,26 +125,53 @@ function channel(host, request, { signal, onEvent, onHost, onFile, transferIdleM
     diagnostic = (diagnostic + text).slice(-4096);
   });
   lines.on('line', (line) => {
+    let message;
     try {
-      const message = JSON.parse(line);
-      if (beat.receive(message)) return;
-      if (message.error) reject(Error(message.error));
-      else if (message.authorize) {
+      message = JSON.parse(line);
+      if ((Object.hasOwn(message, 'event') || Object.hasOwn(message, 'result')) && Object.keys(message).length !== 1)
+        throw Error('Ambiguous worker evidence');
+      if (beat.receive(message)) {
+        // An expired lease still drains the pipe during stop. Keep bound
+        // negative signals, never progress, grants or a successful result.
+        if (message.result?.status === 'failed') onResult?.(message.result);
+        if (message.event?.kind !== 'failed' && message.event?.kind !== 'invalid') return;
+      }
+      if (message.error) {
+        workerError = true;
+        // An interrupted fetch sends no result. An explicit retrieval error
+        // still invalidates the evidence if the pipe is already closing.
+        if (onFile) throw Error(message.error);
+        reject(Error(message.error));
+      } else if (message.authorize) {
+        if (request.action !== 'start') throw Error('Unexpected worker authorization request');
         if (!closing && !signal?.aborted && host.ready) send({ grant: true });
         else close();
       } else if (message.event) {
-        if (!same(message.event.identity, request.identity)) throw Error('Mismatched worker event');
-        onEvent?.(message.event);
+        if (!onEvent || !same(message.event.identity, request.identity)) throw Error('Mismatched worker event');
+        onEvent(message.event);
       } else if (message.host) {
         if (!onHost) throw Error('Unexpected worker host message');
         advertised = hostState(message.host, advertised);
         if (confirmed && !closing) onHost(advertised);
       } else if (message.file) {
         if (onFile(message.file, message.data) > 0 && !closing) transferTimer.refresh();
-      } else if (message.result) reply = message.result;
-      else throw Error('Invalid worker message');
+      } else if (message.result) {
+        if (reply) throw Error('Multiple worker results');
+        onResult?.(message.result);
+        reply = message.result;
+      } else throw Error('Invalid worker message');
     } catch (error) {
+      // EOF can cut the final line in half. A complete contradictory
+      // response, however, must fence dispatch even if the pipe then dies.
       reject(error);
+      if (message) {
+        try {
+          onInvalid?.(error);
+        } catch {
+          // A failing controller (e.g. a full ledger disk) may itself have
+          // thrown above. Preserve that first error and finish closing.
+        }
+      }
     }
   });
   const finished = new Promise((resolve) =>
@@ -148,6 +184,7 @@ function channel(host, request, { signal, onEvent, onHost, onFile, transferIdleM
       if (problem || !reply || code !== 0)
         resolve({
           status: 'unresolved',
+          [channelLost]: !workerError && !signal?.aborted,
           error: problem?.message || diagnostic.trim() || 'Worker exited without receipt: ' + (exitSignal ?? code),
         });
       else resolve(reply);
@@ -198,7 +235,7 @@ export function openHost({ alias = 'local', stateDir, batchId, root, signal, onE
 
 // Receive into a fresh staging directory. A partial transfer cannot be
 // mistaken for a sealed attempt. Never replace conflicting local evidence.
-async function fetchAttempt(host, request, destination, transferIdleMs) {
+async function fetchAttempt(host, request, destination, transferIdleMs, onInvalid, signal) {
   mkdirSync(destination, { recursive: true, mode: 0o700 });
   const staging = mkdtempSync(join(destination, '.incoming-'));
   const handles = new Map();
@@ -218,7 +255,12 @@ async function fetchAttempt(host, request, destination, transferIdleMs) {
       host,
       { action: 'fetch', identity: request.identity, dir: request.dir },
       {
+        signal,
         transferIdleMs,
+        onInvalid,
+        onResult(result) {
+          if (!result.receipt) throw Error('Missing transfer receipt');
+        },
         onFile(path, data) {
           if (!originals.includes(path)) throw Error('Invalid remote file');
           const bytes = Buffer.from(data, 'base64');
@@ -229,6 +271,7 @@ async function fetchAttempt(host, request, destination, transferIdleMs) {
         },
       }
     ).finished;
+    if (signal?.aborted) return { status: 'unresolved', error: signal.reason?.message };
     if (!reply.receipt) return reply;
     const { receipt } = reply;
     if (!same(receipt.identity, request.identity)) throw Error('Mismatched remote receipt');
@@ -255,11 +298,27 @@ async function fetchAttempt(host, request, destination, transferIdleMs) {
 }
 
 async function exchange(
-  { root, plan, task, identity, dir, stallMs, signal, onEvent, onTransfer, onVerified, transferIdleMs, host },
+  {
+    root,
+    plan,
+    task,
+    identity,
+    dir,
+    stallMs,
+    signal,
+    onEvent,
+    onTransfer,
+    onVerified,
+    transferIdleMs,
+    host,
+    automatic,
+  },
   action
 ) {
   if (!host?.hostId || !host.stateDir || host.hostId !== identity.hostId)
     return { status: 'unresolved', error: 'Original execution host is unavailable' };
+  const lookupSignal = action === 'reconcile' && automatic ? signal : undefined;
+  if (lookupSignal?.aborted) return { status: 'unresolved', error: lookupSignal.reason?.message };
   const request = {
     root: local(host) && !host.isolated ? (root ?? host.root) : host.root,
     plan,
@@ -273,22 +332,50 @@ async function exchange(
     buildStamp: host.buildStamp,
     dir: local(host) ? dir : join(host.stateDir, 'worker-attempts', digest(identity.attemptId)),
   };
-  let failed = false;
+  let failed = false,
+    invalid;
   const forward = (event) => {
     if (event.kind === 'failed') failed = true;
+    if (event.kind === 'invalid') invalid ??= event.message;
     onEvent?.(event);
   };
+  const onInvalid = (error) => {
+    if (!invalid) forward({ identity, kind: 'invalid', message: error.message });
+  };
+  const incomplete = (reply) => ({
+    status: failed ? 'failed' : invalid ? 'invalid' : 'unresolved',
+    error: invalid ?? reply.error,
+  });
   try {
-    const reply = await channel(host, request, { signal, onEvent: forward }).finished;
-    if (!reply.groupGone) return { ...reply, status: failed ? 'failed' : 'unresolved' };
+    const reply = await channel(host, request, {
+      signal,
+      transferIdleMs,
+      onEvent: forward,
+      onInvalid,
+      onResult(result) {
+        if (result.status === 'failed' && !failed) throw Error('Missing independent failure evidence');
+      },
+    }).finished;
+    if (lookupSignal?.aborted) return incomplete({ error: lookupSignal.reason?.message });
+    if (invalid || reply.groupGone !== true) {
+      const result = incomplete(reply);
+      // Only a lost main SSH channel or a still-open original dispatch can
+      // benefit from another lookup. Never multiply the fetch retry below.
+      if (result.status === 'unresolved' && !local(host) && !signal?.aborted) {
+        if (reply[channelLost]) result.lookup = 'lost';
+        else if (action === 'reconcile' && reply.awaitingSeal === true) result.lookup = 'open';
+      }
+      return result;
+    }
     if (!local(host)) {
       const started = Date.now();
       try {
         // Retry a lost transfer once against the same sealed attempt. A bad
         // receipt or a digest mismatch throws and must never be retried here.
-        let incomplete = await fetchAttempt(host, request, dir, transferIdleMs);
-        if (incomplete?.status === 'unresolved') incomplete = await fetchAttempt(host, request, dir, transferIdleMs);
-        if (incomplete) return { ...incomplete, status: failed ? 'failed' : 'unresolved' };
+        const fetch = () => fetchAttempt(host, request, dir, transferIdleMs, onInvalid, lookupSignal);
+        let lost = await fetch();
+        if (!invalid && !lookupSignal?.aborted && lost?.status === 'unresolved') lost = await fetch();
+        if (lost || invalid) return incomplete(lost);
       } finally {
         // A retry can have a different transport cost but the same receipt.
         onTransfer?.(Math.max(0, Date.now() - started));
@@ -301,7 +388,7 @@ async function exchange(
     } else if (['interrupted', 'neverStarted', 'timeout', 'oom'].includes(reply.status))
       receipt = verifyReceipt(plan, task, identity, dir, reply.status);
     else if (['invalid', 'failed', 'unresolved'].includes(reply.status))
-      receipt = JSON.parse(readFileSync(join(dir, 'attempt.json'), 'utf8'));
+      receipt = verifyIncident(identity, dir, reply.status);
     else throw Error('Unknown task status');
     if (receipt.status !== reply.status || !same(receipt.identity, identity) || !receipt.groupGone)
       throw Error('Incorrect attempt receipt');
@@ -310,8 +397,13 @@ async function exchange(
   } catch (error) {
     // Only the local verifier can raise this after binding the sealed files
     // and process-group receipt. An interruption cannot hide a measured failure.
-    if (confirmedFailure(error)) return { status: 'failed', groupGone: true, error: error.message };
-    return { status: failed ? 'failed' : 'invalid', error: error.message };
+    if (confirmedFailure(error)) {
+      forward({ identity, kind: 'failed', message: error.message });
+      onVerified?.({ failure: error });
+      return { status: 'failed', groupGone: true, error: error.message };
+    }
+    onInvalid(error);
+    return incomplete(error);
   }
 }
 
