@@ -23,7 +23,7 @@ export function releaseTarget(current, decision) {
     throw Error('Release checkout changed during validation');
   if ((workflow?.head ?? candidate.commit) !== current.commit)
     throw Error('Check out the exact release or workflow commit before validation');
-  return digest({ candidate, tag: decision.tag, impact, workflow });
+  return digest({ candidate, tag: decision.tag, impact, workflow, evidenceBase: decision.evidenceBase });
 }
 
 // Cache immutable Git queries for the duration of one decision only. Re-read
@@ -123,12 +123,63 @@ function repository(cwd) {
   return { tree, ancestor, diff, paths, dependencies, repairParent };
 }
 
+// Batches are in creation order, newest first. A declaration replaces the old
+// plan even when preparation failed before the first dispatch.
+export function currentBatches(batches, base, candidate, cwd) {
+  const repo = repository(cwd);
+  const release = new Map();
+  let smoke;
+  for (const batch of batches) {
+    if (!['release', 'smoke'].includes(batch.profile)) continue;
+    // A manual recovery can start smoke with a verified base that a plain
+    // resume cannot infer. Keep only the newest exact checkout, then stop.
+    if (
+      !base &&
+      batch.base &&
+      !release.size &&
+      !smoke &&
+      batch.profile === 'smoke' &&
+      batch.repository.commit === candidate &&
+      batch.repository.dirty === false &&
+      repo.tree(candidate) === batch.repository.tree
+    )
+      smoke = batch;
+    if (batch.base !== base || (!base && batch.repository.commit !== candidate)) break;
+    if (batch.profile === 'smoke') smoke ??= batch;
+    else for (const suite of batch.suites) if (!release.has(suite)) release.set(suite, batch);
+  }
+  // A later admitted revision can retire a plan even after an exact revert.
+  // Apply this to unfinished work too, before run or resume can dispatch it.
+  for (const [suite, owner] of release) {
+    const { commit } = owner.repository;
+    try {
+      if ((base && !repo.ancestor(base, commit)) || repo.diff(commit, candidate).suites.includes(suite)) {
+        release.delete(suite);
+        continue;
+      }
+      for (const batch of batches) {
+        if (batch === owner) break;
+        if (!['release', 'smoke'].includes(batch.profile)) continue;
+        const next = batch.repository.commit;
+        if (!repo.ancestor(next, candidate) || repo.diff(commit, next).suites.includes(suite)) {
+          release.delete(suite);
+          break;
+        }
+      }
+    } catch {
+      release.delete(suite);
+    }
+  }
+  return { release, smoke: smoke?.repository.commit === candidate ? smoke : undefined, repo };
+}
+
 function proof(plan, candidate, repo) {
   try {
     if (plan.profile !== 'release' || plan.runKind !== 'fresh') throw Error('A fresh release plan is required');
     verifyRequirements(plan);
     const { commit, tree } = plan.repository;
     if (repo.tree(commit) !== tree) throw Error('Tested tree differs from Git');
+    if (plan.base && !repo.ancestor(plan.base, commit)) throw Error('Tested commit does not contain its release base');
     const result = repo.diff(commit, candidate);
     if (result.suites.includes(plan.suite)) throw Error('Changes affect ' + plan.suite + ' after the tested commit');
     return {
@@ -206,7 +257,7 @@ function testCorrection(issue, commit, replay, repo, base = issue.commit) {
   return entry;
 }
 
-function scope(issue, repair, repo) {
+function repairDetails(issue, repair) {
   if (
     !named(issue.failureId) ||
     issue.failureId !== repair.failureId ||
@@ -220,13 +271,18 @@ function scope(issue, repair, repo) {
   const roots = requireSuites(repair.rootSuites ?? []);
   if (!['failed', 'unresolved', 'invalid', 'oom', 'timeout'].includes(issue.kind)) throw Error('Unknown release issue');
   const correction = repair.classification === 'test-false-positive';
+  if (!correction && repair.classification !== undefined) throw Error('Unknown repair classification');
   if (repair.recheck != null && (!correction || repair.recheck.verified !== true))
     throw Error('Only verified test corrections can be rechecked by replay');
   const validatedAt = repair.recheck?.commit ?? repair.commit;
-  const impact = repo.diff(issue.commit, validatedAt);
-  const mandatory = new Set([issue.suite, ...impact.suites, ...roots]);
-  for (const name of mandatory) if (!suites.includes(name)) throw Error('Repair scope omits ' + name);
+  for (const name of [issue.suite, ...roots]) if (!suites.includes(name)) throw Error('Repair scope omits ' + name);
   for (const name of suites) if (!named(repair.reasons?.[name])) throw Error('Missing repair rationale for ' + name);
+  return { suites, correction, validatedAt };
+}
+
+function scope(issue, repair, repo, { suites, correction, validatedAt } = repairDetails(issue, repair)) {
+  const impact = repo.diff(issue.commit, validatedAt);
+  for (const name of impact.suites) if (!suites.includes(name)) throw Error('Repair scope omits ' + name);
   if (correction) {
     const entry = testCorrection(issue, repair.commit, repair.replay, repo);
     if (repair.recheck) {
@@ -246,7 +302,6 @@ function scope(issue, repair, repo) {
     }
     return { suites, impact, paths: [entry] };
   }
-  if (repair.classification !== undefined) throw Error('Unknown repair classification');
   // A test change in the failing suite paired with a runtime change in an
   // unrelated package must not satisfy the implementation requirement.
   const implementation = repo.diff(issue.commit, repair.commit, issue.suite);
@@ -307,8 +362,18 @@ function relevant(issue, targets, candidate, repo) {
   return false;
 }
 
-export function assessEligibility({ candidate, required, plans, issues, repairs, targets, cwd = process.cwd() }) {
-  const repo = repository(cwd);
+export function assessEligibility({
+  candidate,
+  required,
+  plans,
+  issues,
+  repairs,
+  targets,
+  base,
+  current,
+  settled = new Set(),
+}) {
+  const { repo } = current;
   repo.tree(candidate);
   const needs = new Set(requireSuites(required));
   const blocked = [],
@@ -327,8 +392,20 @@ export function assessEligibility({ candidate, required, plans, issues, repairs,
       }
       const repair = repairs.findLast((r) => r.failureId === failureId);
       if (!repair) throw Error('No repair recorded');
-      const { suites, paths, impact } = scope(issue, repair, repo);
-      const validatedAt = impact.head;
+      const details = repairDetails(issue, repair);
+      const { suites, validatedAt } = details;
+      if (
+        base &&
+        settled.has(issue) &&
+        repo.ancestor(base, candidate) &&
+        repo.ancestor(issue.commit, repair.commit) &&
+        repo.ancestor(repair.commit, validatedAt) &&
+        repo.ancestor(validatedAt, base)
+      ) {
+        resolved.push(failureId);
+        continue;
+      }
+      const { paths } = scope(issue, repair, repo, details);
       if (!repo.ancestor(validatedAt, candidate)) throw Error('Repair is not in the candidate history');
       // A later executable edit to a repaired input, including a revert,
       // requires re-assessment. A comment or version bump does not.
@@ -346,22 +423,25 @@ export function assessEligibility({ candidate, required, plans, issues, repairs,
   const missing = [];
   for (const suite of needs) {
     const fixes = pending.filter((f) => f.suites.includes(suite));
-    const candidates = plans
-      .filter((p) => p.suite === suite)
-      .sort((a, b) => Number(b.repository.commit === candidate) - Number(a.repository.commit === candidate));
-    for (const plan of candidates) {
-      const result = proof(plan, candidate, repo);
-      if (
-        !result.eligible ||
-        fixes.some((f) => f.excluded.has(plan.runId) || !repo.ancestor(f.validatedAt, plan.repository.commit))
-      )
-        continue;
+    const owner = current.release.get(suite);
+    const run = owner?.runs.find((item) => item.suite === suite);
+    if (
+      owner &&
+      fixes.some((f) => !repo.ancestor(f.validatedAt, owner.repository.commit) || f.excluded.has(run?.runId))
+    ) {
+      current.release.delete(suite);
+      missing.push(suite);
+      continue;
+    }
+    const plan =
+      run &&
+      plans.find((p) => p.runId === run.runId && p.suite === suite && p.base === base && owner.batchId === p.batchId);
+    const result = plan && proof(plan, candidate, repo);
+    if (result?.eligible) {
       selected[suite] = plan.runId;
       reasons[suite] = result.reason;
       smokeRequired ||= result.smokeRequired;
-      break;
-    }
-    if (!selected[suite]) missing.push(suite);
+    } else missing.push(suite);
   }
   for (const { failureId, suites } of pending) {
     const absent = suites.filter((s) => missing.includes(s));

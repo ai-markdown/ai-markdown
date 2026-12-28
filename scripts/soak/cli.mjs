@@ -14,6 +14,8 @@ import {
   pending,
   pendingPlan,
   recoverDispatches,
+  runExitCode,
+  stopIssue,
 } from './controller.mjs';
 import { locations, Ledger, readJSON } from './ledger.mjs';
 import { Pool, parseHost } from './pool.mjs';
@@ -95,6 +97,14 @@ function parse() {
   else requireArg(!args.length && (command !== 'repair' || !!v.file));
   return { opts, args, v };
 }
+function activeIssue(batch) {
+  const stop = stopIssue(batch);
+  if (stop) return stop;
+  const active = batch.issues.filter(
+    (issue) => issue.kind !== 'unresolved' && !batch.runs.some((r) => r.runId === issue.runId && r.superseded)
+  );
+  return active.find((i) => i.kind === 'failed') ?? active[0] ?? batch.issues.find((i) => i.kind === 'unresolved');
+}
 // Keep the recorded phase visible. For selection and advice, check which
 // plans still need attention without reinterpreting live or safety states.
 function actionPhase(batch) {
@@ -106,16 +116,16 @@ function actionPhase(batch) {
   // batch can then supply evidence for that suite.
   if (
     (phase === 'incomplete' || phase === 'paused') &&
-    !batch.issues.length &&
+    !activeIssue(batch) &&
     batch.runs.every((r) => r.superseded || r.status === 'passed') &&
     hasAllPlans(batch)
   )
     return 'cancelled';
   return phase;
 }
-function describe(batch, head, live = false) {
+function describe(batch, head, live = false, batches = [batch]) {
   const { batchId, phase, repository, runs, issues } = batch;
-  const needs = issues.find((i) => i.kind === 'failed') ?? issues[0];
+  const needs = activeIssue(batch);
   const controllerActive = live && ['running', 'preparing', 'draining', 'stopping', 'waiting'].includes(phase);
   const needsHosts = controllerActive
     ? []
@@ -128,8 +138,21 @@ function describe(batch, head, live = false) {
       ];
   const action = actionPhase(batch);
   const target = action === 'paused' && !needs ? pausedRun(batch)?.runId : undefined;
-  const resume =
-    'pnpm soak resume ' + (target ?? '--batch ' + batchId) + needsHosts.map((alias) => ' --host ' + alias).join('');
+  // Status stays read-only and cheap. When a paused sibling may have been
+  // replaced, direct the operator to the full eligibility check.
+  const uncertain =
+    !needs &&
+    !needsHosts.length &&
+    runs.some(
+      (r) =>
+        pendingPlan(r) &&
+        r.paused &&
+        (repository.commit !== head ||
+          batches.find((b) => b.profile === batch.profile && b.suites.includes(r.suite)) !== batch)
+    );
+  const resume = uncertain
+    ? 'pnpm soak plan'
+    : 'pnpm soak resume ' + (target ?? '--batch ' + batchId) + needsHosts.map((alias) => ' --host ' + alias).join('');
   const runInfo = runs.map(({ attempts, ...run }) => ({
     ...run,
     awaitingLatexCoverage:
@@ -204,7 +227,7 @@ function lookup(batches, opts) {
   return batch;
 }
 function status(batches, opts, head, live) {
-  const row = (b) => describe(b, head, b === live);
+  const row = (b) => describe(b, head, b === live, batches);
   if (opts.runId || opts.batchId) return row(lookup(batches, opts));
   const order = [
     'failed',
@@ -291,14 +314,27 @@ function accepted(batch) {
 async function start(ledger, opts, v) {
   const all = ledger.batches();
   let batch;
+  if (command === 'resume') {
+    batch = lookup(all, opts);
+    const original = repository(root, batch.repository.commit);
+    requireArg(original.tree === batch.repository.tree, 'Missing original candidate');
+    if (batch.phase === 'passed') return result(describe(batch, git(root, 'rev-parse', 'HEAD')));
+    recoverDispatches(batch, ledger.stateDir);
+  }
+  const decision = review(root, ledger, { dispatch: all });
+  const { current } = decision;
+  const belongs = (b, suite) => (b.profile === 'smoke' ? current.smoke : current.release.get(suite)) === b;
+  let authorizeResume = () => true;
   if (command === 'run') {
     const head = repository(root);
     requireArg(!head.dirty, 'Commit the candidate before starting a batch');
-    const match = all.find(
-      (b) => b.repository.commit === head.commit && (b.runs.some(pendingPlan) || !b.runs.length) && !b.stopped
-    );
-    if (match) return result(describe(match, head.commit), 4);
-    const decision = review(root, ledger);
+    requireArg(decision.candidate.commit === head.commit, 'Candidate changed while planning');
+    const match = all.find((b) => {
+      if (b.repository.commit !== head.commit || b.stopped) return false;
+      const owner = (suite) => belongs(b, suite);
+      return b.runs.length ? b.runs.some((r) => pendingPlan(r) && owner(r.suite)) : b.suites.some(owner);
+    });
+    if (match) return result(describe(match, head.commit, false, all), 4);
     if (decision.blocked.some((b) => !b.missing)) return result({ blocked: decision.blocked }, 4);
     if (!decision.missing.length && !decision.needsSmoke)
       return result({ selected: decision.selected, eligible: 'yes' });
@@ -306,23 +342,52 @@ async function start(ledger, opts, v) {
     initializeSeeds(ledger, historicalSources(root));
     batch = newBatch(
       head,
-      decision.impact.base,
+      decision.evidenceBase,
       decision.missing.length ? decision.missing : SUITES,
       decision.missing.length ? 'release' : 'smoke'
     );
     ledger.create(batch);
   } else {
-    batch = lookup(all, opts);
-    const original = repository(root, batch.repository.commit);
-    requireArg(original.tree === batch.repository.tree, 'Missing original candidate');
-    if (batch.phase === 'passed') return result(describe(batch, git(root, 'rev-parse', 'HEAD')));
-    recoverDispatches(batch, ledger.stateDir);
+    const owner = (suite) => belongs(batch, suite);
+    // Only this batch's outstanding receipts can be cleared by its controller.
+    const blocked = decision.blocked.some(
+      ({ failureId, missing }) =>
+        !missing && !batch.issues.some((i) => i.kind === 'unresolved' && i.failureId === failureId)
+    );
+    const applies = (runId) =>
+      batch.runs.length
+        ? batch.runs.every((r) => !pendingPlan(r) || (runId && r.runId !== runId) || owner(r.suite))
+        : batch.suites.every(owner);
+    const retired = blocked || (!batch.stopped && !applies(opts.runId));
     // Always allow a fenced, read-only reconciliation. A failure stop cannot
     // turn into execution permission while waiting for a repair.
     const reconcileOnly =
-      batch.runs.some((r) => r.attempts.some(pending)) &&
-      (batch.stopped || batch.runs.every((r) => r.cancelled || r.status !== 'pending'));
-    if (!reconcileOnly) control(batch, opts, approvedSuites(root, ledger, batch));
+      batch.runs.some((r) => r.attempts.some(pending)) && (retired || batch.stopped || !batch.runs.some(pendingPlan));
+    if (retired) {
+      requireArg(reconcileOnly, 'Plan is no longer current for this release');
+      batch.paused = true;
+    }
+    authorizeResume = ({ runId }) => {
+      if (reconcileOnly || blocked || !applies(runId)) return false;
+      // A whole-batch pause cannot be lifted as a unit if a sibling has
+      // been replaced. Keep every other pending plan paused individually.
+      if (
+        runId &&
+        batch.paused &&
+        !batch.stopped &&
+        !applies() &&
+        batch.runs.some((r) => r.runId === runId && pendingPlan(r))
+      ) {
+        for (const run of batch.runs) if (pendingPlan(run)) run.paused = true;
+        batch.paused = false;
+      }
+      return true;
+    };
+    if (!reconcileOnly) {
+      if (!batch.stopped) authorizeResume(opts);
+      control(batch, opts, approvedSuites(root, ledger, batch)?.filter(owner));
+      requireArg(applies(opts.runId), 'Plan is no longer current for this release');
+    }
     batch.phase = 'preparing';
     ledger.save(batch);
   }
@@ -333,6 +398,7 @@ async function start(ledger, opts, v) {
       return result(describe(pool.live(), git(root, 'rev-parse', 'HEAD'), true), 4);
     requireArg(['host', 'pause', 'cancel', 'resume'].includes(request.command));
     lookup([batch], request);
+    requireArg(request.command !== 'resume' || authorizeResume(request), 'Plan is no longer current for this release');
     pool.request(request, request.command === 'resume' ? approvedSuites(root, ledger, batch) : undefined);
     return accepted(batch);
   });
@@ -354,16 +420,8 @@ async function start(ledger, opts, v) {
     await close();
   }
   return result(
-    describe(batch, git(root, 'rev-parse', 'HEAD')),
-    interrupted
-      ? 130
-      : batch.stopped
-        ? 1
-        : batch.phase === 'passed' || batch.runs.some((r) => r.runId === opts.runId && r.status === 'passed')
-          ? 0
-          : batch.phase === 'blocked' || (batch.hosts.some((h) => h.status === 'rejected') && !batch.runs.length)
-            ? 3
-            : 4
+    describe(batch, git(root, 'rev-parse', 'HEAD'), false, all),
+    runExitCode(batch, opts.runId, interrupted)
   );
 }
 

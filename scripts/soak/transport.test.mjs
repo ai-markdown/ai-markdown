@@ -27,6 +27,9 @@ import { bundle, workerCommand, prepareRemote, cleanupRemote } from './worker-re
 import { perform, taskEnv, releaseOriginals, indexFile } from './worker-attempt.mjs';
 import { claimHost, dispatch } from './worker-state.mjs';
 import { Pool } from './pool.mjs';
+import { Controller, newBatch, recoverDispatches, stopIssue } from './controller.mjs';
+import { Ledger, attemptDirectory } from './ledger.mjs';
+import { commitPlans } from './planning.mjs';
 import { progressReader, supervise } from './supervisor.mjs';
 
 const repository = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -639,12 +642,17 @@ for (const exchange of [executeTask, reconcileTask])
     const path = process.env.PATH;
     process.env.PATH = bin;
     try {
-      for (const [frames, expected] of [
+      for (const [frames, expected, terminal] of [
         [[{ event: failed }], 'failed'],
         [[{ event: { ...failed, kind: 'invalid' } }], 'invalid'],
         [[{ event: { ...failed, identity: { ...identity, hostEpoch: 2 } } }], 'invalid'],
         [[{ event: failed, pong: 1 }], 'invalid'],
         [[{ result: { status: 'failed' } }], 'invalid'],
+        ...['invalid', 'failed', 'oom', 'timeout', 'passed'].map((status) => [
+          [{ event: { identity, kind: 'stopped', status, seq: 2 } }],
+          'unresolved',
+          status !== 'passed',
+        ]),
         [[], 'unresolved'],
       ]) {
         writeFileSync(stub + '.frames', JSON.stringify(frames));
@@ -671,7 +679,7 @@ for (const exchange of [executeTask, reconcileTask])
         assert.notEqual(result.groupGone, true);
         assert.deepEqual(
           seen.map((e) => e.kind),
-          expected === 'unresolved' ? ['accepted'] : ['accepted', expected]
+          terminal ? ['accepted', 'stopped'] : expected === 'unresolved' ? ['accepted'] : ['accepted', expected]
         );
         if (expected === 'unresolved') assert.match(result.error, /communication lease expired/);
         else assert.equal(result.lookup, undefined);
@@ -702,6 +710,56 @@ function loopbackTest(name, check) {
     }
   });
 }
+
+loopbackTest(
+  'a worker exit stops dispatch even when both downloads fail, then reconciles after restart',
+  async ({ host, stub, calls }) => {
+    writeFileSync(join(host.root, 'node_modules/vitest/vitest.mjs'), 'process.exit(1)');
+    const dir = join(host.root, 'controller');
+    const ledger = new Ledger(dir, true);
+    try {
+      const batch = newBatch({ commit: '1'.repeat(40), tree: '2'.repeat(40), dirty: false }, null, ['engine']);
+      batch.batchId = host.batchId;
+      ledger.create(batch);
+      const [plan] = commitPlans(ledger, batch.batchId, repository, host.buildDigest);
+      const plans = new Map([[plan.runId, plan]]);
+      const readBatch = () => ledger.batch(batch.batchId);
+      Object.assign(host, { node: process.version, admitted: true, slots: 2, active: [], history: { times: {} } });
+      const before = calls();
+      writeFileSync(stub + '.drop', '');
+      const c = new Controller(ledger, readBatch(), plans);
+      await c.start(host, plan, plan.tasks[0]);
+      assert.ifError(c.fatal);
+      assert.equal(calls() - before, 3);
+      const saved = readBatch();
+      const [attempt] = saved.runs[0].attempts;
+      const folder = attemptDirectory(dir, attempt.identity);
+      assert.equal(existsSync(join(folder, 'attempt.json')), false);
+      assert.equal(attempt.groupGone, false);
+      assert.equal(saved.stopped, true);
+      assert.equal(stopIssue(saved).kind, 'invalid');
+      assert.equal(
+        saved.issues.some((i) => i.kind === 'unresolved'),
+        true
+      );
+      assert.throws(() => c.start(host, plan, plan.tasks[1]), /not dispatchable/);
+      rmSync(stub + '.drop');
+      recoverDispatches(saved, dir);
+      const resumed = new Controller(ledger, saved, plans);
+      await resumed.reconcile(host);
+      assert.ifError(resumed.fatal);
+      assert.equal(calls() - before, 5);
+      assert.deepEqual(read(join(folder, 'attempt.json')).identity, attempt.identity);
+      const settled = readBatch();
+      assert.equal(settled.stopped, true);
+      assert.equal(settled.runs[0].attempts.length, 1);
+      assert.equal(settled.runs[0].attempts[0].groupGone, true);
+      assert.deepEqual(settled.issues, [stopIssue(saved)]);
+    } finally {
+      ledger.close();
+    }
+  }
+);
 
 loopbackTest('fetch stdin EOF retries once without masking a damaged seal', async ({ host, options, stub, calls }) => {
   for (const fault of ['once', 'twice', 'corrupt']) {

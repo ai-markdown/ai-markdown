@@ -134,7 +134,13 @@ function channel(
         // An expired lease still drains the pipe during stop. Keep bound
         // negative signals, never progress, grants or a successful result.
         if (message.result?.status === 'failed') onResult?.(message.result);
-        if (message.event?.kind !== 'failed' && message.event?.kind !== 'invalid') return;
+        const event = message.event;
+        if (
+          event?.kind !== 'failed' &&
+          event?.kind !== 'invalid' &&
+          !(event?.kind === 'stopped' && ['failed', 'invalid', 'oom', 'timeout'].includes(event.status))
+        )
+          return;
       }
       if (message.error) {
         workerError = true;

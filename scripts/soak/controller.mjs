@@ -46,19 +46,37 @@ export function issueFor(batch, run, attempt, kind, message) {
     };
     batch.issues.push(issue);
   }
-  if (kind === 'failed') {
-    batch.stopped = true;
-    batch.phase = 'stopping';
-    run.status = 'failed';
-  } else if (kind !== 'unresolved' && run.status !== 'failed') run.status = 'blocked';
-  return issue;
-}
-// A contradiction fences the whole batch, but uses the incident repair
-// path. It cannot establish or erase a test assertion.
-function evidenceError(batch, run, attempt, message) {
-  issueFor(batch, run, attempt, 'invalid', message);
+  // A missing receipt fences its attempt. Every definitive issue stops the
+  // batch, including an incident reported only in the sealed result.
+  if (kind === 'unresolved') return issue;
+  // Keep the first assertion for this stop, even if cancellation was already
+  // in progress. A previous stop can have a repaired assertion in the same batch.
+  if (!batch.stopped || (kind === 'failed' && stopIssue(batch)?.kind !== 'failed')) batch.stopIssueId = issue.failureId;
   batch.stopped = true;
   batch.phase = 'stopping';
+  if (kind === 'failed') run.status = 'failed';
+  else if (run.status !== 'failed') run.status = 'blocked';
+  return issue;
+}
+export function stopIssue(batch) {
+  return batch.issues.find((issue) => issue.failureId === batch.stopIssueId);
+}
+
+// A bound terminal event can stop execution before the seal is available.
+// Only finish() can verify the original files or retire the process group.
+function terminalIssue(batch, run, attempt, event = attempt) {
+  if (batch.issues.some((i) => i.attemptId === attempt.identity.attemptId && i.kind !== 'unresolved')) return;
+  if (event.status === 'invalid')
+    return issueFor(batch, run, attempt, 'invalid', event.message ?? 'Worker reported an invalid result');
+  if (event.status === 'failed')
+    return issueFor(batch, run, attempt, 'invalid', 'Missing independent failure evidence');
+  if (
+    retryable(event) &&
+    run.attempts.some(
+      (a) => a !== attempt && a.identity.taskId === attempt.identity.taskId && a.groupGone && retryable(a)
+    )
+  )
+    return issueFor(batch, run, attempt, event.status, 'Progress stall/OOM retry exhausted');
 }
 
 // A new writer owns no dispatch from the previous process. Until the exact
@@ -69,9 +87,10 @@ export function recoverDispatches(batch, stateDir) {
       if (!pending(a)) continue;
       if (a.status === 'running') a.status = 'unresolved';
       if (stateDir && !batch.issues.some((i) => i.attemptId === a.identity.attemptId && i.kind === 'failed')) {
-        const { failure, problem } = readSignals(attemptDirectory(stateDir, a.identity), a.identity);
+        const { failure, problem, events } = readSignals(attemptDirectory(stateDir, a.identity), a.identity);
         if (failure) issueFor(batch, run, a, 'failed', failure.message);
-        if (problem) evidenceError(batch, run, a, problem.message);
+        if (problem) issueFor(batch, run, a, 'invalid', problem.message);
+        for (const event of events) if (event.kind === 'stopped') terminalIssue(batch, run, a, event);
       }
       issueFor(batch, run, a, 'unresolved', 'Awaiting the original host receipt');
     }
@@ -91,15 +110,22 @@ export function hasAllPlans({ runs, suites }) {
 // owe a receipt, while a repaired stop can leave a historical failed run.
 export function finalPhase(batch) {
   const { runs } = batch;
-  if (batch.stopped) return 'failed';
+  if (batch.stopped) return (stopIssue(batch)?.kind ?? 'failed') === 'failed' ? 'failed' : 'blocked';
   if (runs.some((r) => r.attempts.some(pending))) return 'unresolved';
-  if (runs.some((r) => r.status === 'blocked')) return 'blocked';
+  if (runs.some((r) => r.status === 'blocked' && !r.superseded)) return 'blocked';
 
   const complete = hasAllPlans(batch);
   if (complete && runs.every((r) => r.status === 'passed' && !r.cancelled && !r.superseded)) return 'passed';
   if (complete && runs.some((r) => r.cancelled) && !runs.some(pendingPlan)) return 'cancelled';
   if (batch.paused || pausedRun(batch)) return 'paused';
   return 'incomplete';
+}
+export function runExitCode(batch, runId, interrupted) {
+  if (interrupted) return 130;
+  if (batch.phase === 'failed') return 1;
+  if (batch.phase === 'blocked' || (!batch.runs.length && batch.hosts.some((h) => h.status === 'rejected'))) return 3;
+  if (batch.phase === 'passed' || batch.runs.some((r) => r.runId === runId && r.status === 'passed')) return 0;
+  return 4;
 }
 export function controllable(batch, run) {
   return !batch.paused && !batch.stopped && !run.paused && pendingPlan(run);
@@ -125,6 +151,7 @@ export function control(batch, { command, runId, now }, approved) {
         throw Error('Failure stop requires an applicable repair');
       for (const item of batch.runs) if (!approved.includes(item.suite)) item.superseded = true;
       batch.stopped = false;
+      delete batch.stopIssueId;
     }
     target.paused = false;
   } else throw Error('Unknown control');
@@ -178,9 +205,9 @@ export class Controller {
     for (const entry of this.inflight.values()) if (where(entry)) entry.stop.abort();
   }
   stopExecution() {
-    // An online lookup reporting a failure can finish collecting its sealed
-    // originals. Explicit cancellation, host loss and fatal errors still win.
-    if (this.batch.stopped) this.abort((entry) => !entry.collectingFailure);
+    // Leave read-only reconciliation and the reporting worker's receipt
+    // channel open. Explicit cancellation, host loss and fatal errors still win.
+    if (this.batch.stopped) this.abort((entry) => !entry.collectingReceipt);
   }
   change(options, approved) {
     control(this.batch, options, approved);
@@ -195,7 +222,7 @@ export class Controller {
   event(entry, event) {
     const { attempt, run } = entry;
     if (!same(attempt.identity, event.identity)) {
-      evidenceError(this.batch, run, attempt, 'Dispatch identity differs');
+      issueFor(this.batch, run, attempt, 'invalid', 'Dispatch identity differs');
       this.abort();
       this.save();
       throw Error('Dispatch identity differs');
@@ -207,9 +234,12 @@ export class Controller {
     }
     try {
       this.ledger.transaction(() => {
-        if (event.seq !== undefined && !this.ledger.record(event)) return;
+        const fresh = event.seq === undefined || this.ledger.record(event);
+        // A replay can repeat a journaled stop whose download never arrived.
+        if (event.kind === 'stopped' && terminalIssue(this.batch, run, attempt, event)) entry.collectingReceipt = true;
+        else if (!fresh) return;
         if (event.kind === 'failed') issueFor(this.batch, run, attempt, 'failed', event.message);
-        if (event.kind === 'invalid') evidenceError(this.batch, run, attempt, event.message);
+        if (event.kind === 'invalid') issueFor(this.batch, run, attempt, 'invalid', event.message);
         if (event.seq !== undefined) attempt.lastSeq = this.ledger.contiguous(attempt.identity.attemptId);
         if (event.kind === 'stopped') attempt.processStopped = true;
         this.save();
@@ -220,7 +250,7 @@ export class Controller {
       // A conflicting sequence is an evidence error. It cannot erase a
       // confirmed failure that arrived in the conflicting event.
       if (event.kind === 'failed') issueFor(this.batch, run, attempt, 'failed', event.message);
-      evidenceError(this.batch, run, attempt, error.message);
+      issueFor(this.batch, run, attempt, 'invalid', error.message);
       this.save();
       throw error;
     }
@@ -270,6 +300,7 @@ export class Controller {
       run,
       attempt,
       retry,
+      collectingReceipt: !!prior,
       reconcilingAt: prior ? Date.now() : undefined,
       slots: host.slots,
       startedAt: attempt.startedAt,
@@ -310,7 +341,7 @@ export class Controller {
             attempt.transferMs = (attempt.transferMs ?? 0) + ms;
           },
           onEvent: (event) => {
-            if (automatic && event.kind === 'failed') entry.collectingFailure = true;
+            if (automatic && event.kind === 'failed') entry.collectingReceipt = true;
             this.event(entry, event);
           },
           // Produced only by the controller-side verifier, never by a worker.
@@ -332,8 +363,7 @@ export class Controller {
     const current = () =>
       !stop.signal.aborted &&
       !this.fatal &&
-      !this.batch.stopped &&
-      attempt.status === 'unresolved' &&
+      (entry.collectingReceipt || (!this.batch.stopped && attempt.status === 'unresolved')) &&
       !attempt.groupGone &&
       this.inflight.get(identity.attemptId) === entry &&
       same(attempt.identity, identity) &&
@@ -395,8 +425,7 @@ export class Controller {
       }
     } catch (error) {
       reason = error.message;
-      if (confirmedFailure(error)) issueFor(this.batch, run, attempt, 'failed', reason);
-      else evidenceError(this.batch, run, attempt, reason);
+      issueFor(this.batch, run, attempt, confirmedFailure(error) ? 'failed' : 'invalid', reason);
     }
     if (has('failed')) status = 'failed';
     else if (has('invalid')) status = 'invalid';
@@ -435,8 +464,7 @@ export class Controller {
         issueFor(this.batch, run, attempt, confirmedFailure(error) ? 'failed' : 'invalid', error.message);
       }
     } else if (retryable(attempt)) {
-      if (run.attempts.filter((a) => a.identity.taskId === task.taskId && retryable(a)).length >= 2)
-        issueFor(this.batch, run, attempt, status, 'Progress stall/OOM retry exhausted');
+      terminalIssue(this.batch, run, attempt);
     } else if (['failed', 'unresolved', 'invalid'].includes(status)) {
       issueFor(this.batch, run, attempt, status, reason);
     } else if (!entry.stop.signal.aborted && !entry.retry && host.ready) {

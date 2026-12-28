@@ -2,15 +2,18 @@ import { digest } from './evidence.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { newBatch, issueFor, recoverDispatches } from './controller.mjs';
 import { git, repository } from './prepare.mjs';
 import { snapshot, recordReplay, replayOutcome } from './replay.mjs';
-import { review, histories, repair, approvedSuites, replayEvidence } from './review.mjs';
+import { review, histories, failure, repair, approvedSuites, replayEvidence } from './review.mjs';
 import { Ledger, atomic, locations, attemptDirectory } from './ledger.mjs';
-import { TASK_FILES } from './soak-contract.mjs';
+import { SUITES, TASK_FILES } from './soak-contract.mjs';
 import { indexFile } from './worker-attempt.mjs';
+import { commitPlans } from './planning.mjs';
+import { releaseDirectories } from '../release-packages.mjs';
 import { display } from './display.mjs';
 
 function fixture(t) {
@@ -41,8 +44,10 @@ function fixture(t) {
     return repository(root).commit;
   };
   writeFileSync(join(root, 'README.md'), 'first');
+  atomic(join(root, 'package.json'), { version: '1.0.0' });
   const base = save();
   git(root, 'tag', 'v1.0.0');
+  atomic(join(root, 'scripts/soak/train-base.json'), { tag: 'v1.0.0', commit: base });
   writeFileSync(join(root, 'README.md'), 'second');
   const head = save();
   return { head, base, folder, root, ledger, save };
@@ -95,6 +100,86 @@ test('a docs-only train still checks unresolved historical issues without invent
   assert.equal(second.total, 0);
 });
 
+test('a verified prior repair does not exempt a later edit, missing check or late failure', (t) => {
+  const { root, base, ledger, save } = fixture(t);
+  const initial = newBatch(repository(root), base, ['react']);
+  ledger.create(initial);
+  const [plan] = commitPlans(ledger, initial.batchId, fileURLToPath(new URL('../..', import.meta.url)), 'a'.repeat(64));
+  const batch = ledger.batch(initial.batchId);
+  const [run] = batch.runs;
+  const identity = {
+    runId: plan.runId,
+    planDigest: run.planDigest,
+    taskId: plan.tasks[0].taskId,
+    attemptId: 'attempt-a',
+    hostId: 'local',
+    hostEpoch: 1,
+  };
+  const dir = attemptDirectory(ledger.stateDir, identity);
+  const events = ['accepted', 'started', 'failed', 'stopped'].map((kind, i) => ({
+    identity,
+    kind,
+    seq: i + 1,
+    ...(kind === 'failed' ? { message: 'assertion' } : {}),
+    ...(kind === 'stopped' ? { status: 'failed' } : {}),
+  }));
+  events.forEach((event) => ledger.record(event));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'events.jsonl'), events.map((event) => JSON.stringify(event) + '\n').join(''));
+  writeFileSync(join(dir, 'task.log'), JSON.stringify({ identity }) + '\n');
+  const attempt = { identity, status: 'failed', lastSeq: events.length, groupGone: true, endedAt: Date.now() };
+  atomic(join(dir, 'attempt.json'), {
+    ...attempt,
+    files: ['events.jsonl', 'task.log'].map((file) => indexFile(dir, file)),
+  });
+  run.attempts.push(attempt);
+  const issue = issueFor(batch, run, attempt, 'failed', 'assertion');
+  ledger.save(batch);
+
+  const source = join(root, 'packages/react/src/component.ts');
+  mkdirSync(join(root, 'packages/react/src'), { recursive: true });
+  writeFileSync(source, 'export const value=1;');
+  atomic(join(root, 'package.json'), { version: '1.0.1' });
+  const commit = save();
+  const tag = 'v1.0.1';
+  git(root, 'tag', tag);
+  repair(root, ledger, {
+    failureId: issue.failureId,
+    commit,
+    suites: ['react'],
+    reasons: { react: 'rendering' },
+    rootCause: 'rendering mismatch',
+    acceptance: 'regression',
+  });
+  const input = {
+    tag,
+    targets: releaseDirectories(tag),
+    candidate: repository(root),
+    eligible: true,
+    resolved: [issue.failureId],
+    blocked: [],
+    missing: [],
+    needsSmoke: false,
+    snapshot: ledger.snapshot(),
+  };
+  const check = { ...input, checkId: 'check-a', createdAt: Date.now(), eligible: 'yes', inputDigest: digest(input) };
+  ledger.append('checks', check.checkId, check);
+  const file = join(ledger.stateDir, 'checks', check.checkId + '.json');
+  atomic(join(root, 'scripts/soak/train-base.json'), { tag, commit });
+  writeFileSync(source, 'export const value=2;');
+  save();
+  assert.match(review(root, ledger).blocked[0].reason, /changed again/);
+  atomic(file, check);
+  const next = review(root, ledger);
+  assert.equal(next.impact.base, commit);
+  assert.deepEqual(next.resolved, [issue.failureId]);
+  assert.deepEqual(next.missing, ['react']);
+  assert.equal(next.eligible, false);
+  attempt.endedAt = check.createdAt + 1;
+  ledger.save(batch);
+  assert.match(review(root, ledger).blocked[0].reason, /changed again/);
+});
+
 test('a known assertion does not resolve the missing process group receipt', (t) => {
   const { root, base, ledger } = fixture(t);
   const batch = newBatch(repository(root), base, ['engine']);
@@ -114,6 +199,72 @@ test('a known assertion does not resolve the missing process group receipt', (t)
     ['failed']
   );
 });
+
+test('manual recovery can use the exact workflow campaign required by a stale train pointer', (t) => {
+  const { root, ledger, save, base } = fixture(t);
+  mkdirSync(join(root, 'packages/react/src'), { recursive: true });
+  writeFileSync(join(root, 'packages/react/src/component.ts'), 'export const value=1;');
+  atomic(join(root, 'package.json'), { version: '1.0.1' });
+  save();
+  const tag = 'v1.0.1';
+  git(root, 'tag', tag);
+  writeFileSync(join(root, 'README.md'), 'next train');
+  const workflowSha = save();
+  const recovery = () => review(root, ledger, { tag, workflowSha });
+  assert.deepEqual(recovery().missing, ['react']);
+  const next = review(root, ledger);
+  assert.equal(next.impact.base, null);
+  assert.deepEqual(next.missing, ['engine', 'core', 'react', 'vue']);
+  assert.equal(next.total, 196);
+  assert.equal(next.needsSmoke, true);
+  const smoke = newBatch(next.candidate, base, next.missing, 'smoke');
+  ledger.create(smoke);
+  assert.equal(review(root, ledger).resumeSmoke, smoke.batchId);
+  ledger.create(newBatch(next.candidate, next.impact.base, next.missing));
+  const check = recovery();
+  assert.equal(check.workflow.base, base);
+  assert.equal(check.evidenceBase, null);
+  assert.equal(check.resumeSmoke, undefined);
+  assert.deepEqual(check.missing, next.missing);
+  assert.equal(check.needsSmoke, true);
+  assert.equal(check.eligible, false);
+});
+
+for (const missing of ['tag', 'workflow']) {
+  test('manual recovery requires exact workflow evidence when the ' + missing + ' has no base', (t) => {
+    const { root, ledger, base, save } = fixture(t);
+    const pointer = join(root, 'scripts/soak/train-base.json');
+    if (missing === 'tag') rmSync(pointer);
+    atomic(join(root, 'package.json'), { version: '1.0.1' });
+    const tagged = save();
+    if (missing === 'workflow') rmSync(pointer);
+    else atomic(pointer, { tag: 'v1.0.0', commit: base });
+    const workflowSha = save();
+
+    const single = 'rehype-katex-v1.0.0';
+    git(root, 'tag', single, tagged);
+    const independent = review(root, ledger, { tag: single, workflowSha });
+    assert.deepEqual(independent.required, []);
+    assert.equal(independent.needsSmoke, true);
+    assert.equal(independent.approvalRequired, false);
+
+    const tag = 'v1.0.1';
+    git(root, 'tag', tag, tagged);
+    const result = review(root, ledger, { tag, workflowSha });
+    assert.equal(result.impact.base, missing === 'tag' ? null : base);
+    assert.equal(result.workflow.base, missing === 'workflow' ? null : base);
+    assert.equal(result.evidenceBase, null);
+    assert.deepEqual(result.missing, SUITES);
+    assert.equal(result.needsSmoke, true);
+    assert.equal(result.approvalRequired, true);
+
+    if (missing === 'workflow') {
+      atomic(pointer, { tag, commit: tagged });
+      const other = save();
+      assert.throws(() => review(root, ledger, { tag, workflowSha: other }), /baselines differ/);
+    }
+  });
+}
 
 test('manual workflow verification compares sources even when the tag and checkout share a base', (t) => {
   const { root, ledger, head, save } = fixture(t);
@@ -454,6 +605,60 @@ test('retiring a complete successful directory removes its release credit and pr
   );
   assert.equal(result.ignoredProofs[0].runId, 'core-a');
   assert.ok(ledger.db.prepare('SELECT key FROM seeds WHERE key=?').get('session/100'));
+});
+
+test('a replacement batch must still cover the full repair of a damaged archive', (t) => {
+  const { root, base, ledger, save } = fixture(t);
+  const suites = ['react', 'vue'];
+  const source = (suite) => join(root, 'packages', suite, 'src/component.ts');
+  for (const suite of suites) {
+    mkdirSync(join(root, 'packages', suite, 'src'), { recursive: true });
+    writeFileSync(source(suite), 'export const value=1;');
+  }
+  const tested = save();
+  const old = newBatch(repository(root), base, suites);
+  ledger.create(old);
+  const [plan] = commitPlans(ledger, old.batchId, fileURLToPath(new URL('../..', import.meta.url)), 'a'.repeat(64));
+  const batch = ledger.batch(old.batchId);
+  // A completed React run lost evidence.json. Reverting Vue removes it
+  // from the train diff, but it remains in the repair diff.
+  Object.assign(batch.runs[0], { status: 'passed', verified: plan.tasks.length });
+  ledger.save(batch);
+  rmSync(source('vue'));
+  const commit = save();
+  const failureId = 'archive-' + plan.runId;
+  const record = {
+    failureId,
+    commit,
+    rootCause: 'lost evidence',
+    acceptance: 'repeat verification',
+    suites,
+    reasons: { react: 'lost archive', vue: 'reverted input' },
+  };
+  assert.throws(() => repair(root, ledger, { ...record, suites: ['react'] }), /omits vue/);
+  repair(root, ledger, record);
+  const planReads = t.mock.method(ledger, 'plan');
+  const check = () => {
+    const decision = review(root, ledger);
+    assert.deepEqual(decision.impact.suites, ['react']);
+    assert.deepEqual(decision.missing, suites);
+    assert.deepEqual(
+      decision.blocked.map((item) => item.failureId),
+      [failureId]
+    );
+  };
+  check();
+  ledger.create(newBatch(repository(root), base, suites));
+  check();
+  rmSync(join(ledger.stateDir, 'runs', plan.runId), { recursive: true });
+  repair(root, ledger, record);
+  check();
+  const history = failure(ledger, failureId);
+  assert.equal(history.issue.commit, tested);
+  assert.equal(history.repairs.length, 2);
+  assert.equal(planReads.mock.callCount(), 0);
+  ledger.save({ ...batch, runs: batch.runs.slice(1) });
+  assert.throws(() => histories(ledger), /Missing original run/);
 });
 
 test('a successful plan must still match its batch, tested tree, build and completed count', (t) => {

@@ -27,11 +27,22 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const cli = join(root, 'scripts/soak/cli.mjs');
 
 // Every child shares a private, initially empty project state. These tests
-// never start a pool, authorize a worker, or contact a host.
-function fixture(t) {
+// never authorize a worker or contact a host.
+function fixture(t, dryResume = false) {
   const home = mkdtempSync(join(tmpdir(), 'soak-cli-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const project = locations(root).project;
+  // Exercise the real resume policy, stopping before any host can be prepared.
+  const preload = dryResume
+    ? [
+        '--import',
+        'data:text/javascript,' +
+          encodeURIComponent(`
+    import {Pool} from '${new URL('./pool.mjs', import.meta.url)}';
+    Pool.prototype.run = async function () { this.batch.phase = 'incomplete'; };
+  `),
+      ]
+    : [];
   const envFor = (state) => ({
     ...process.env,
     SOAK_STATE_HOME: join(home, state),
@@ -41,7 +52,7 @@ function fixture(t) {
     const env = envFor(state);
     const dir = join(env.SOAK_STATE_HOME, project);
     function invoke(code, ...args) {
-      const child = spawnSync(process.execPath, [cli, ...args, '--json'], {
+      const child = spawnSync(process.execPath, [...preload, cli, ...args, '--json'], {
         cwd: root,
         env,
         encoding: 'utf8',
@@ -57,7 +68,8 @@ function fixture(t) {
       assert.equal(row.command, args[0]);
       assert.equal(row.exitCode, code);
       assert.ok(['unchecked', 'yes', 'no'].includes(row.eligible));
-      if (code !== 0) {
+      if (dryResume && code === 4) assert.equal(row.outcome, 'incomplete');
+      else if (code !== 0) {
         assert.equal(row.outcome, 'error');
         assert.ok(row.error);
       }
@@ -71,9 +83,9 @@ function fixture(t) {
         ledger.close();
       }
     }
-    function create(suites = ['react', 'vue']) {
+    function create(suites = ['react', 'vue'], base = null) {
       return inspect((ledger) => {
-        const batch = newBatch({ ...repository(root), dirty: false }, null, suites);
+        const batch = newBatch({ ...repository(root), dirty: false }, base, suites);
         ledger.create(batch);
         commitPlans(ledger, batch.batchId, root, 'a'.repeat(64));
         const saved = ledger.batch(batch.batchId);
@@ -312,17 +324,63 @@ test('offline status targets the remaining run-level pause without resuming othe
   assert.equal(invoke(0, 'status').next, 'pnpm soak resume ' + vue.runId);
 });
 
+test('a replacement plan prevents targeted resume of only the retired suite', (t) => {
+  const { create, invoke, inspect } = fixture(t, true);
+  const { base } = invoke(0, 'plan').impact;
+  const batch = create(['react', 'vue'], base);
+  invoke(0, 'pause', '--batch', batch.batchId);
+  create(['react'], base);
+  const before = inspect((ledger) => ledger.snapshot());
+  assert.match(invoke(2, 'resume', batch.runs[0].runId).error, /no longer current/);
+  assert.equal(
+    inspect((ledger) => ledger.snapshot()),
+    before
+  );
+  const resumed = invoke(4, 'resume', batch.runs[1].runId);
+  assert.equal(resumed.paused, false);
+  assert.deepEqual(
+    resumed.runs.map((r) => r.paused),
+    [true, false]
+  );
+  assert.match(invoke(2, 'resume', '--batch', batch.batchId).error, /no longer current/);
+});
+
+function recordIssue(batch, run, kind) {
+  const identity = { runId: run.runId, taskId: run.suite + '-0-0', attemptId: 'attempt-' + run.suite };
+  const attempt = { identity, status: kind, groupGone: true };
+  run.attempts.push(attempt);
+  return issueFor(batch, run, attempt, kind, 'original');
+}
+
+test('a later failed batch prevents reopening pending work before repair', (t) => {
+  const { create, invoke, inspect } = fixture(t, true);
+  const { base } = invoke(0, 'plan').impact;
+  const older = create(['engine', 'react'], base);
+  const newer = create(['react'], base);
+  recordIssue(newer, newer.runs[0], 'failed');
+  newer.phase = 'failed';
+  inspect((ledger) => ledger.save(newer), true);
+  const before = inspect((ledger) => ledger.snapshot());
+  assert.match(invoke(2, 'resume', older.runs[0].runId).error, /cannot resume|release/i);
+  assert.equal(
+    inspect((ledger) => ledger.snapshot()),
+    before
+  );
+  const engine = older.runs[0];
+  const identity = { runId: engine.runId, taskId: 'state-0-0', attemptId: 'outstanding' };
+  engine.attempts.push({ identity, status: 'running' });
+  inspect((ledger) => ledger.save(older), true);
+  const recovery = invoke(4, 'resume', engine.runId);
+  assert.equal(recovery.paused, true);
+  assert.equal(recovery.runs[0].active[0].status, 'unresolved');
+  assert.equal(recovery.runs[0].active[0].attemptId, identity.attemptId);
+});
+
 test('offline pause and cancellation cannot hide a blocked plan or its failure lookup', (t) => {
   const { create, invoke, inspect } = fixture(t);
   const batch = create();
   const run = batch.runs[0];
-  const attempt = {
-    identity: { runId: run.runId, taskId: 'react-0-0', attemptId: 'attempt-invalid' },
-    status: 'invalid',
-    groupGone: true,
-  };
-  run.attempts.push(attempt);
-  const issue = issueFor(batch, run, attempt, 'invalid', 'Invalid receipt');
+  const issue = recordIssue(batch, run, 'invalid');
   batch.phase = 'blocked';
   inspect((ledger) => ledger.save(batch), true);
   assert.equal(invoke(0, 'pause', run.runId).phase, 'blocked');
@@ -330,6 +388,42 @@ test('offline pause and cancellation cannot hide a blocked plan or its failure l
   const status = invoke(0, 'status');
   assert.equal(status.phase, 'blocked');
   assert.equal(status.next, 'pnpm soak failure ' + issue.failureId);
+});
+
+test('an approved partial resume keeps the old issue visible without repeating its action', (t) => {
+  const { create, invoke, inspect } = fixture(t);
+  const batch = create();
+  const [react, vue] = batch.runs;
+  const prior = recordIssue(batch, react, 'failed');
+  control(batch, { command: 'resume' }, ['vue']);
+  batch.phase = 'incomplete';
+  const status = () => {
+    inspect((ledger) => ledger.save(batch), true);
+    const row = invoke(0, 'status', '--batch', batch.batchId);
+    assert.deepEqual(row.issues, [prior]);
+    return row.next;
+  };
+  assert.equal(status(), 'pnpm soak resume --batch ' + batch.batchId);
+  Object.assign(vue, { status: 'passed', verified: vue.total });
+  assert.equal(status(), 'pnpm soak run');
+  const active = create(['react']);
+  assert.equal(invoke(0, 'status').batchId, active.batchId);
+});
+
+test('a new incident takes priority over a repaired assertion in the same batch', (t) => {
+  const { create, invoke, inspect } = fixture(t);
+  const batch = create();
+  const [react, vue] = batch.runs;
+  recordIssue(batch, react, 'failed');
+  control(batch, { command: 'resume' }, ['vue']);
+  const incident = recordIssue(batch, vue, 'invalid');
+  inspect((ledger) => ledger.save(batch), true);
+  invoke(0, 'pause', '--batch', batch.batchId);
+  const row = invoke(0, 'status', '--batch', batch.batchId);
+  assert.equal(row.phase, 'blocked');
+  assert.equal(row.stopped, true);
+  assert.equal(row.next, 'pnpm soak failure ' + incident.failureId);
+  assert.deepEqual(row.issues, batch.issues);
 });
 
 test('a failure remains a successful read, takes priority over incomplete work and retains its originals', (t) => {
@@ -397,10 +491,10 @@ test('offline controls recover an unreported failure before an earlier unresolve
       planDigest: run.planDigest,
       taskId: 'react-' + index + '-0',
       attemptId: 'attempt-' + index,
-      hostId: 'host',
+      hostId: index ? 'local' : 'remote',
       hostEpoch: 1,
     };
-    run.attempts.push({ identity, status: 'running' });
+    run.attempts.push({ identity, status: 'running', alias: index ? 'local' : 'infra' });
     if (index) atomic(join(attemptDirectory(dir, identity), 'failure.json'), { identity, message: 'durable failure' });
   }
   inspect((ledger) => ledger.save(batch), true);
@@ -411,7 +505,13 @@ test('offline controls recover an unreported failure before an earlier unresolve
   assert.equal(row.issues.filter((i) => i.kind === 'unresolved').length, 2);
   const failures = row.issues.filter((i) => i.kind === 'failed');
   assert.equal(failures.length, 1);
+  assert.deepEqual(row.needsHosts, ['infra']);
   assert.equal(row.next, 'pnpm soak failure ' + failures[0].failureId);
+  // The same stop can predate the explicit link to its failure.
+  const saved = inspect((ledger) => ledger.batch(batch.batchId));
+  delete saved.stopIssueId;
+  inspect((ledger) => ledger.save(saved), true);
+  assert.equal(invoke(0, 'status').next, row.next);
 });
 
 test('status names offline hosts for explicit reconciliation and deduplicates aliases', (t) => {

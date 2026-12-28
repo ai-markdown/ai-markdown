@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { git, repository } from './prepare.mjs';
 import { inspect, forRelease } from './impact.mjs';
 import { RELEASE_TAG_PATTERN, releaseDirectories } from '../release-packages.mjs';
-import { assessEligibility, repairScope } from './eligibility.mjs';
+import { assessEligibility, currentBatches, repairScope } from './eligibility.mjs';
 import { verifyArchive, makePlan } from './planning.mjs';
-import { pending } from './controller.mjs';
+import { pending, pendingPlan } from './controller.mjs';
 import { id, attemptDirectory, runDirectory, readJSON } from './ledger.mjs';
-import { digest } from './evidence.mjs';
+import { digest, verifyIncident } from './evidence.mjs';
 import { indexFile } from './worker-attempt.mjs';
 import { SUITES, seedKeys } from './soak-contract.mjs';
 
@@ -189,8 +189,21 @@ export function histories(ledger) {
   return readHistories(ledger).history;
 }
 
-function readHistories(ledger) {
-  const batches = ledger.batches();
+function archiveIssue(batch, run, message) {
+  return {
+    failureId: 'archive-' + run.runId,
+    suite: run.suite,
+    commit: batch.repository.commit,
+    runId: run.runId,
+    kind: 'invalid',
+    message,
+  };
+}
+
+function readHistories(ledger, { current, issueIds, batches = ledger.batches() } = {}) {
+  const records = ledger.history('repairs').filter((r) => !issueIds || issueIds.has(r.failureId));
+  const repairs = current ? [...new Map(records.map((r) => [r.failureId, r])).values()] : records;
+  const repairedArchives = new Set(repairs.map((r) => r.failureId).filter((key) => key?.startsWith('archive-')));
   const plans = [],
     issues = [],
     ignoredProofs = [],
@@ -218,7 +231,16 @@ function readHistories(ledger) {
           });
         active.push(attemptId);
       }
+      // Once repaired, the incident belongs to the original run even if
+      // its archive is replaced, restored or removed. Never reuse that proof.
+      const archiveId = 'archive-' + run.runId;
+      if (repairedArchives.delete(archiveId)) {
+        issues.push(archiveIssue(batch, run, 'Archive invalidated by a recorded repair'));
+        continue;
+      }
       if (run.status !== 'passed' || run.cancelled || run.superseded) continue;
+      if (issueIds && !issueIds.has(archiveId)) continue;
+      if (current && (batch.profile === 'smoke' ? current.smoke : current.release.get(run.suite)) !== batch) continue;
       try {
         const plan = ledger.plan(run.runId);
         if (digest(plan) !== run.planDigest) throw Error('Journal plan identity mismatch');
@@ -245,18 +267,11 @@ function readHistories(ledger) {
       } catch (error) {
         ignoredProofs.push({ runId: run.runId, reason: error.message });
         if (error.name === 'StaleRequirements') continue;
-        issues.push({
-          failureId: 'archive-' + run.runId,
-          suite: run.suite,
-          commit: batch.repository.commit,
-          runId: run.runId,
-          kind: 'invalid',
-          message: error.message,
-        });
+        issues.push(archiveIssue(batch, run, error.message));
       }
     }
   }
-  const repairs = ledger.history('repairs');
+  if (repairedArchives.size) throw Error('Missing original run for ' + repairedArchives.values().next().value);
   // Share only the ledger rows within this synchronous review. Each reference
   // still verifies its own baseline, manifest and files.
   let registered;
@@ -271,6 +286,68 @@ function readHistories(ledger) {
       }
     }
   return { history: { batches, plans, issues, active, ignoredProofs, repairs }, replays };
+}
+
+// A previous train can retire an adjudicated assertion, never a missing
+// receipt or an incident discovered later. It supplies no passing plans.
+function settledAtBase(root, ledger, base, { batches, issues, repairs }) {
+  const settled = new Set();
+  if (!base || !issues.length) return settled;
+  const check = ledger.history('checks').findLast((c) => c.candidate?.commit === base && c.tag?.startsWith('v'));
+  if (!check) return settled;
+  const { checkId, createdAt, inputDigest, ...input } = check;
+  if (
+    !/^check-[a-f0-9-]+$/.test(checkId) ||
+    !RELEASE_TAG_PATTERN.test(input.tag) ||
+    !same(input.targets, releaseDirectories(input.tag)) ||
+    input.eligible !== 'yes' ||
+    !Array.isArray(input.resolved) ||
+    !same(input.blocked, []) ||
+    !same(input.missing, []) ||
+    input.needsSmoke !== false ||
+    input.candidate.dirty !== false ||
+    (input.workflow?.head ?? base) !== base ||
+    input.candidate.tree !== repository(root, base).tree ||
+    git(root, 'tag', '--points-at', base, '--list', input.tag) !== input.tag ||
+    digest({ ...input, eligible: true }) !== inputDigest
+  )
+    return settled;
+  const file = join(ledger.stateDir, 'checks', checkId + '.json');
+  if (!existsSync(file) || digest(readJSON(file)) !== digest(check)) return settled;
+  for (const issue of issues) {
+    if (issue.kind !== 'failed' || !input.targets.includes(issue.suite) || !input.resolved.includes(issue.failureId))
+      continue;
+    const repair = repairs.findLast((r) => r.failureId === issue.failureId);
+    if (!repair || !(issue.at <= repair.at && repair.at <= createdAt)) continue;
+    if (repair.classification === 'test-false-positive' && !repair.replay) continue;
+    if ([repair.replay, repair.recheck].some((r) => r && !r.verified)) continue;
+    try {
+      const { attempt, originals } = readFailure(ledger, batches, issue);
+      if (attempt?.status !== 'failed' || !attempt.groupGone || !(attempt.endedAt <= createdAt)) continue;
+      const plan = ledger.plan(issue.runId);
+      if (
+        attempt.identity.planDigest !== digest(plan) ||
+        plan.base === base ||
+        plan.repository.commit !== issue.commit ||
+        plan.suite !== issue.suite ||
+        attempt.identity.taskId !== issue.taskId
+      )
+        continue;
+      const dir = attemptDirectory(ledger.stateDir, attempt.identity);
+      verifyIncident(attempt.identity, dir, 'failed');
+      journal(ledger, { attempts: [attempt] }, plan);
+      if (
+        repair.replay &&
+        repair.replay.triggerDigest !== replayEvidence({ issue, originals }, attempt, []).triggerDigest
+      )
+        continue;
+      settled.add(issue);
+    } catch {
+      // Interrupted attempts can also expose assertions. Without an intact
+      // failure receipt they must pass the ordinary repair review below.
+    }
+  }
+  return settled;
 }
 
 function ref(root, tag) {
@@ -308,34 +385,63 @@ export function review(root, ledger, options = {}) {
       'patches'
     );
     if (changed) throw Error('Release inputs diverge from the tag');
-    workflow = forRelease(inspect(undefined, workflowSha, root), tag);
+    workflow = forRelease(inspect(undefined, workflowSha, root, undefined, { tag, commit: candidate.commit }), tag);
     if (workflow.required) for (const suite of workflow.suites) required.add(suite);
   }
-  const history = histories(ledger);
   const effective = workflow?.head ?? candidate.commit;
+  if (workflow?.base && impact.base && workflow.base !== impact.base)
+    throw Error('Release and workflow baselines differ');
+  const batches = options.dispatch ?? ledger.batches();
+  const latest = batches.find((b) => b.profile === 'release' || b.profile === 'smoke');
+  // A merge can put the published base on only one first-parent chain.
+  // Keep the stricter scope of the tag or a normal run on this checkout.
+  const fallback =
+    workflow?.base &&
+    !workflow.independentPackage &&
+    (!impact.base ||
+      (latest?.base === null &&
+        latest.repository.commit === effective &&
+        latest.repository.dirty === false &&
+        latest.repository.tree === worktree.tree &&
+        worktree.commit === effective));
+  const evidenceBase = fallback ? null : (workflow ?? impact).base;
+  const current = currentBatches(batches, evidenceBase, effective, root);
+  const { history } = readHistories(ledger, { batches, current });
   const scope = assessEligibility({
     candidate: effective,
+    base: evidenceBase,
+    current,
+    settled: settledAtBase(root, ledger, evidenceBase, history),
     targets,
-    required: [...required],
+    required: fallback ? SUITES : [...required],
     plans: history.plans.filter((p) => p.profile === 'release'),
     issues: history.issues,
     repairs: history.repairs,
-    cwd: root,
   });
-  const smokeRequired = !!(impact.smokeRequired || workflow?.smokeRequired || scope.smokeRequired);
+  const smokeRequired = !!(fallback || impact.smokeRequired || workflow?.smokeRequired || scope.smokeRequired);
   const effectiveTree = workflow ? repository(root, effective).tree : candidate.tree;
-  const smokeRuns = history.batches.find(
-    (b) =>
-      b.profile === 'smoke' &&
-      b.phase === 'passed' &&
-      b.repository.commit === effective &&
-      b.repository.tree === effectiveTree &&
-      b.repository.dirty === false &&
-      SUITES.every((s) => history.plans.some((p) => p.batchId === b.batchId && p.suite === s && p.profile === 'smoke'))
-  );
+  const { smoke } = current;
+  const smokeRuns =
+    smoke?.phase === 'passed' &&
+    smoke.repository.tree === effectiveTree &&
+    smoke.repository.dirty === false &&
+    SUITES.every((s) =>
+      history.plans.some((p) => p.batchId === smoke.batchId && p.suite === s && p.profile === 'smoke')
+    )
+      ? smoke
+      : undefined;
   const needsSmoke = smokeRequired && !smokeRuns;
+  const resumeSmoke =
+    needsSmoke &&
+    smoke &&
+    !smoke.stopped &&
+    smoke.phase !== 'passed' &&
+    (!smoke.runs.length || smoke.runs.some(pendingPlan)) &&
+    smoke.runs.every((r) => pendingPlan(r) || (r.status === 'passed' && !r.cancelled && !r.superseded))
+      ? smoke.batchId
+      : undefined;
   const budgets = scope.missing.map((suite) => {
-    const plan = makePlan({ batchId: 'preview', repository: candidate, base: impact.base }, suite, 'release', {});
+    const plan = makePlan({ batchId: 'preview', repository: candidate, base: evidenceBase }, suite, 'release', {});
     return { suite, tasks: plan.tasks.length, parameters: plan.parameters };
   });
   const evidence = history.batches
@@ -357,15 +463,18 @@ export function review(root, ledger, options = {}) {
     }));
   return {
     ...scope,
+    ...(options.dispatch && { current }),
     eligible: scope.eligible && !needsSmoke,
     tag,
     targets,
     impact,
     workflow,
+    evidenceBase,
     candidate: { ...candidate, dirty: false },
     worktree,
     smokeRequired,
     needsSmoke,
+    resumeSmoke,
     smokeBatch: smokeRuns?.batchId,
     ignoredProofs: history.ignoredProofs,
     evidence,
@@ -376,7 +485,7 @@ export function review(root, ledger, options = {}) {
 }
 
 export function failure(ledger, failureId) {
-  const history = histories(ledger);
+  const { history } = readHistories(ledger, { issueIds: new Set([failureId]) });
   const issue = history.issues.find((i) => i.failureId === failureId);
   if (!issue) throw Object.assign(Error('Unknown failure ' + failureId), { exitCode: 2 });
   return {
@@ -402,7 +511,9 @@ function readFailure(ledger, batches, issue) {
 }
 
 export function repair(root, ledger, records) {
-  const { history, replays } = readHistories(ledger);
+  const batches = ledger.batches();
+  const { base, head } = inspect(undefined, 'HEAD', root);
+  const { history, replays } = readHistories(ledger, { batches, current: currentBatches(batches, base, head, root) });
   return ledger.transaction(() =>
     [records].flat().map((record) => {
       const issue = history.issues.find((i) => i.failureId === record.failureId);
@@ -455,7 +566,7 @@ export function repair(root, ledger, records) {
 export function approvedSuites(root, ledger, batch) {
   if (!batch.stopped) return undefined;
   const allowed = new Set(batch.suites);
-  const repairs = histories(ledger).repairs;
+  const { repairs } = readHistories(ledger, { issueIds: new Set(batch.issues.map((i) => i.failureId)) }).history;
   for (const issue of batch.issues) {
     const record = repairs.findLast((r) => r.failureId === issue.failureId);
     if (!record) return [];

@@ -7,7 +7,7 @@ import { Ledger, locations, id, atomic, readJSON } from './ledger.mjs';
 import { git, repository, preferLocalNode } from './prepare.mjs';
 import { digest } from './evidence.mjs';
 import { releaseTarget } from './eligibility.mjs';
-import { newBatch } from './controller.mjs';
+import { newBatch, pausedRun } from './controller.mjs';
 import { Pool } from './pool.mjs';
 import { SUITES } from './soak-contract.mjs';
 import { releaseDirectories, releaseVersion, RELEASE_TAG_PATTERN } from '../release-packages.mjs';
@@ -34,7 +34,7 @@ function options() {
       throw Error('Empty or duplicate release option');
   } catch {
     throw Error(
-      'Release validation always checks HEAD against the preceding train tag or the resolved release tag. Use check:soak-impact for custom ranges.'
+      'Release validation checks HEAD or the resolved release tag against the verified published train base. Use check:soak-impact for custom ranges.'
     );
   }
   const tag = values.tag ?? 'v' + readJSON(join(root, 'packages/engine/package.json')).version;
@@ -61,8 +61,11 @@ async function check(ledger, opts) {
     if (releaseTarget(current, next) !== target) throw Error('Release target or baseline changed during validation');
     return next;
   };
-  if (decision.needsSmoke && !decision.blocked.some((b) => !b.missing)) {
-    const batch = newBatch(current, decision.impact.base, SUITES, 'smoke');
+  // A recheck must validate the evidence already reviewed. Never replace a
+  // resumable smoke or launch one before the required suites are complete.
+  const ready = decision.needsSmoke && !decision.missing.length && !decision.blocked.length;
+  if (ready && !original && !decision.resumeSmoke) {
+    const batch = newBatch(current, decision.evidenceBase, SUITES, 'smoke');
     ledger.create(batch);
     const pool = new Pool({ ledger, batch, root, paths });
     await pool.run([{ alias: 'local' }]);
@@ -71,7 +74,17 @@ async function check(ledger, opts) {
   }
   const snapshot = ledger.snapshot();
   const input = { ...decision, snapshot };
-  if (!decision.eligible) return { ...input, eligible: 'no', exitCode: decision.blocked.length ? 1 : 4 };
+  if (!decision.eligible) {
+    const batchId = ready && decision.resumeSmoke;
+    return {
+      ...input,
+      eligible: 'no',
+      next: batchId
+        ? 'pnpm soak resume ' + (pausedRun(ledger.batch(batchId))?.runId ?? '--batch ' + batchId)
+        : undefined,
+      exitCode: decision.blocked.length ? 1 : 4,
+    };
+  }
   const record = { ...input, eligible: 'yes', checkId: id('check'), createdAt: Date.now(), inputDigest: digest(input) };
   // Bind the actual reviewed fields as well as the stored input digest.
   // Only the issuance ID and time come from the previous check.
