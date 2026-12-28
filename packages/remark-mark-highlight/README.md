@@ -1,33 +1,33 @@
 # @ai-markdown/remark-mark-highlight
 
-[Documentation](https://ai-markdown.github.io/docs/plugins/highlight/) · [Examples](https://ai-markdown.github.io/examples/) · [Website](https://ai-markdown.github.io/)
+[Documentation](https://ai-markdown.github.io/docs/plugins/highlight/) · [中文文档](https://ai-markdown.github.io/zh-cn/docs/plugins/highlight/) · [Markdown syntax](https://ai-markdown.github.io/docs/guides/markdown-features/#highlighted-text-code-and-formulas)
 
 [![@ai-markdown/remark-mark-highlight latest](https://img.shields.io/npm/v/@ai-markdown/remark-mark-highlight/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight?activeTab=versions)
 [![@ai-markdown/remark-mark-highlight monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/remark-mark-highlight?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/remark-mark-highlight)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/packages/remark-mark-highlight/LICENSE)
 
-A [remark](https://github.com/remarkjs/remark) plugin for highlighted text: `==text==` renders as `<mark>text</mark>`.
+Turn `==text==` into `<mark>text</mark>` with [remark](https://github.com/remarkjs/remark). The plugin also [writes highlights back to Markdown](#markdown-output) and supports CommonJS.
 
-- **Both directions** - parses Markdown and writes it back with remark-stringify.
-- **No handler needed** - works with remark-rehype as it is.
-- **Drop-in** - a maintained continuation of [`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight), with CommonJS support.
-
-React and Vue applications already have it as the [`highlight` plugin](https://ai-markdown.github.io/docs/guides/markdown-features/#selectable-engine-plugins). To color source code instead, see [code blocks](https://ai-markdown.github.io/docs/guides/code-blocks/#highlighters).
+AI Markdown already enables [text highlighting](https://ai-markdown.github.io/docs/guides/markdown-features/#highlighted-text-code-and-formulas) in React and Vue. For syntax coloring in code fences, see [code highlighters](https://ai-markdown.github.io/docs/guides/code-blocks/#highlighters).
 
 ## Install
 
+For the complete Markdown-to-HTML example, install the plugin and the unified tools together.
+
 ```bash
-pnpm add @ai-markdown/remark-mark-highlight
+pnpm add @ai-markdown/remark-mark-highlight unified remark-parse remark-rehype rehype-stringify
 ```
+
+For an existing remark pipeline, run `pnpm add @ai-markdown/remark-mark-highlight`.
 
 <span id="use"></span>
 
 ## Usage
 
-The example also needs `pnpm add unified remark-parse remark-rehype rehype-stringify`:
+Save this as `mark.mjs` and run `node mark.mjs`. Register `remarkMarkHighlight` after `remarkParse` and before `remarkRehype`. No custom handler is needed.
 
-```ts
+```js
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
@@ -108,6 +108,8 @@ console.log(String(markdown));
 A `mark` node has children, like `strong`. Keep its `data.hName`, which tells remark-rehype which element to create.
 
 ## Compatibility
+
+This package is the maintained successor to [`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight).
 
 - remark 15 or later (micromark 4)
 - Node.js `>=22.12.0`

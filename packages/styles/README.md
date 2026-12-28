@@ -1,17 +1,12 @@
 # @ai-markdown/styles
 
-[Documentation](https://ai-markdown.github.io/docs/styles/) · [Examples](https://ai-markdown.github.io/examples/) · [Website](https://ai-markdown.github.io/)
+[Documentation](https://ai-markdown.github.io/docs/styles/) · [中文文档](https://ai-markdown.github.io/zh-cn/docs/styles/) · [CSS variables](https://ai-markdown.github.io/docs/guides/design-tokens/)
 
 [![@ai-markdown/styles stable](https://img.shields.io/npm/v/@ai-markdown/styles?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles?activeTab=versions)
 [![@ai-markdown/styles monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/styles?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-Stylesheets for the default typography and the optional components.
-
-- **CSS only** - no JavaScript, no type declarations and no root entry. Import one of the paths below.
-- **Framework-independent** - React and Vue share the same files.
-- **Themeable** - sizes, spacing, fonts and colors are CSS variables.
-- **Split by component** - load only the rules you use.
+React and Vue share the same CSS for Markdown typography and optional components. Import the files you need by path. This package has no JavaScript or root entry.
 
 <span id="who-installs-it"></span>
 
@@ -21,8 +16,7 @@ Stylesheets for the default typography and the optional components.
 pnpm add @ai-markdown/styles
 ```
 
-- Install the same version as `@ai-markdown/react` or `@ai-markdown/vue`. Both declare it as an optional peer dependency and do not install it.
-- Skip this package if you write all styles yourself. [Mantine](#mantine) uses it for optional tables, images and custom language previews.
+Use the same version as `@ai-markdown/react` or `@ai-markdown/vue`. Both list it as an optional peer. Skip this package if you write all your own CSS.
 
 ## Usage
 
@@ -32,6 +26,15 @@ Import the default typography once in your application. For formulas, load the K
 import 'katex/dist/katex.min.css'; // only when you show math
 import '@ai-markdown/styles/markdown.css';
 ```
+
+| What you render         | What to import                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Standard Markdown       | `markdown.css` includes typography, CSS variables, the image placeholder and cursor animation                               |
+| One optional component  | Register the component and add its CSS, for example [`components/table.css` for a table with CSV export](#component-styles) |
+| All optional components | Add `components.css` once in place of the individual component files                                                        |
+| [Mantine](#mantine)     | Start with `@ai-markdown/react-mantine/styles.css`. Add component CSS for tables, images or custom language previews        |
+
+To change fonts, spacing or colors, [override the CSS variables](#override-variables) after the imports.
 
 <span id="css-entries"></span>
 <span id="what-each-entry-contains"></span>

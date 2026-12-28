@@ -1,20 +1,28 @@
 # @ai-markdown/rehype-katex
 
-A [rehype](https://github.com/rehypejs/rehype) plugin that renders math with the KaTeX installed by your application.
+[Documentation](https://ai-markdown.github.io/docs/plugins/rehype-katex/) · [中文文档](https://ai-markdown.github.io/zh-cn/docs/plugins/rehype-katex/) · [Math syntax](https://ai-markdown.github.io/docs/guides/markdown-features/#math)
 
-- **Your KaTeX version** - a peer dependency, so the renderer and the stylesheet match.
-- **Works alone** - for any unified pipeline, without ai-markdown.
-- **Recovers from errors** - an invalid formula shows a visible fallback and a message on the file.
+[![@ai-markdown/rehype-katex latest](https://img.shields.io/npm/v/@ai-markdown/rehype-katex/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/rehype-katex?activeTab=versions)
+[![@ai-markdown/rehype-katex monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/rehype-katex?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/rehype-katex)
+[![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/rehype-katex)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/packages/rehype-katex/LICENSE)
 
-The React, Vue and Mantine renderers of ai-markdown already include it. See [math](https://ai-markdown.github.io/docs/guides/markdown-features/#math-and-incomplete-input) there.
+Render inline and display math in a [rehype](https://github.com/rehypejs/rehype) pipeline using your application's KaTeX. If a formula fails, the plugin shows a fallback and records the error in `file.messages`.
+
+AI Markdown already includes this plugin for React, Vue and Mantine. See [Math](https://ai-markdown.github.io/docs/guides/markdown-features/#math) for those integrations.
 
 ## Install
 
-```sh
-pnpm add @ai-markdown/rehype-katex katex@^0.19
+For the complete Markdown-to-HTML example, install the parser, math syntax, HTML converter and serializer together.
+
+```bash
+pnpm add @ai-markdown/rehype-katex katex@^0.19 \
+  unified remark-parse remark-math remark-rehype rehype-stringify
 ```
 
-Import the KaTeX stylesheet once. Without it, a formula can appear twice:
+Already have a rehype pipeline that produces [math elements](#supported-markup)? Add just `@ai-markdown/rehype-katex` and a [compatible KaTeX version](#compatibility).
+
+Import the matching stylesheet once in the app that displays the HTML. Without it, formulas can appear twice.
 
 ```js
 import 'katex/dist/katex.min.css';
@@ -24,7 +32,7 @@ import 'katex/dist/katex.min.css';
 
 ## Usage
 
-The example also needs `npm install unified remark-parse remark-math remark-rehype rehype-stringify`:
+Save this as `math.mjs` and run `node math.mjs`. `remarkMath` recognizes the delimiters. Register `rehypeKatex` after `remarkRehype` and before `rehypeStringify`.
 
 ```js
 import rehypeKatex from '@ai-markdown/rehype-katex';
@@ -122,4 +130,4 @@ const { rehypeKatex } = require('@ai-markdown/rehype-katex');
 
 ## Credits
 
-TypeScript port of [rehype-katex 7.0.1](https://github.com/remarkjs/remark-math/tree/rehype-katex@7.0.1/packages/rehype-katex) by Junyoung Choi and contributors. Distributed under the [MIT license](./LICENSE).
+TypeScript port of [rehype-katex 7.0.1](https://github.com/remarkjs/remark-math/tree/rehype-katex@7.0.1/packages/rehype-katex) by Junyoung Choi and contributors. Distributed under the [MIT license](https://github.com/ai-markdown/ai-markdown/blob/main/packages/rehype-katex/LICENSE).

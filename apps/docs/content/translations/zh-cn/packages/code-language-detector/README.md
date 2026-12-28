@@ -7,14 +7,9 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/code-language-detector)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/packages/code-language-detector/LICENSE)
 
-检测没有语言标记的代码块，返回 Shiki 或 highlight.js 使用的语言名称。
+识别没有语言标记的代码块，或将围栏上的语言名称转换为 Shiki 或 highlight.js 使用的名称。检测函数同步执行，支持 [42 种语言](#supported-languages)，没有运行时依赖。
 
-- **42 种语言**：约 335 条规则，没有运行时依赖，同步执行。
-- **流式检测**：代码尚未写完时，也能给出稳定的结果。
-- **谨慎判断**：依据不足时返回 `null` 和候选列表。
-- **名称转换**：把 `objc`、`Makefile` 等名称转换为高亮器使用的名称。
-
-React、Vue 和 Mantine 的[代码块](https://ai-markdown.github.io/docs/guides/code-blocks/)已经使用它。只有编写自己的渲染器时才需要安装。
+React、Vue 和 Mantine 的[代码块组件](https://ai-markdown.github.io/docs/guides/code-blocks/)已内置检测功能。编写自己的高亮器或[流式渲染器](#streaming)时可以单独安装。
 
 <span id="install"></span>
 
@@ -32,18 +27,23 @@ pnpm add @ai-markdown/code-language-detector
 
 ## 用法
 
-传入完整的代码片段：
+优先使用代码围栏上的语言标记。没有标记时，可以把下面的示例保存为 `detect.mjs`，用 Node.js 22.12 或更高版本运行 `node detect.mjs`。
 
-```ts
+```js
 import { detectLanguage } from '@ai-markdown/code-language-detector';
 
-const result = detectLanguage('fn main() {\n    let mut total = 0;\n}');
-
-result.language; // 'rust', or null when the evidence is not enough
-result.candidates; // ['rust']
+for (const code of ['fn main() {\n    let mut total = 0;\n}', 'x = 1']) {
+  const result = detectLanguage(code);
+  console.log(result.language ?? 'text');
+}
 ```
 
-`language` 是 `CodeLanguage` 的值。这些值就是 Shiki 的语言 ID，可以直接与字符串比较。
+```text
+rust
+text
+```
+
+第一段包含 Rust 的 `let mut`。多种语言都能写 `x = 1`，因此第二次检测的 `language` 为 `null`，示例将其作为纯文本处理。[检测结果](#detection-result)还会列出候选语言。检测到的 `CodeLanguage` 与 Shiki 的语言 ID 一致。
 
 <span id="choose-a-function"></span>
 
@@ -55,8 +55,6 @@ result.candidates; // ['rust']
 | 没有名称的完整代码   | `detectLanguage`                                                                          |
 | 尚未写完的代码       | [`StreamingLanguageDetector`](#streaming)                                                 |
 | 每次渲染都相同的代码 | [`DetectionCache`](#cache)                                                                |
-
-围栏上的名称比检测结果可靠，没有名称时才需要检测。
 
 <span id="streaming"></span>
 

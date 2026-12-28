@@ -1,22 +1,18 @@
 # @ai-markdown/engine
 
-[Documentation](https://ai-markdown.github.io/docs/engine/) · [Examples](https://ai-markdown.github.io/examples/) · [Website](https://ai-markdown.github.io/)
+[Documentation](https://ai-markdown.github.io/docs/engine/) · [中文文档](https://ai-markdown.github.io/zh-cn/docs/engine/) · [Generate HTML](https://ai-markdown.github.io/docs/guides/engine-and-core/#generate-html)
 
 [![@ai-markdown/engine stable](https://img.shields.io/npm/v/@ai-markdown/engine?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/engine?activeTab=versions)
 [![@ai-markdown/engine monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/engine?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/engine)
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/engine)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-String and syntax-tree processing for ai-markdown: preprocessing, the unified pipeline and incremental parsing.
+Engine parses Markdown into syntax trees without accessing the DOM. It runs in Node.js, workers and browsers, normalizes LaTeX delimiters and reuses earlier work as a message grows.
 
-- **Incremental** - reuses earlier work while a text grows, with the same result as a full parse.
-- **LaTeX preprocessing** - tells currency from formulas and normalizes delimiters.
-- **Shared references** - footnotes and links across several sections.
-- **Portable** - browsers, Node.js, workers and embedded runtimes, without DOM access.
+- **One document** · [Read a syntax tree](https://ai-markdown.github.io/docs/guides/engine-and-core/#parse-markdown) or [generate HTML](https://ai-markdown.github.io/docs/guides/engine-and-core/#generate-html).
+- **Streaming text** · [Keep the parser state yourself](#usage) or let [Core](https://ai-markdown.github.io/docs/core/#usage) manage it and plan rendering blocks.
 
-For a first script, [parse Markdown and generate HTML in Node.js](https://ai-markdown.github.io/docs/guides/engine-and-core/#parse-markdown). The [incremental example](#usage) below keeps parser state across updates.
-
-The [React and Vue packages](https://ai-markdown.github.io/docs/guides/getting-started/) already include Engine. Install it directly when you import it in your script or [framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
+React and Vue already include Engine. Install it directly if you import it in your script or [framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
 
 ## Install
 
@@ -32,9 +28,9 @@ pnpm add @ai-markdown/engine katex
 
 ## Usage
 
-Parse a text that keeps growing. Pass all text received so far every time, and keep the returned state:
+Save this as `stream.mjs` and run `node stream.mjs` with Node.js 22.12 or later. Each update passes the entire message so far and prints the top-level HTML elements.
 
-```ts
+```js
 import {
   advanceIncrementalParse,
   buildCoreRemarkPlugins,
@@ -44,14 +40,12 @@ import {
   defaultEnginePlugins,
   preprocessAIMDContent,
   sanitizeSchema,
-  type IncrementalParseState,
-  type AdvanceOptions,
 } from '@ai-markdown/engine';
 
 const remarkPlugins = buildCoreRemarkPlugins(defaultEnginePlugins);
 const rehypePlugins = buildCoreRehypePlugins(sanitizeSchema, 'example-user-content-');
 const remarkRehypeOptions = buildCoreRemarkRehypeOptions(true);
-const options: AdvanceOptions = {
+const options = {
   remarkPlugins,
   rehypePlugins,
   remarkRehypeOptions,
@@ -63,17 +57,25 @@ const options: AdvanceOptions = {
 };
 
 const latex = createIncrementalLatexPreprocessor();
-let state: IncrementalParseState | null = null;
+let state = null;
 for (const frame of ['# Hello', '# Hello\n\nworld', '# Hello\n\nworld and more']) {
   const content = preprocessAIMDContent(frame, [], latex);
   const result = advanceIncrementalParse(state, content, options);
   state = result.nextState;
-  // result.hast is the tree of the whole text.
-  // result.usedIncremental tells whether earlier work was reused.
+  const elements = result.hast.children.filter((node) => node.type === 'element');
+  console.log(elements.map((node) => node.tagName).join(', '));
 }
 ```
 
-The result is a sanitized HAST tree, not HTML or components. See [adapter responsibilities](#adapter-responsibilities) before you render it.
+```text
+h1
+h1, p
+h1, p
+```
+
+The last update extends the existing paragraph. `result.hast` contains the full sanitized tree on every update. Apply the [URL policy](#adapter-responsibilities) before rendering it.
+
+Keep `nextState` for the next update to this message. In TypeScript, use `IncrementalParseState | null` for `state` and `AdvanceOptions` for `options`. See [Incremental parsing](#incremental-parsing) for reset rules.
 
 <span id="choose-an-entry"></span>
 

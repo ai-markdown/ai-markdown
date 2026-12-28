@@ -7,21 +7,21 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/remark-mark-highlight)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/packages/remark-mark-highlight/LICENSE)
 
-用于文本高亮的 [remark](https://github.com/remarkjs/remark) 插件：`==text==` 渲染为 `<mark>text</mark>`。
+通过 [remark](https://github.com/remarkjs/remark) 将 `==text==` 转成 `<mark>text</mark>`。插件还能[将高亮内容写回 Markdown](#markdown-output)，也支持 CommonJS。
 
-- **双向支持**：解析 Markdown，也能通过 remark-stringify 写回。
-- **不需要处理函数**：可直接与 remark-rehype 配合。
-- **直接替换**：[`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight) 的维护延续版本，并支持 CommonJS。
-
-React 和 Vue 应用已通过 [`highlight` 插件](https://ai-markdown.github.io/docs/guides/markdown-features/#selectable-engine-plugins)内置它。代码高亮参见[代码块](https://ai-markdown.github.io/docs/guides/code-blocks/#highlighters)。
+AI Markdown 的 React 和 Vue 渲染器默认启用[文本高亮](https://ai-markdown.github.io/docs/guides/markdown-features/#highlighted-text-code-and-formulas)。代码围栏内的语法高亮参见[代码高亮器](https://ai-markdown.github.io/docs/guides/code-blocks/#highlighters)。
 
 <span id="install"></span>
 
 ## 安装
 
+运行下面的 Markdown 转 HTML 示例时，一次装好插件和 unified 工具。
+
 ```bash
-pnpm add @ai-markdown/remark-mark-highlight
+pnpm add @ai-markdown/remark-mark-highlight unified remark-parse remark-rehype rehype-stringify
 ```
+
+已有 remark 流程时，只需运行 `pnpm add @ai-markdown/remark-mark-highlight`。
 
 <span id="usage"></span>
 <span id="use"></span>
@@ -29,9 +29,9 @@ pnpm add @ai-markdown/remark-mark-highlight
 
 ## 用法
 
-示例还需要运行 `pnpm add unified remark-parse remark-rehype rehype-stringify`：
+将下面的代码保存为 `mark.mjs`，运行 `node mark.mjs`。在 `remarkParse` 之后、`remarkRehype` 之前注册 `remarkMarkHighlight`，无需自定义处理函数。
 
-```ts
+```js
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
@@ -124,6 +124,8 @@ console.log(String(markdown));
 <span id="compatibility"></span>
 
 ## 兼容性
+
+本包延续了 [`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight) 的维护工作。
 
 - remark 15 及以上（micromark 4）
 - Node.js `>=22.12.0`

@@ -1,6 +1,6 @@
 # @ai-markdown/react
 
-[Documentation](https://ai-markdown.github.io/docs/react/) · [Examples](https://ai-markdown.github.io/examples/) · [Website](https://ai-markdown.github.io/)
+[Quick start](https://ai-markdown.github.io/docs/guides/quick-start/?framework=react) · [API reference](https://ai-markdown.github.io/docs/react/) · [中文文档](https://ai-markdown.github.io/zh-cn/docs/react/) · [Examples](https://ai-markdown.github.io/examples/)
 
 [![@ai-markdown/react stable](https://img.shields.io/npm/v/@ai-markdown/react?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/react?activeTab=versions)
 [![@ai-markdown/react monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/react?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/react)
@@ -9,16 +9,7 @@
 
 [![React 19](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)](#compatibility)
 
-Render accumulated Markdown in React, including streaming responses, GFM, math and CJK text. Customize element renderers, typography and metadata, or use [Mantine](https://ai-markdown.github.io/docs/react/mantine/) for highlighted code and Mermaid diagrams. Vue applications use [@ai-markdown/vue](https://ai-markdown.github.io/docs/vue/).
-
-## Compatibility
-
-- React and React DOM `^19.0.0`.
-- Node `>=22.12.0` for server/build consumers.
-- ESM and CJS with TypeScript declarations. Core and engine are exact-version dependencies; applications do not install them separately.
-- KaTeX is a required peer. Install it in your application and import its CSS when displaying math.
-- The stylesheets are in `@ai-markdown/styles`, which is not a dependency of this package; it is declared as an optional peer of the same version. Install it to import the default typography (`@ai-markdown/styles/markdown.css`) or the optional component styles. The cursor is opt-in in both React and Vue. Pass `streamingCursor={AIMarkdownStreamingCursor}` to show it. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
-- `<AIMarkdownDocuments>` uses `WeakRef` and `FinalizationRegistry` (ES2021) when the runtime provides them, so a per-document scope resolved by a render that never commits can be garbage collected. On a runtime without them the wrapper keeps strong references instead: scopes are still released when their last chunk unmounts, but a scope resolved only by an abandoned render stays cached until a chunk registers into it and later releases it.
+Render Markdown as it arrives in a React 19 app. `AIMarkdown` previews unfinished formulas and reuses finished blocks. It supports GFM, KaTeX and CJK typography.
 
 ## Installation
 
@@ -26,45 +17,78 @@ Render accumulated Markdown in React, including streaming responses, GFM, math a
 pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
+Install `katex` even for messages without math. Only formulas need its stylesheet. Use the same version of `@ai-markdown/styles` and `@ai-markdown/react` for the default typography.
+
 ## Quick Start
 
+Save this as `Answer.tsx` and render `<Answer />`. It simulates two updates without a server.
+
 ```tsx
+'use client';
+
+import { useState } from 'react';
 import AIMarkdown from '@ai-markdown/react';
 import 'katex/dist/katex.min.css';
 import '@ai-markdown/styles/markdown.css';
 
+const first = 'Mean: $\\frac{a+b';
+const rest = '}{2}$';
+
 export function Answer() {
-  return <AIMarkdown content="Hello **world**! Math: $E = mc^2$" />;
+  const [content, setContent] = useState(first);
+
+  return (
+    <>
+      <AIMarkdown content={content} streaming={content === first} />
+      <button type="button" disabled={content !== first} onClick={() => setContent((text) => text + rest)}>
+        Receive the rest
+      </button>
+    </>
+  );
 }
 ```
 
-Pass all text received so far as `content`, and append each received piece to your application state. `streaming` describes producer state; incremental parsing is enabled separately by default. In a React Server Components application, use a client boundary and import global CSS from the location permitted by your host framework.
+Once the component mounts, the formula preview shows `a+b`. Click **Receive the rest** to see the fraction with `2` as the denominator.
 
-The exported `DefaultTypography` renders its theme props and attaches the typography `ref` to its root for automatic document ordering. The optional components read the theme from context. Each root exposes `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`. Match the attributes in application CSS to override the shared tokens, including under custom typography.
+## Streaming updates
+
+For a live request, start with `useState('')` and pass the request's pending state as `streaming`. Keep one `AIMarkdown` per message and pass the full text so far as `content`.
+
+| Data from your API       | Update React state                   |
+| ------------------------ | ------------------------------------ |
+| A new piece of text      | `setContent((text) => text + piece)` |
+| The whole message so far | `setContent(snapshot)`               |
+
+Set `streaming` to `false` on completion, cancellation or error. For a saved message, use `<AIMarkdown content="Hello **world**!" />`. Incremental parsing is on by default in the browser.
+
+See [Streaming chat](https://ai-markdown.github.io/docs/guides/chat/?framework=react) for a working request with stop and retry, or [Read SSE events](https://ai-markdown.github.io/docs/guides/reading-sse/) to connect your own endpoint.
 
 ## Documentation
 
-- [Installation and API reference](https://ai-markdown.github.io/docs/react/): props, hooks, providers, public exports and compatibility details.
-- [Streaming chat](https://ai-markdown.github.io/docs/guides/chat/?framework=react) and [smooth output](https://ai-markdown.github.io/docs/guides/smooth-streaming/).
-- [Split rendering](https://ai-markdown.github.io/docs/guides/documents-and-references/).
-- [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) and [Design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/).
-- [Migration](https://ai-markdown.github.io/docs/guides/framework-transition/) from the former `@ai-react-markdown` scope.
+| Task                                           | React guides                                                                                                                                                                                                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Show a cursor or smooth out bursts             | [`AIMarkdownStreamingCursor`](https://ai-markdown.github.io/docs/guides/streaming-cursor/?framework=react) · [`AIMarkdownSmoothStream`](https://ai-markdown.github.io/docs/guides/smooth-streaming/?framework=react)                                                       |
+| Share links and footnotes across a tool call   | [`AIMarkdownDocuments`](https://ai-markdown.github.io/docs/guides/documents-and-references/?framework=react)                                                                                                                                                               |
+| Customize tags, fonts or spacing               | [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/?framework=react) · [Typography](https://ai-markdown.github.io/docs/guides/custom-typography/?framework=react) · [CSS variables](https://ai-markdown.github.io/docs/guides/design-tokens/) |
+| Add highlighting, CSV export or image previews | [Code blocks](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=react) · [Tables](https://ai-markdown.github.io/docs/guides/tables/?framework=react) · [Images](https://ai-markdown.github.io/docs/guides/images/?framework=react)                          |
+| Look up an API                                 | [Props](https://ai-markdown.github.io/docs/guides/api/react-props/) · [Hooks](https://ai-markdown.github.io/docs/guides/api/react-hooks/) · [Providers](https://ai-markdown.github.io/docs/react/#additive-providers)                                                      |
 
-The independent site owns the detailed API and guides. This README provides the package's minimal installation and usage path.
+For Mantine 9 apps, [`@ai-markdown/react-mantine`](https://ai-markdown.github.io/docs/react/mantine/) includes themed typography, code blocks and diagrams.
 
 ## Optional diagram engines
 
-Mermaid remains the default; Pele and Ondine are optional adapters. Set `mermaidEngine`
-to a loader or `false` to disable diagrams. Normal entries default to Mermaid fallback
-only for an identified unsupported type; `mermaidFallback: false` disables it.
-Engine-specific options belong to `createPeleLoader` / `createOndineLoader`.
+The base component works without Mermaid. For `@ai-markdown/react/components` or `@ai-markdown/react/components/code`, run `pnpm add mermaid@^12.4.1` and [register the code block](https://ai-markdown.github.io/docs/guides/diagrams/?framework=react).
 
-Use `components/code/independent` to supply an engine without importing Mermaid.
-`mermaidTheme` and `mermaidLook` set the theme and look of Mermaid diagrams.
-React/Vue expose `useDiagram` and `DiagramViewport` at `components/diagram`.
-Mantine's `independent` entry exports `createMantineAIMarkdown` for the same dependency isolation.
-See the [complete guide](https://ai-markdown.github.io/docs/guides/diagrams/?framework=react)
-for setup, themes, lifetime contracts and support boundaries.
+- For code without diagrams, import from `@ai-markdown/react/components/code/plain`.
+- For Pele or Ondine without Mermaid, use [`@ai-markdown/react/components/code/independent`](https://ai-markdown.github.io/docs/guides/diagrams/?framework=react#use-another-engine).
+
+## Compatibility
+
+- Use React and React DOM `^19.0.0`. Builds and server rendering require Node.js `>=22.12.0`. The package ships ESM, CommonJS and TypeScript declarations.
+- Core and Engine install automatically. You can omit `@ai-markdown/styles` if you supply all CSS yourself.
+- In [React Server Components](https://ai-markdown.github.io/docs/guides/react-ssr/), keep state, callbacks and custom components behind a client boundary. A server component can pass plain text directly to `AIMarkdown`.
+- `AIMarkdownDocuments` uses `WeakRef` and `FinalizationRegistry` when available. Without them, a document scope created by an abandoned render stays cached until a section registers and later releases it.
+- To upgrade from `@ai-react-markdown`, see [Migration](https://ai-markdown.github.io/docs/guides/framework-transition/).
 
 ## License
 

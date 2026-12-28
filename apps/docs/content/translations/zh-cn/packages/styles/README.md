@@ -6,12 +6,7 @@
 [![@ai-markdown/styles monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/styles?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-默认排版和可选组件的样式表。
-
-- **只有 CSS**：没有 JavaScript、类型声明和根入口，导入时使用下面的路径。
-- **不依赖框架**：React 和 Vue 使用同一套文件。
-- **可定制**：尺寸、间距、字体和颜色都是 CSS 变量。
-- **按组件拆分**：只加载用到的规则。
+React 和 Vue 共用一套 Markdown 排版和可选组件样式。这个包只提供 CSS，没有 JavaScript 或根入口，请按路径导入需要的文件。
 
 <span id="install"></span>
 <span id="who-installs-it"></span>
@@ -23,8 +18,7 @@
 pnpm add @ai-markdown/styles
 ```
 
-- 版本要与 `@ai-markdown/react` 或 `@ai-markdown/vue` 相同。两者把它声明为可选的对等依赖，不会自动安装。
-- 样式全部自己编写时不需要安装。[Mantine](#mantine) 的可选表格、图片组件和自定义语言预览会用到这个包。
+版本要与 `@ai-markdown/react` 或 `@ai-markdown/vue` 一致。两者都将它列为可选的对等依赖，需自行安装。如果样式全部自己写，可以跳过这个包。
 
 <span id="usage"></span>
 <span id="table-example"></span>
@@ -39,6 +33,15 @@ pnpm add @ai-markdown/styles
 import 'katex/dist/katex.min.css'; // only when you show math
 import '@ai-markdown/styles/markdown.css';
 ```
+
+| 渲染内容            | 导入方式                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| 普通 Markdown       | `markdown.css` 已包含排版、CSS 变量、图片占位和光标动画                                               |
+| 单个可选组件        | 注册组件，再导入对应的 CSS。例如，[支持 CSV 导出的表格](#component-styles)需要 `components/table.css` |
+| 全部可选组件        | 一次导入 `components.css`，不用再逐个导入组件样式                                                     |
+| [Mantine](#mantine) | 先用 `@ai-markdown/react-mantine/styles.css`，表格、图片或自定义语言预览再单独加组件样式              |
+
+需要调整字体、间距或颜色时，在导入样式后[覆盖 CSS 变量](#override-variables)。
 
 <span id="import-paths"></span>
 <span id="css-entries"></span>

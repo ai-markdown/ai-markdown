@@ -1,22 +1,30 @@
 # @ai-markdown/rehype-katex
 
-使用应用自行安装的 KaTeX 渲染公式的 [rehype](https://github.com/rehypejs/rehype) 插件。
+[文档](https://ai-markdown.github.io/docs/plugins/rehype-katex/) · [示例](https://ai-markdown.github.io/examples/) · [官网](https://ai-markdown.github.io/)
 
-- **使用你的 KaTeX 版本**：KaTeX 是对等依赖，渲染器与样式表版本一致。
-- **可单独使用**：适用于任何 unified 流水线，不需要 ai-markdown。
-- **出错后继续渲染**：无效公式显示为可见的后备内容，并在文件上记录消息。
+[![@ai-markdown/rehype-katex latest](https://img.shields.io/npm/v/@ai-markdown/rehype-katex/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/rehype-katex?activeTab=versions)
+[![@ai-markdown/rehype-katex monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/rehype-katex?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/rehype-katex)
+[![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/rehype-katex)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/packages/rehype-katex/LICENSE)
 
-ai-markdown 的 React、Vue 和 Mantine 渲染器已内置它，用法参见[数学公式](https://ai-markdown.github.io/docs/guides/markdown-features/#math-and-incomplete-input)。
+在 [rehype](https://github.com/rehypejs/rehype) 流程中，用应用安装的 KaTeX 渲染行内和块级公式。公式出错时，插件会显示后备内容，并将错误写入 `file.messages`。
+
+AI Markdown 的 React、Vue 和 Mantine 渲染器已内置这个插件。使用这些渲染器时，参见[数学公式](https://ai-markdown.github.io/docs/guides/markdown-features/#math)。
 
 <span id="install"></span>
 
 ## 安装
 
-```sh
-pnpm add @ai-markdown/rehype-katex katex@^0.19
+运行下面的 Markdown 转 HTML 示例时，一次装好解析器、公式语法插件、HTML 转换器和序列化工具。
+
+```bash
+pnpm add @ai-markdown/rehype-katex katex@^0.19 \
+  unified remark-parse remark-math remark-rehype rehype-stringify
 ```
 
-导入一次 KaTeX 样式表。缺少它时，公式可能出现两遍：
+如果已有的 rehype 流程能生成[公式元素](#supported-markup)，只需添加 `@ai-markdown/rehype-katex` 和[兼容版本的 KaTeX](#compatibility)。
+
+在展示 HTML 的应用中导入一次配套的样式表。缺少样式时，公式可能出现两遍。
 
 ```js
 import 'katex/dist/katex.min.css';
@@ -28,7 +36,7 @@ import 'katex/dist/katex.min.css';
 
 ## 用法
 
-示例还需要运行 `npm install unified remark-parse remark-math remark-rehype rehype-stringify`：
+将下面的代码保存为 `math.mjs`，运行 `node math.mjs`。`remarkMath` 负责识别公式分隔符，`rehypeKatex` 放在 `remarkRehype` 之后、`rehypeStringify` 之前。
 
 ```js
 import rehypeKatex from '@ai-markdown/rehype-katex';
@@ -136,4 +144,4 @@ const { rehypeKatex } = require('@ai-markdown/rehype-katex');
 
 ## 致谢
 
-[rehype-katex 7.0.1](https://github.com/remarkjs/remark-math/tree/rehype-katex@7.0.1/packages/rehype-katex) 的 TypeScript 移植版，原作者为 Junyoung Choi 及其他贡献者。以 [MIT 许可证](./LICENSE)发布。
+[rehype-katex 7.0.1](https://github.com/remarkjs/remark-math/tree/rehype-katex@7.0.1/packages/rehype-katex) 的 TypeScript 移植版，原作者为 Junyoung Choi 及其他贡献者。以 [MIT 许可证](https://github.com/ai-markdown/ai-markdown/blob/main/packages/rehype-katex/LICENSE)发布。

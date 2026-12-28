@@ -7,14 +7,9 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/core)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-Core 提供解析会话、块规划和组件工具，不依赖 UI 框架。
+Core 在多次更新之间保留解析状态，把语法树整理成按渲染顺序排列的块列表。可以用它[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)，也能让[同一条消息的多个分段](#shared-documents)共享脚注和链接。
 
-- **会话**：解析持续增长的文本，保存单个分段的状态。
-- **块规划**：提供稳定的 key，复用没有变化的块。
-- **分段渲染**：多个分段共享脚注和引用，并按顺序显示。
-- **组件逻辑**：不依赖框架的代码块、表格、图片和图表逻辑。
-
-`@ai-markdown/react` 和 `@ai-markdown/vue` 都已依赖本包。[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)或从 `@ai-markdown/core/components` 导入组件工具时，请将 `@ai-markdown/core` 加入项目的直接依赖。如果处理 Markdown 时不需要会话，使用 [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) 就够了。
+React 和 Vue 已经包含 Core。只需要语法树或 HTML 时，从 [Engine](https://ai-markdown.github.io/docs/guides/engine-and-core/#parse-markdown) 开始。
 
 <span id="install"></span>
 <span id="install-and-choose-an-entry"></span>
@@ -22,13 +17,13 @@ Core 提供解析会话、块规划和组件工具，不依赖 UI 框架。
 
 ## 安装
 
-只用 [CSV 导出等组件工具](https://ai-markdown.github.io/docs/guides/engine-and-core/#export-csv)时，安装 `@ai-markdown/core` 和 `katex` 即可。[流式示例](https://ai-markdown.github.io/docs/guides/engine-and-core/#stream-a-message)还直接导入了 Engine，需要安装下面三个包。
+运行下面的流式示例需要 Node.js 22.12 或更高版本。Core 和 Engine 的版本要一致。
 
 ```bash
 pnpm add @ai-markdown/core @ai-markdown/engine katex
 ```
 
-- core 与 engine 的版本必须相同。
+- 如果只用 [CSV 导出](https://ai-markdown.github.io/docs/guides/engine-and-core/#export-csv)等[组件工具](#component-helpers)，执行 `pnpm add @ai-markdown/core katex` 即可。Core 会自动安装 Engine。
 - KaTeX 是必需的对等依赖，只在显示公式时才需要导入它的样式表。
 - `@ai-react-markdown/core` 是另一个旧包，由 `@ai-markdown/react` 取代。参见[迁移](https://ai-markdown.github.io/docs/guides/framework-transition/)。
 
@@ -38,9 +33,9 @@ pnpm add @ai-markdown/core @ai-markdown/engine katex
 
 ## 用法
 
-每个分段创建一个会话和一个规划器。每次更新都传入目前收到的全文：
+将下面的代码保存为 `plan.mjs`，运行 `node plan.mjs`。第一次更新只有标题，第二次在标题后加上一段正文。
 
-```ts
+```js
 import { createBlockPlanner, createPipelineSession } from '@ai-markdown/core';
 import {
   buildCoreRemarkPlugins,
@@ -53,18 +48,11 @@ import {
 
 const pipeline = createPipelineSession();
 const planBlocks = createBlockPlanner();
-const remarkPlugins = buildCoreRemarkPlugins(defaultEnginePlugins);
-const rehypePlugins = buildCoreRehypePlugins(sanitizeSchema, 'example-');
-const remarkRehypeOptions = buildCoreRemarkRehypeOptions(true);
-const targetPhantoms = { missingFootnotes: new Set<string>(), missingLinks: new Set<string>() };
-const content = preprocessAIMDContent('A **framework-neutral** frame.');
-
-const trees = pipeline.parse({
-  content,
-  targetPhantoms,
-  remarkPlugins,
-  rehypePlugins,
-  remarkRehypeOptions,
+const options = {
+  remarkPlugins: buildCoreRemarkPlugins(defaultEnginePlugins),
+  rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, 'example-'),
+  remarkRehypeOptions: buildCoreRemarkRehypeOptions(true),
+  targetPhantoms: { missingFootnotes: new Set(), missingLinks: new Set() },
   preserveForBodyHarvest: false,
   documentId: 'example',
   provenance: 'standalone-example',
@@ -72,13 +60,28 @@ const trees = pipeline.parse({
   defListEnabled: true,
   gfmTaskListItems: true,
   mathFlow: true,
-});
-const blocks = planBlocks(trees.mdast, trees.hast, content);
-// blocks.plan lists the blocks to render. Use item.key as the sibling key.
+};
+
+function update(text) {
+  const content = preprocessAIMDContent(text);
+  const trees = pipeline.parse({ ...options, content });
+  const blocks = planBlocks(trees.mdast, trees.hast, content);
+  console.log(blocks.plan.map((item) => item.kind).join(', '));
+  return { trees, blocks };
+}
+
+update('# Menu');
+const { trees, blocks } = update('# Menu\n\n**Tea**');
 ```
 
-结果包含 MDAST、HAST 和块规划，不包含框架节点。
+```text
+block
+block, inline, block
+```
 
+两个 `block` 分别是标题和段落，`inline` 是它们之间的换行符。按顺序渲染每个 `item.el`，用 `item.key` 标识同级节点。[复用已渲染的块](#reuse-rendered-blocks)演示如何将这份规划转换成 HTML。
+
+- 每次更新都传入目前收到的全文。同一分段始终使用同一个会话和规划器。
 - 共享文档中，每个分段要有自己的 `provenance` 值，并把同一个值传给 engine 的标签校验插件和处理函数。
 - 会话返回的语法树只供读取。需要修改 HAST 时，先用 `cloneHastForRender` 复制。
 - 语法树保持不变时，`createBlockPlanner` 可复用已有规划。如果要原地修改自己持有的树，每次更新都调用 `buildBlocks`。
@@ -137,15 +140,17 @@ pnpm add hast-util-to-html
 
 3.13.2 及更早版本没有 `createBlockCache` 和 `reuseBlocks`。这些版本只需导入下例中的 `toHtml`，用 `blocks.plan.map(({ key, el }) => ({ key, node: toHtml(el) }))` 逐项渲染，不使用缓存。
 
-```ts
+```js
 import { createBlockCache, reuseBlocks } from '@ai-markdown/core';
 import { toHtml } from 'hast-util-to-html';
 
-let cache = createBlockCache<string>();
+let cache = createBlockCache();
 
 const result = reuseBlocks(cache, blocks, null, (node) => toHtml(node));
 cache = result.cache;
-// result.rendered → [{ key, node: '<p>A <strong>framework-neutral</strong> frame.</p>' }]
+console.log(result.rendered.map(({ node }) => node).join(''));
+// <h1>Menu</h1>
+// <p><strong>Tea</strong></p>
 ```
 
 - 共享文档挂载后，第三个参数传 `{ registry, sym, clobberPrefix }`。独立渲染、SSR 和首次水合时传 `null`。

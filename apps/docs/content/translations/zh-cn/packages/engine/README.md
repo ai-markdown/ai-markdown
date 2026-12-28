@@ -7,16 +7,12 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/engine)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-ai-markdown 的字符串与语法树处理：预处理、unified 流水线和增量解析。
+Engine 可在 Node.js、Worker 和浏览器中将 Markdown 解析成语法树，无需 DOM。它会统一 LaTeX 分隔符，并在消息增长时复用之前的解析结果。
 
-- **增量解析**：文本增长时复用已有结果，输出与完整解析一致。
-- **LaTeX 预处理**：区分货币符号和公式，并统一分隔符。
-- **共享引用**：脚注和链接可以跨多个分段。
-- **可移植**：支持浏览器、Node.js、Worker 和嵌入式运行时，不访问 DOM。
+- **单篇文档** · [读取语法树](https://ai-markdown.github.io/docs/guides/engine-and-core/#parse-markdown)或[生成 HTML](https://ai-markdown.github.io/docs/guides/engine-and-core/#generate-html)。
+- **流式文本** · [自行保留解析状态](#usage)，也可以交给 [Core](https://ai-markdown.github.io/docs/core/#usage) 管理状态并规划渲染块。
 
-第一次使用可以先[在 Node.js 中解析 Markdown 并生成 HTML](https://ai-markdown.github.io/docs/guides/engine-and-core/#parse-markdown)。下方的[增量解析示例](#usage)演示如何在多次更新之间保留解析状态。
-
-[React 和 Vue 包](https://ai-markdown.github.io/docs/guides/getting-started/)都已包含 Engine。在脚本或[框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)中直接导入 Engine 时，请单独安装它。
+React 和 Vue 已经包含 Engine。在脚本或[框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)中直接导入 Engine 时，请单独安装它。
 
 <span id="install"></span>
 
@@ -36,9 +32,9 @@ pnpm add @ai-markdown/engine katex
 
 ## 用法
 
-解析持续增长的文本。每次传入目前收到的全文，并保存返回的状态：
+将下面的代码保存为 `stream.mjs`，用 Node.js 22.12 或更高版本运行 `node stream.mjs`。每次更新都传入目前收到的全文，并打印顶层 HTML 元素的标签名。
 
-```ts
+```js
 import {
   advanceIncrementalParse,
   buildCoreRemarkPlugins,
@@ -48,14 +44,12 @@ import {
   defaultEnginePlugins,
   preprocessAIMDContent,
   sanitizeSchema,
-  type IncrementalParseState,
-  type AdvanceOptions,
 } from '@ai-markdown/engine';
 
 const remarkPlugins = buildCoreRemarkPlugins(defaultEnginePlugins);
 const rehypePlugins = buildCoreRehypePlugins(sanitizeSchema, 'example-user-content-');
 const remarkRehypeOptions = buildCoreRemarkRehypeOptions(true);
-const options: AdvanceOptions = {
+const options = {
   remarkPlugins,
   rehypePlugins,
   remarkRehypeOptions,
@@ -67,17 +61,25 @@ const options: AdvanceOptions = {
 };
 
 const latex = createIncrementalLatexPreprocessor();
-let state: IncrementalParseState | null = null;
+let state = null;
 for (const frame of ['# Hello', '# Hello\n\nworld', '# Hello\n\nworld and more']) {
   const content = preprocessAIMDContent(frame, [], latex);
   const result = advanceIncrementalParse(state, content, options);
   state = result.nextState;
-  // result.hast is the tree of the whole text.
-  // result.usedIncremental tells whether earlier work was reused.
+  const elements = result.hast.children.filter((node) => node.type === 'element');
+  console.log(elements.map((node) => node.tagName).join(', '));
 }
 ```
 
-结果是经过清洗的 HAST 语法树，不是 HTML 或组件。渲染之前，请先查看[适配器职责](#adapter-responsibilities)。
+```text
+h1
+h1, p
+h1, p
+```
+
+最后一次更新只延长了已有段落。每次返回的 `result.hast` 都包含清洗后的完整语法树。渲染前还要应用 [URL 策略](#adapter-responsibilities)。
+
+将 `nextState` 留给同一条消息的下一次更新。在 TypeScript 中，`state` 的类型是 `IncrementalParseState | null`，`options` 的类型是 `AdvanceOptions`。何时需要重置，参见[解析状态与选项](#incremental-parsing)。
 
 <span id="import-paths"></span>
 <span id="choose-an-entry"></span>

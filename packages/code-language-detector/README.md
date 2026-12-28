@@ -1,20 +1,15 @@
 # @ai-markdown/code-language-detector
 
-[Documentation](https://ai-markdown.github.io/docs/plugins/code-language-detector/) · [Examples](https://ai-markdown.github.io/examples/) · [Website](https://ai-markdown.github.io/)
+[Documentation](https://ai-markdown.github.io/docs/plugins/code-language-detector/) · [中文文档](https://ai-markdown.github.io/zh-cn/docs/plugins/code-language-detector/) · [Detection rules](https://ai-markdown.github.io/docs/guides/language-detection-rules/)
 
 [![@ai-markdown/code-language-detector latest](https://img.shields.io/npm/v/@ai-markdown/code-language-detector/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/code-language-detector?activeTab=versions)
 [![@ai-markdown/code-language-detector monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/code-language-detector?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/code-language-detector)
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/code-language-detector)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/packages/code-language-detector/LICENSE)
 
-Detects the language of a code block without a language tag and returns a name for Shiki or highlight.js.
+Detect the language of an unlabelled code block or convert a fence label to the name Shiki or highlight.js expects. The detector runs synchronously, recognizes [42 languages](#supported-languages) and has no runtime dependencies.
 
-- **42 languages** - about 335 rules, no runtime dependencies, synchronous.
-- **Streaming** - a stable result while the code is still being written.
-- **Cautious** - returns `null` and a list of candidates when the evidence is weak.
-- **Name conversion** - maps names such as `objc` or `Makefile` to the name your highlighter uses.
-
-The [code blocks](https://ai-markdown.github.io/docs/guides/code-blocks/) of React, Vue and Mantine already use it. Install it only for your own renderer.
+The [code block components](https://ai-markdown.github.io/docs/guides/code-blocks/) for React, Vue and Mantine already use it. Install it directly for your own highlighter or [streaming renderer](#streaming).
 
 ## Install
 
@@ -27,18 +22,23 @@ pnpm add @ai-markdown/code-language-detector
 
 ## Usage
 
-Pass a complete snippet:
+Use the fence label when present. For an unlabelled snippet, save this as `detect.mjs` and run `node detect.mjs` with Node.js 22.12 or later.
 
-```ts
+```js
 import { detectLanguage } from '@ai-markdown/code-language-detector';
 
-const result = detectLanguage('fn main() {\n    let mut total = 0;\n}');
-
-result.language; // 'rust', or null when the evidence is not enough
-result.candidates; // ['rust']
+for (const code of ['fn main() {\n    let mut total = 0;\n}', 'x = 1']) {
+  const result = detectLanguage(code);
+  console.log(result.language ?? 'text');
+}
 ```
 
-`language` is a `CodeLanguage` value. The values are Shiki language IDs, so you can compare them with strings.
+```text
+rust
+text
+```
+
+The first snippet has Rust's `let mut`. Several languages allow `x = 1`, so `language` is `null` and the example falls back to plain text. The [result](#detection-result) also lists candidates. A detected `CodeLanguage` uses Shiki's language ID.
 
 ### Choose a function
 
@@ -48,8 +48,6 @@ result.candidates; // ['rust']
 | A complete snippet without a name     | `detectLanguage`                                                                          |
 | A snippet that is still being written | [`StreamingLanguageDetector`](#streaming)                                                 |
 | The same snippets on every render     | [`DetectionCache`](#cache)                                                                |
-
-A name on the fence is more reliable than detection. Detect only when there is none.
 
 ## Streaming
 

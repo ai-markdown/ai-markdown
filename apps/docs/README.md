@@ -1,7 +1,34 @@
 # AI Markdown documentation workspace
 
-Private Astro Starlight application. See [Documentation site](https://ai-markdown.github.io/docs/guides/documentation-site/) for commands, canonical content ownership, link handling and static deployment settings.
+This Astro Starlight app builds the [English](https://ai-markdown.github.io/docs/) and [Simplified Chinese](https://ai-markdown.github.io/zh-cn/docs/) documentation.
 
-From the repository root, run `pnpm dev:docs`. Production output is `apps/docs/dist/`.
+## Run locally
 
-The public website is [ai-markdown.github.io](https://ai-markdown.github.io/). Author guides in `content/guides/`; `src/content/docs/` is generated and must not be edited. Adapter references live in `content/reference/`. The Styles, Core, Engine and standalone tool references use the package READMEs. Add the matching Chinese sources under `content/translations/zh-cn/` and update `scripts/navigation.mjs` for both languages.
+From the repository root, run `pnpm install` and `pnpm dev:docs`. You can edit the docs without building the renderer packages.
+
+## Find the source
+
+| Page                               | Edit                                                                                                                                                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Introduction                       | [`content/index.md`](./content/index.md)                                                                                                                                                                      |
+| Task guides and API pages          | [`content/guides/`](./content/guides/)                                                                                                                                                                        |
+| React, Vue and Mantine references  | [`content/reference/`](./content/reference/). Their npm READMEs have separate quick starts.                                                                                                                   |
+| Styles, Core and Engine references | [Styles](../../packages/styles/README.md), [Core](../../packages/core/README.md) and [Engine](../../packages/engine/README.md) package READMEs                                                                |
+| Standalone tools                   | [KaTeX](../../packages/rehype-katex/README.md), [text highlighting](../../packages/remark-mark-highlight/README.md) and [language detection](../../packages/code-language-detector/README.md) package READMEs |
+| Navigation in both languages       | [`scripts/navigation.mjs`](./scripts/navigation.mjs)                                                                                                                                                          |
+
+For each English page, mirror its repository path under [`content/translations/zh-cn/`](./content/translations/zh-cn/). For example, [the Core translation](./content/translations/zh-cn/packages/core/README.md) follows `packages/core/README.md`. Keep existing anchor IDs so links work in both languages.
+
+Astro generates `src/content/docs/` from these sources. Edit the originals listed above.
+
+## Check a change
+
+```bash
+pnpm check:docs
+pnpm build:docs
+pnpm test:docs
+```
+
+Rebuild after each edit. The tests check links and anchors against `apps/docs/dist/`, including links from the root and package READMEs. Use `pnpm preview:docs` to try the production build and search.
+
+See the [documentation site guide](https://ai-markdown.github.io/docs/guides/documentation-site/) for new pages, redirects and deployment settings.

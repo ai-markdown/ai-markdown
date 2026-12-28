@@ -1,32 +1,27 @@
 # @ai-markdown/core
 
-[Documentation](https://ai-markdown.github.io/docs/core/) · [Examples](https://ai-markdown.github.io/examples/) · [Website](https://ai-markdown.github.io/)
+[Documentation](https://ai-markdown.github.io/docs/core/) · [中文文档](https://ai-markdown.github.io/zh-cn/docs/core/) · [Stream a message](https://ai-markdown.github.io/docs/guides/engine-and-core/#stream-a-message)
 
 [![@ai-markdown/core stable](https://img.shields.io/npm/v/@ai-markdown/core?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/core?activeTab=versions)
 [![@ai-markdown/core monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/core?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/core)
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/core)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-Parsing sessions, block planning and component helpers for ai-markdown. Core works without a UI framework.
+Core keeps parser state between updates and turns syntax trees into an ordered list of blocks to render. Use it to [build an adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/) or share footnotes and links between [sections of a message](#shared-documents).
 
-- **Sessions** - parse a growing text and keep the state of one section.
-- **Block planning** - stable keys, and reuse of blocks that did not change.
-- **Split rendering** - shared footnotes, references and reveal order across several sections.
-- **Component logic** - code blocks, tables, images and diagrams without a framework.
-
-Both `@ai-markdown/react` and `@ai-markdown/vue` depend on this package. Install `@ai-markdown/core` directly when you [build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/) or import helpers from `@ai-markdown/core/components`. To process Markdown without sessions, [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) is enough.
+React and Vue already include Core. For syntax trees or HTML alone, start with [Engine](https://ai-markdown.github.io/docs/guides/engine-and-core/#parse-markdown).
 
 <span id="install-and-choose-an-entry"></span>
 
 ## Install
 
-To use [component helpers such as CSV export](https://ai-markdown.github.io/docs/guides/engine-and-core/#export-csv), install `@ai-markdown/core` and `katex`. The [streaming example](https://ai-markdown.github.io/docs/guides/engine-and-core/#stream-a-message) also imports Engine, so install all three packages for that example.
+For the streaming example below, install Core and Engine at the same version. Use Node.js 22.12 or later.
 
 ```bash
 pnpm add @ai-markdown/core @ai-markdown/engine katex
 ```
 
-- Keep core and engine at the same version.
+- For [component helpers](#component-helpers) such as [CSV export](https://ai-markdown.github.io/docs/guides/engine-and-core/#export-csv) alone, run `pnpm add @ai-markdown/core katex`. Core installs Engine automatically.
 - KaTeX is a required peer dependency. Import its stylesheet only when you show math.
 - `@ai-react-markdown/core` is a different, older package. Its replacement is `@ai-markdown/react`. See [Migration](https://ai-markdown.github.io/docs/guides/framework-transition/).
 
@@ -34,9 +29,9 @@ pnpm add @ai-markdown/core @ai-markdown/engine katex
 
 ## Usage
 
-Create one session and one planner per section. Pass all text received so far on every update:
+Save this as `plan.mjs` and run `node plan.mjs`. The first update contains a heading. The next one adds a paragraph.
 
-```ts
+```js
 import { createBlockPlanner, createPipelineSession } from '@ai-markdown/core';
 import {
   buildCoreRemarkPlugins,
@@ -49,18 +44,11 @@ import {
 
 const pipeline = createPipelineSession();
 const planBlocks = createBlockPlanner();
-const remarkPlugins = buildCoreRemarkPlugins(defaultEnginePlugins);
-const rehypePlugins = buildCoreRehypePlugins(sanitizeSchema, 'example-');
-const remarkRehypeOptions = buildCoreRemarkRehypeOptions(true);
-const targetPhantoms = { missingFootnotes: new Set<string>(), missingLinks: new Set<string>() };
-const content = preprocessAIMDContent('A **framework-neutral** frame.');
-
-const trees = pipeline.parse({
-  content,
-  targetPhantoms,
-  remarkPlugins,
-  rehypePlugins,
-  remarkRehypeOptions,
+const options = {
+  remarkPlugins: buildCoreRemarkPlugins(defaultEnginePlugins),
+  rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, 'example-'),
+  remarkRehypeOptions: buildCoreRemarkRehypeOptions(true),
+  targetPhantoms: { missingFootnotes: new Set(), missingLinks: new Set() },
   preserveForBodyHarvest: false,
   documentId: 'example',
   provenance: 'standalone-example',
@@ -68,13 +56,28 @@ const trees = pipeline.parse({
   defListEnabled: true,
   gfmTaskListItems: true,
   mathFlow: true,
-});
-const blocks = planBlocks(trees.mdast, trees.hast, content);
-// blocks.plan lists the blocks to render. Use item.key as the sibling key.
+};
+
+function update(text) {
+  const content = preprocessAIMDContent(text);
+  const trees = pipeline.parse({ ...options, content });
+  const blocks = planBlocks(trees.mdast, trees.hast, content);
+  console.log(blocks.plan.map((item) => item.kind).join(', '));
+  return { trees, blocks };
+}
+
+update('# Menu');
+const { trees, blocks } = update('# Menu\n\n**Tea**');
 ```
 
-The result contains the MDAST and HAST trees and a block plan, but no framework nodes.
+```text
+block
+block, inline, block
+```
 
+The two `block` items are the heading and paragraph. The `inline` item is the newline between them. Render each `item.el` in order and use `item.key` as its sibling key. See [Reuse rendered blocks](#reuse-rendered-blocks) to turn this plan into HTML.
+
+- Pass the full text so far on every update. Keep the session and planner for the lifetime of one section.
 - A shared document needs its own `provenance` value per section. Pass the same value to the engine's tag verifier and handlers.
 - Keep the session's trees read-only. Use `cloneHastForRender` before changing HAST.
 - `createBlockPlanner` reuses plans for unchanged trees. If you modify your own trees in place, call `buildBlocks` on each update.
@@ -125,15 +128,17 @@ pnpm add hast-util-to-html
 
 Versions through 3.13.2 lack `createBlockCache` and `reuseBlocks`. On those versions, import only `toHtml` below and use `blocks.plan.map(({ key, el }) => ({ key, node: toHtml(el) }))` without caching.
 
-```ts
+```js
 import { createBlockCache, reuseBlocks } from '@ai-markdown/core';
 import { toHtml } from 'hast-util-to-html';
 
-let cache = createBlockCache<string>();
+let cache = createBlockCache();
 
 const result = reuseBlocks(cache, blocks, null, (node) => toHtml(node));
 cache = result.cache;
-// result.rendered → [{ key, node: '<p>A <strong>framework-neutral</strong> frame.</p>' }]
+console.log(result.rendered.map(({ node }) => node).join(''));
+// <h1>Menu</h1>
+// <p><strong>Tea</strong></p>
 ```
 
 - The third argument is `{ registry, sym, clobberPrefix }` for a live shared document. Pass `null` for standalone rendering, SSR and initial hydration.
