@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inspect } from './impact.mjs';
+import { forRelease, inspect } from './impact.mjs';
+import { SUITES } from './soak-contract.mjs';
 
 for (const quote of ['true', 'false'])
   test(`classifies raw paths and declarations with core.quotePath=${quote}`, (t) => {
@@ -52,7 +53,7 @@ for (const quote of ['true', 'false'])
     assert.deepEqual(check().suites, ['engine', 'core', 'react', 'vue']);
   });
 
-test('only release train tags can shorten the automatic comparison range', (t) => {
+test('the candidate pins a published train instead of inferring publication from pushed tags', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'soak-tags-'));
   t.after(() => rmSync(cwd, { force: true, recursive: true }));
   const git = (...args) =>
@@ -62,20 +63,87 @@ test('only release train tags can shorten the automatic comparison range', (t) =
       { cwd, encoding: 'utf8' }
     ).trim();
   git('init', '-q');
-  git('commit', '--allow-empty', '-qm', 'initial');
+  const pointer = join(cwd, 'scripts/soak/train-base.json');
+  const commit = (name) => {
+    git('add', '-A');
+    git('commit', '-qm', name);
+    return git('rev-parse', 'HEAD');
+  };
+  const fallback = () => {
+    const result = inspect(undefined, 'HEAD', cwd);
+    assert.equal(result.base, null);
+    assert.equal(result.required, true);
+    assert.deepEqual(result.suites, SUITES);
+    assert.equal(result.smokeRequired, true);
+    const standalone = forRelease(result, 'rehype-katex-v1.0.0');
+    assert.equal(standalone.required, false);
+    assert.equal(standalone.smokeRequired, true);
+  };
+  writeFileSync(join(cwd, 'package.json'), '{"version":"1.0.0"}');
+  commit('initial');
   const base = git('rev-parse', 'HEAD');
-  assert.equal(inspect(undefined, 'HEAD', cwd).base, null);
-  git('tag', 'v1.0.0');
+  fallback();
+  git('tag', '-a', 'v1.0.0', '-m', 'published');
+  mkdirSync(join(cwd, 'scripts/soak'), { recursive: true });
+  writeFileSync(pointer, JSON.stringify({ tag: 'v1.0.0', commit: base }));
+  const pinned = commit('record publication');
+  const clean = inspect(undefined, pinned, cwd);
+  assert.equal(clean.base, base);
+  assert.equal(clean.required, false);
+  assert.equal(clean.smokeRequired, false);
   mkdirSync(join(cwd, 'corpus/documents'), { recursive: true });
   writeFileSync(join(cwd, 'corpus/documents/a.md'), 'input');
-  git('add', '-A');
-  git('commit', '-qm', 'input');
+  writeFileSync(join(cwd, 'package.json'), '{"version":"1.0.1"}');
+  const failed = commit('input');
   git('tag', 'v2-temp');
-  git('tag', 'v3.13.3');
+  git('tag', 'v1.0.1');
+  assert.equal(inspect(undefined, failed, cwd).base, base);
   git('tag', 'rehype-katex-v1.0.0');
   git('branch', 'v1.0.0');
   git('commit', '--allow-empty', '-qm', 'docs');
-  const result = inspect(undefined, 'HEAD', cwd);
+  writeFileSync(pointer, JSON.stringify({ tag: 'v1.0.1', commit: failed }));
+  fallback();
+  const recovery = (tag, commit) => inspect(undefined, 'HEAD', cwd, undefined, { tag, commit });
+  assert.equal(recovery('v1.0.10', failed).base, null);
+  assert.equal(recovery('v1.0.1', base).base, null);
+  const result = recovery('v1.0.1', failed);
   assert.equal(result.base, base);
   assert.equal(result.required, true);
+  assert.equal(inspect(failed, 'HEAD', cwd).required, false);
+  git('tag', 'v1.0.10', failed);
+  assert.equal(recovery('v1.0.1', failed).base, null);
+  git('tag', '-d', 'v1.0.1', 'v1.0.10');
+  assert.equal(inspect(undefined, 'HEAD', cwd).base, base);
+  git('tag', '-d', 'v1.0.0');
+  fallback();
+  git('tag', 'v1.0.0', failed);
+  fallback();
+  git('tag', '-f', 'v1.0.0', base);
+  git('tag', 'v9.9.9', base);
+  for (const value of [
+    'bad json',
+    { tag: 'v1.0.0', commit: base.slice(0, 8) },
+    { tag: 'v9.9.9', commit: base },
+    { tag: 'rehype-katex-v1.0.0', commit: failed },
+  ]) {
+    writeFileSync(pointer, typeof value === 'string' ? value : JSON.stringify(value));
+    commit('untrusted base');
+    fallback();
+    assert.equal(inspect(undefined, pinned, cwd).base, base);
+  }
+  const branch = git('branch', '--show-current');
+  git('switch', '-qc', 'other', base);
+  writeFileSync(join(cwd, 'package.json'), '{"version":"1.0.2"}');
+  const other = commit('other branch');
+  git('tag', 'v1.0.2');
+  git('switch', '-q', branch);
+  writeFileSync(pointer, JSON.stringify({ tag: 'v1.0.2', commit: other }));
+  commit('unrelated train');
+  fallback();
+  writeFileSync(pointer, JSON.stringify({ tag: 'v1.0.0', commit: base }));
+  commit('restore published base');
+  assert.equal(inspect(undefined, 'HEAD', cwd).base, base);
+  // A merge candidate can introduce an unrecorded train via its second parent.
+  git('merge', '--no-ff', '-s', 'ours', '-m', 'merge side branch', other);
+  fallback();
 });

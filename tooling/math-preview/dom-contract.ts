@@ -119,6 +119,24 @@ export function mathPreviewContract(create: (host: HTMLElement) => Adapter) {
       expect([...error.mock.calls, ...warn.mock.calls].flat().join(' ')).not.toMatch(/hydrat|mismatch/i);
     });
 
+    test('previews a fence moved before an open HTML table without losing the table', async () => {
+      const first = '<table><tr><td>A</td></tr>\n\n```math\n\\frac{a';
+      await render(first);
+      expect(host.querySelector('.katex-error, .katex')).toBeNull();
+      expect(host.textContent).toContain('\\frac{a');
+      await app.tick();
+      expect(visible()).toEqual(['a']);
+      const last = first + '}{b}';
+      const full = await settled(last);
+      expect(full).toHaveLength(1);
+      expect(full[0]).toContain('b');
+      expect(host.querySelector('.katex-mathml')).toBeNull();
+      expect(host.querySelector('td')?.textContent).toBe('A');
+      await render(last + '\n```');
+      expect(visible()).toEqual(full);
+      expect(host.querySelectorAll('.katex-mathml')).toHaveLength(1);
+    });
+
     test('protects raw currency pairs during first commit, waiting and failure', async () => {
       for (const source of ['$50 is $20 + $30', '满$100送$', '$120k+', '$(pwd).', '`$x_i`', '\\$2^n']) {
         for (let i = 1; i <= source.length; i++) {

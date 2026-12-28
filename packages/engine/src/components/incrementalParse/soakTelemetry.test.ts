@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { afterEach, expect, test, vi } from 'vitest';
 import { drive, newMeters, seamDocArb, shortSeamDocArb, soupDocArb } from '../../preprocessors/latexEntryFuzz';
-import { inputDigest, soakParams, soakTimeout } from './soakTelemetry';
+import { failCoverage, inputDigest, soakParams, soakTimeout } from './soakTelemetry';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -49,6 +49,14 @@ test('only an installed supervisor disables the Vitest timeout, including smoke 
   }
   vi.stubEnv('SOAK_SUPERVISED', undefined);
   expect(soakTimeout(42)).toBe(42);
+});
+
+test('coverage failures stop the test without inventing a failing sample', () => {
+  const message = 'markdown=4, minimum=5';
+  expect(() => failCoverage('negative', 42, message)).toThrow(message);
+  const { failure } = observe();
+  expect(() => failCoverage('negative', 42, message)).toThrow(message);
+  expect(failure.mock.calls).toEqual([[{ kind: 'coverage', group: 'negative', seed: 42, message }]]);
 });
 
 test('original failure and absolute sample index are delivered before any shrink', () => {

@@ -116,14 +116,55 @@ export function observe(h, entry, elapsed) {
 function wall(h, work) {
   return estimate(h, work.plan, work.task).expectedMs;
 }
-export function select(work, hosts, started) {
+export function select(work, hosts, started, occupied = (h) => h.active.length) {
   const ready = hosts.filter((h) => h.ready && h.admitted && !h.removing && h.slots > 0);
   const slots = ready.reduce((n, item) => n + item.slots, 0);
   for (const h of ready) h.backlog = work.length > slots;
-  const free = ready.filter((h) => h.active.length < h.slots);
+  const load = new Map(ready.map((h) => [h, occupied(h)]));
+  const free = ready.filter((h) => load.get(h) < h.slots);
   if (!free.length || !work.length) return;
 
   // Rank only slots that can start now. A busy host has no promised finish time.
+  // Once every leg has started, keep short session and state checks moving
+  // without displacing all the long work on a small host.
+  const early = (leg) => leg === 'state' || leg === 'core';
+  const waiting = new Map();
+  for (const { task } of work) waiting.set(task.leg, (waiting.get(task.leg) ?? 0) + 1);
+  // Compare completed work at each host's current concurrency. This is
+  // a hint for sampling unknown legs, never an estimate of their duration.
+  const slower = new Set();
+  for (const h of free) {
+    if (ready.length === 1) break;
+    for (const [key, times] of Object.entries(h.history.times)) {
+      if (!key.startsWith('release/') || !key.endsWith('/' + h.slots)) continue;
+      const prefix = key.slice(0, key.lastIndexOf('/') + 1);
+      if (
+        ready.some((peer) => {
+          const other = peer.history.times[prefix + peer.slots];
+          return peer !== h && other?.length && avg(other) < avg(times);
+        })
+      ) {
+        slower.add(h);
+        break;
+      }
+    }
+  }
+  // Prefer other work if a faster peer could process its whole waiting
+  // queue in the time this slot would take for one task. Compute the
+  // comparison once per peer, only for legs measured on both machines.
+  const queueMs = new Map();
+  const slowFinish = (host, item, expectedMs) =>
+    ready.some((peer) => {
+      if (peer === host || !supportsNode(peer.node, item.plan.suite)) return false;
+      const other = estimate(peer, item.plan, item.task);
+      if (!other.samples || other.expectedMs >= expectedMs) return false;
+      if (!queueMs.has(peer)) {
+        let total = 0;
+        for (const w of work) if (supportsNode(peer.node, w.plan.suite)) total += wall(peer, w);
+        queueMs.set(peer, total / peer.slots);
+      }
+      return expectedMs > queueMs.get(peer);
+    });
   const ordered = [];
   for (const item of work) {
     const eligible = free.filter((h) => supportsNode(h.node, item.plan.suite));
@@ -131,16 +172,26 @@ export function select(work, hosts, started) {
     const alternatives = item.avoidHostId ? eligible.filter((h) => h.hostId !== item.avoidHostId) : eligible;
     const choices = alternatives.length ? alternatives : eligible;
     const host = choices.reduce((a, b) =>
-      (wall(a, item) - wall(b, item) || a.active.length / a.slots - b.active.length / b.slots) <= 0 ? a : b
+      (wall(a, item) - wall(b, item) || load.get(a) / a.slots - load.get(b) / b.slots) <= 0 ? a : b
     );
-    const priority = !started.has(item.task.leg)
-      ? item.task.leg === 'math-preview'
-        ? 3
-        : 2
-      : item.avoidHostId
-        ? 1
-        : 0;
-    ordered.push({ host, item, priority, weight: wall(host, item) });
+    const { leg } = item.task;
+    let priority = !started.has(leg) ? (leg === 'math-preview' ? 4 : 3) : item.avoidHostId ? 2 : 0;
+    const { expectedMs, samples } = estimate(host, item.plan, item.task);
+    let weight = expectedMs;
+    if (!priority && item.plan.profile === 'release') {
+      if (early(leg) && host.active.filter((a) => early(a.task?.leg)).length < Math.round(host.slots / 3)) {
+        priority = 1;
+        weight = waiting.get(leg);
+      } else if (samples && slowFinish(host, item, expectedMs)) {
+        // Rank below even repeated cold samples. Still dispatch if alone.
+        priority = -host.slots;
+      } else if (!samples && ready.some((h) => h !== host && supportsNode(h.node, item.plan.suite))) {
+        // Prefer one initial sample on a slower host, otherwise a pair.
+        const repeats = host.active.filter((a) => a.task?.leg === leg).length;
+        priority = Math.min(0, (slower.has(host) ? 0 : 1) - repeats);
+      }
+    }
+    ordered.push({ host, item, priority, weight });
   }
   ordered.sort(
     (a, b) => b.priority - a.priority || b.weight - a.weight || a.item.task.taskId.localeCompare(b.item.task.taskId)

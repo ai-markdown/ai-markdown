@@ -26,9 +26,9 @@
  * regression fixture (that suite is the permanent record, this one hunts).
  */
 
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import fc from 'fast-check';
-import { soakParams, soakTimeout } from './soakTelemetry';
+import { failCoverage, soakParams, soakTimeout } from './soakTelemetry';
 
 import { computeFreezeBoundary, type FreezeScanCheckpoint } from './computeFreezeBoundary';
 import {
@@ -50,6 +50,21 @@ import {
 } from './spliceArbiterHarness';
 import { benignDocArb, hazardDocArb, scheduleSnapshots, COVERAGE_MARKERS, type FuzzDoc } from './fuzzGenerators';
 import { soakBeat } from './soakHeartbeat';
+
+// A real repair returns a new tree. Observe that call once: invoking the
+// transform again would change the history of the stream under test.
+let repairs = 0;
+vi.mock('./referenceRepair', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./referenceRepair')>();
+  return {
+    ...real,
+    repairReferenceValues(input: Parameters<typeof real.repairReferenceValues>[0]) {
+      const result = real.repairReferenceValues(input);
+      if (result !== null && result !== input.hast) repairs++;
+      return result;
+    },
+  };
+});
 
 // The default is what CI and `pnpm preflight` run; the soak overrides it.
 // 300 is kept for CI cost. At this size the coverage floor below can only
@@ -79,15 +94,21 @@ const crossChunkOptions = (frame: FramePair, config?: CatalogConfig) => ({
   ...adapterGrammar(config ?? CATALOG[0]),
 });
 
+function insufficient(group: string, message: string): never {
+  failCoverage(group, SEED, `fuzz ${group} coverage: ${message} (FUZZ_SEED=${SEED} FUZZ_RUNS=${RUNS})`);
+}
+
 /** Splices with math off, and repaired frames where the engine can repair
  *  them. Both paths are a small share of the stream, so the aggregate
  *  engagement floors say nothing about them. Measured per run: 1.5-2.4
  *  math-off splices, 0.003 to 0.03 repairs. */
-function assertRarePaths(totals: Totals): void {
-  expect(totals.mathOff.incrementalFrames, 'incremental frames with math off').toBeGreaterThan(0);
-  if (REFERENCE_MODE === 'optimistic') {
-    expect(totals.repairedFrames, 'reference repairs').toBeGreaterThanOrEqual(Math.floor(RUNS / 2500));
-  }
+function assertRarePaths(group: string, totals: Totals): void {
+  if (!totals.mathOff.incrementalFrames) insufficient(group, 'no incremental frames with math off');
+  const repairFloor = Math.floor(RUNS / 2500);
+  if (REFERENCE_MODE === 'optimistic' && totals.repairedFrames < repairFloor)
+    insufficient(group, `reference repairs=${totals.repairedFrames}, minimum=${repairFloor}`);
+  const floor = Math.max(1, Math.floor(RUNS / 200));
+  if (totals.taskReleased < floor) insufficient(group, `task boxes released=${totals.taskReleased}, minimum=${floor}`);
 }
 
 interface Totals {
@@ -112,13 +133,13 @@ const newTotals = (): Totals => ({
   incrementalFrames: 0,
   repairedFrames: 0,
   mathOff: { frames: 0, incrementalFrames: 0 },
-  markerHits: {},
+  markerHits: Object.fromEntries(Object.keys(COVERAGE_MARKERS).map((name) => [name, 0])),
   taskReleased: 0,
 });
 
 function meterMarkers(doc: string, totals: Totals): void {
   for (const [name, pattern] of Object.entries(COVERAGE_MARKERS)) {
-    if (pattern.test(doc)) totals.markerHits[name] = (totals.markerHits[name] ?? 0) + 1;
+    if (pattern.test(doc)) totals.markerHits[name]++;
   }
 }
 
@@ -177,13 +198,14 @@ function driveConfig(
     // P1 — per-frame splice ≡ full parse. The engagement floor is an
     // AGGREGATE here (asserted per family below): an individual generated
     // document may legitimately poison to boundary 0 on every frame.
+    const before = repairs;
     const stats = assertStreamEquivalence(tag, snapshots, config, {
       minIncrementalFrames: 0,
       fallbackOracleSample: FALLBACK_SAMPLE,
     });
     totals.frames += stats.frames;
     totals.incrementalFrames += stats.incrementalFrames;
-    if (totals.repairedFrames !== undefined) totals.repairedFrames += stats.repairedFrames;
+    if (totals.repairedFrames !== undefined) totals.repairedFrames += repairs - before;
 
     // P2 — resumed scan ≡ fresh scan, own lineage, boundary values only.
     //
@@ -246,12 +268,9 @@ describe(`splice fuzz arbiter (runs=${RUNS} seed=${SEED} fallbackOracleSample=${
     // the soak deliberately runs FRESH seeds, so it would teach everyone
     // to ignore a red leg. 0.2 keeps a collapse unmissable with real margin.
     emitTotals('benign', totals);
-    expect(totals.frames).toBeGreaterThan(0);
-    assertRarePaths(totals);
-    expect(totals.incrementalFrames / totals.frames).toBeGreaterThan(0.2);
-    // The task-list release must engage on the benign family too, where
-    // the provable shapes live; the same RUNS/200 floor as the markers.
-    expect(totals.taskReleased, 'task boxes released').toBeGreaterThanOrEqual(Math.max(1, Math.floor(RUNS / 200)));
+    assertRarePaths('benign', totals);
+    if (!totals.frames || !(totals.incrementalFrames / totals.frames > 0.2))
+      insufficient('benign', `incremental frames=${totals.incrementalFrames}/${totals.frames}, need >20%`);
   });
 
   test('hazard-dense family: equivalence + generator coverage meters', { timeout: TIMEOUT_MS }, () => {
@@ -266,24 +285,28 @@ describe(`splice fuzz arbiter (runs=${RUNS} seed=${SEED} fallbackOracleSample=${
     );
     beat.finish();
     emitTotals('hazard', totals);
-    assertRarePaths(totals);
+    assertRarePaths('hazard', totals);
     // Hazard docs legitimately splice less — only demand the path is alive.
-    expect(totals.incrementalFrames).toBeGreaterThan(0);
+    if (!totals.incrementalFrames) insufficient('hazard', 'no incremental frames');
     // Every adversarial construct family must occur. The floor is RUNS/200,
     // about a third of the thinnest family's mean rate (1.7%), so it catches
     // a family disappearing from the generator without failing on ordinary
     // seed variance. Measurement: coverageFloor.evidence.ts.
     const floor = Math.max(1, Math.floor(RUNS / 200));
-    for (const name of Object.keys(COVERAGE_MARKERS)) {
-      expect(totals.markerHits[name] ?? 0, `generator coverage: ${name}`).toBeGreaterThanOrEqual(floor);
-    }
-    // Engagement floor for the task-list release (see Totals.taskReleased).
-    expect(totals.taskReleased, 'task boxes released').toBeGreaterThanOrEqual(floor);
+    for (const [name, hits] of Object.entries(totals.markerHits))
+      if (hits < floor) insufficient('hazard', `${name}=${hits}, minimum=${floor}`);
   });
 
   test('cross-chunk family: phantom-suffix churn under fuzzed docs', { timeout: TIMEOUT_MS }, () => {
-    let incremental = 0;
-    const beat = soakBeat('cross-chunk', Math.max(20, Math.floor(RUNS / 4)));
+    const numRuns = Math.max(20, Math.floor(RUNS / 4));
+    const totals = {
+      frames: 0,
+      changes: 0,
+      incremental: 0,
+      baseline: { frames: 0, changes: 0, incremental: 0 },
+      defaults: { frames: 0, changes: 0, incremental: 0 },
+    };
+    const beat = soakBeat('cross-chunk', numRuns);
     fc.assert(
       fc.property(
         benignDocArb,
@@ -301,24 +324,34 @@ describe(`splice fuzz arbiter (runs=${RUNS} seed=${SEED} fallbackOracleSample=${
             footnotes: i < churnAt ? footPool.slice(0, 1) : footPool,
             links: i < churnAt ? [] : linkPool,
           }));
-          const stats = runCrossChunk('fuzz-cross-chunk', frames, (f) => crossChunkOptions(f));
-          incremental += stats.incrementalFrames;
-          // The PRODUCTION-reachable cell (review M-xchunk): the sole
-          // production caller runs the user's plugin selection and
-          // defListEnabled ALONGSIDE the phantom suffix, while this
-          // property drove the no-plugin, defList-off cell only. def-list
-          // is the load-bearing axis — its `: desc` claim reaches BACKWARD
-          // across a blank, which is exactly what an injected suffix
-          // appends past.
-          const withPlugins = runCrossChunk('fuzz-cross-chunk-defaults', frames, (f) =>
-            crossChunkOptions(f, DEFAULTS_ALL_ON)
-          );
-          incremental += withPlugins.incrementalFrames;
+          // Predict from the draw, independently of the actual frame builder.
+          // A denominator of one leaves the switch beyond the final frame.
+          totals.frames += snapshots.length;
+          if (snapshots.length > 1 && churnDenom > 1 && (footPool.length > 1 || linkPool.length > 0)) totals.changes++;
+          // Production also runs def-list alongside phantom definitions.
+          // Its `: desc` claim can reach backward across the suffix's blank.
+          for (const config of [undefined, DEFAULTS_ALL_ON]) {
+            const cell = config ? totals.defaults : totals.baseline;
+            const label = config ? 'fuzz-cross-chunk-defaults' : 'fuzz-cross-chunk';
+            const stats = runCrossChunk(label, frames, (f) => crossChunkOptions(f, config));
+            cell.frames += stats.results.length;
+            cell.changes += stats.changes;
+            cell.incremental += stats.incrementalFrames;
+            totals.incremental += stats.incrementalFrames;
+          }
         }
       ),
-      soakParams('cross-chunk', { ...FC_PARAMS, numRuns: Math.max(20, Math.floor(RUNS / 4)) }, () => ({ incremental }))
+      soakParams('cross-chunk', { ...FC_PARAMS, numRuns }, () => totals)
     );
     beat.finish();
-    expect(incremental).toBeGreaterThan(0);
+    if (!totals.incremental) insufficient('cross-chunk', 'no incremental frames');
+    for (const name of ['baseline', 'defaults'] as const) {
+      const cell = totals[name];
+      if (cell.frames !== totals.frames || cell.changes !== totals.changes)
+        insufficient(
+          'cross-chunk',
+          `${name} frames=${cell.frames}/${totals.frames}, changes=${cell.changes}/${totals.changes}`
+        );
+    }
   });
 });

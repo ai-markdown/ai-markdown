@@ -20,11 +20,19 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { taskEnvironment, TASK_FILES, legSuite } from './soak-contract.mjs';
 import { writeRecord } from './reporter.mjs';
-import { verifyAttempt, verifyResults, digest } from './evidence.mjs';
+import {
+  confirmedFailure,
+  verifyAttempt,
+  verifyIncident,
+  verifyReceipt,
+  verifyResults,
+  digest,
+  readSignals,
+  sidecars,
+} from './evidence.mjs';
 import { supervise, TASK_STALL_MS } from './supervisor.mjs';
-import { dispatch } from './worker-state.mjs';
+import { dispatch, DispatchConflict } from './worker-state.mjs';
 
-const sidecars = ['failure.json', 'reporter-failure.json', 'counterexample.json'];
 const passedFiles = ['events.jsonl', 'task.log', 'runtime.json', 'vitest.json'];
 export const originals = [...passedFiles, ...sidecars];
 // The controller acknowledges only a verified, committed success. Keep the
@@ -86,27 +94,27 @@ export function taskEnv(environment, context) {
   };
 }
 
-function failureFile(dir, identity) {
-  for (const path of sidecars) {
-    const f = join(dir, path);
-    if (!existsSync(f)) continue;
-    const record = JSON.parse(readFileSync(f, 'utf8'));
-    if (!isDeepStrictEqual(record.identity, identity)) throw Error('Mismatched failure receipt');
-    return { path, message: String(record.message ?? record.kind).slice(0, 2048) };
-  }
-}
-
 export async function perform(request, control) {
   const { plan, task, identity, dir, root, buildDigest, pnpm, stallMs = TASK_STALL_MS } = request;
+  const send = (event) => control.send({ event });
+  const invalid = (error) => {
+    send({ identity, kind: 'invalid', message: error.message });
+    return { status: 'invalid', error: error.message };
+  };
   if (
     identity.runId !== plan.runId ||
     identity.planDigest !== digest(plan) ||
     identity.taskId !== task.taskId ||
     !plan.tasks.some((t) => isDeepStrictEqual(t, task))
   )
-    throw Error('Request does not match fixed plan');
-  const ticket = dispatch(request);
-  const send = (event) => control.send({ event });
+    return invalid(Error('Request does not match fixed plan'));
+  let ticket;
+  try {
+    ticket = dispatch(request);
+  } catch (error) {
+    if (error instanceof DispatchConflict) return invalid(error);
+    throw error;
+  }
   const log = join(dir, 'task.log');
   const events = join(dir, 'events.jsonl');
   const index = join(dir, 'attempt.json');
@@ -126,30 +134,35 @@ export async function perform(request, control) {
   };
   try {
     if (ticket.mode === 'existing') {
-      const failure = failureFile(dir, identity);
-      let reported = false;
+      // The immutable index is published last. Never return an index that
+      // appeared AFTER scanning its failure signals, even if fetch later fails.
+      const sealed = existsSync(index);
+      const { failure, problem, events: history } = readSignals(dir, identity);
+      for (const item of history) send(item);
+      if (failure && !history.some((item) => item.kind === 'failed')) send({ identity, kind: 'failed', ...failure });
+      if (problem) return invalid(problem);
+      if (!sealed)
+        return { status: failure ? 'failed' : 'unresolved', awaitingSeal: true, error: 'No final receipt yet' };
       try {
-        if (existsSync(events)) {
-          for (const line of readFileSync(events, 'utf8').split('\n').slice(0, -1)) {
-            const item = JSON.parse(line);
-            if (!isDeepStrictEqual(item.identity, identity)) throw Error('Wrong event identity');
-            send(item);
-            if (item.kind === 'failed') reported = true;
-          }
+        const prior = JSON.parse(readFileSync(index, 'utf8'));
+        if (!isDeepStrictEqual(prior.identity, identity)) throw Error('Mismatched receipt identity');
+        if (prior.status === 'failed' && !failure) throw Error('Missing independent failure evidence');
+        try {
+          if (prior.status === 'passed') verifyAttempt(plan, task, identity, dir);
+          else if (['invalid', 'failed', 'unresolved'].includes(prior.status))
+            verifyIncident(identity, dir, prior.status);
+          else verifyReceipt(plan, task, identity, dir, prior.status);
+        } catch (error) {
+          // Only a bound seal can raise a measured failure. Alert the
+          // controller before transfer and let it verify the originals too.
+          if (!confirmedFailure(error)) throw error;
+          send({ identity, kind: 'failed', message: error.message });
         }
-      } finally {
-        // The failure sidecar is durable even if the event append failed
-        // or a journal was cut short. Never infer success from such a seal.
-        if (failure && !reported) send({ identity, kind: 'failed', ...failure });
+        ticket.finish();
+        return { status: prior.status, groupGone: prior.groupGone };
+      } catch (error) {
+        return invalid(error);
       }
-      if (!existsSync(index)) {
-        return { status: failure ? 'failed' : 'unresolved', error: 'No final receipt yet' };
-      }
-      const prior = JSON.parse(readFileSync(index, 'utf8'));
-      if (!isDeepStrictEqual(prior.identity, identity)) throw Error('Mismatched receipt identity');
-      if (prior.status === 'passed') await verifyAttempt(plan, task, identity, dir);
-      if (prior.groupGone) ticket.finish();
-      return { status: prior.status, groupGone: prior.groupGone };
     }
     mkdirSync(dir, { mode: 0o700, recursive: true });
     if (readdirSync(dir).length) throw Error('Attempt directory is not empty');
@@ -174,13 +187,16 @@ export async function perform(request, control) {
     const report = resolve(root, 'scripts/soak/reporter.mjs');
     let failure, problem;
     const check = () => {
-      if (failure || problem) return;
+      if (failure) return;
       try {
-        failure = failureFile(dir, identity);
+        const signals = readSignals(dir, identity, false);
+        failure = signals.failure;
         if (failure) record('failed', failure);
+        if (signals.problem && !problem) throw signals.problem;
       } catch (error) {
         problem = error;
         if (failure) send({ identity, kind: 'failed', ...failure });
+        invalid(error);
         control.abort();
       }
     };

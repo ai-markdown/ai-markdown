@@ -36,9 +36,15 @@
 
 import { expect } from 'vitest';
 import isEqual from 'lodash-es/isEqual';
+import type { Nodes as MdastNode } from 'mdast';
 
 import { parseStage, transformStage } from '../markdown';
-import { buildPhantomSuffix, createPhantomSuffixCloser, phantomSuffixCloser } from '../remarkInjectPhantomDefs';
+import {
+  buildPhantomSuffix,
+  createPhantomSuffixCloser,
+  phantomDefinitionsOf,
+  phantomSuffixCloser,
+} from '../remarkInjectPhantomDefs';
 import { advanceIncrementalParse, type AdvanceOptions, type IncrementalParseState } from './advanceIncrementalParse';
 import { adapterGrammar, buildAdvanceOptions, type CatalogConfig } from './testPluginCatalog';
 
@@ -110,23 +116,30 @@ export function fallbackOracleSampleFromEnv(): number {
   return n;
 }
 
-/** Locate the first differing top-level child for a debuggable message. */
-export function diffLocation(actual: { children: unknown[] }, expected: { children: unknown[] }): string {
-  const max = Math.max(actual.children.length, expected.children.length);
-  for (let i = 0; i < max; i++) {
-    if (!isEqual(actual.children[i], expected.children[i])) {
-      return `first differing top-level child index=${i} actual=${JSON.stringify(actual.children[i])?.slice(0, 300)} expected=${JSON.stringify(expected.children[i])?.slice(0, 300)}`;
+function showDifference(value: unknown): string {
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length <= 300 ? text : `${text.slice(0, 300)}… (length=${text.length} hash=${snapshotHash(text)})`;
+}
+
+/** On failure only, find the first differing field before shortening its
+ * value. Replay must distinguish different defects at the same frame, even
+ * if they occur beyond the first 300 characters of a serialized node. */
+export function diffLocation(actual: unknown, expected: unknown, path = 'root'): string {
+  if (actual && expected && typeof actual === 'object' && typeof expected === 'object') {
+    const a = actual as Record<string, unknown>;
+    const b = expected as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (Object.hasOwn(a, key) === Object.hasOwn(b, key) && isEqual(a[key], b[key])) continue;
+      const child = Array.isArray(a) ? `${path}[${key}]` : `${path}.${key}`;
+      return diffLocation(a[key], b[key], child);
     }
   }
-  return 'roots differ outside children (position/data)';
+  return `${path} actual=${showDifference(actual)} expected=${showDifference(expected)}`;
 }
 
 export interface StreamStats {
   frames: number;
   incrementalFrames: number;
-  /** Incremental frames that also re-rendered frozen blocks whose link
-   *  definition values changed (referenceRepair.ts) — optimistic mode only. */
-  repairedFrames: number;
 }
 
 export interface StreamOptions {
@@ -149,6 +162,9 @@ export interface StreamOptions {
    * module header. Only the soak legs set this.
    */
   fallbackOracleSample?: number;
+  /** Set before advancing, including frames that throw. Only an actual
+   *  comparison can witness a passing census replay. */
+  progress?: { frame: number; onPass?: () => void };
 }
 
 /**
@@ -228,30 +244,15 @@ function runStream(
   streamOptions?: StreamOptions
 ): StreamStats {
   const fallbackSample = streamOptions?.fallbackOracleSample ?? 1;
+  const progress = streamOptions?.progress;
   let state: IncrementalParseState | null = null;
   let incrementalFrames = 0;
-  let repairedFrames = 0;
-  // A splice transforms its tail once; a second transform on the same
-  // incremental frame looks for references to repair. Finding none it returns
-  // the tree it was given, the same on every call; a repair builds a new one.
-  let transforms = 0;
-  let repaired = false;
-  const measured: AdvanceOptions = {
-    ...options,
-    measure: (stage, fn) => {
-      const value = fn();
-      if (stage === 'transform' && ++transforms === 2) repaired = value !== null && value !== fn();
-      return value;
-    },
-  };
 
   snapshots.forEach((snapshot, frame) => {
-    transforms = 0;
-    repaired = false;
-    const result = advanceIncrementalParse(state, snapshot, measured);
+    if (progress) progress.frame = frame;
+    const result = advanceIncrementalParse(state, snapshot, options);
     state = result.nextState;
     if (result.usedIncremental) incrementalFrames += 1;
-    if (result.usedIncremental && repaired) repairedFrames += 1;
 
     // The engine has already run for this frame; only the comparison is
     // sampled, and only on fallback frames.
@@ -263,11 +264,12 @@ function runStream(
     const where = () =>
       `${typeof name === 'function' ? name() : name} [${label}] frame=${frame} len=${snapshot.length} boundary=${result.boundary} incremental=${result.usedIncremental}`;
     if (!isEqual(result.hast, expected.hast)) {
-      expect.fail(`${where()} — hast mismatch: ${diffLocation(result.hast, expected.hast as never)}`);
+      expect.fail(`${where()} — hast mismatch: ${diffLocation(result.hast, expected.hast)}`);
     }
     if (!isEqual(result.mdast, expected.mdast)) {
-      expect.fail(`${where()} — mdast mismatch: ${diffLocation(result.mdast, expected.mdast as never)}`);
+      expect.fail(`${where()} — mdast mismatch: ${diffLocation(result.mdast, expected.mdast)}`);
     }
+    progress?.onPass?.();
   });
 
   const floor = streamOptions?.minIncrementalFrames ?? 1;
@@ -278,7 +280,7 @@ function runStream(
         `If zero engagement IS the assertion here, pass { minIncrementalFrames: 0 }.`
     );
   }
-  return { frames: snapshots.length, incrementalFrames, repairedFrames };
+  return { frames: snapshots.length, incrementalFrames };
 }
 
 /** One cross-chunk frame: chunk content plus the registry's missing labels
@@ -287,6 +289,13 @@ export interface FramePair {
   content: string;
   footnotes: string[];
   links: string[];
+}
+
+// A generated closer extends source spans. Only omit positions on actual
+// mdast nodes, preserving metadata (including data.position) verbatim.
+function withoutPositions(node: MdastNode): unknown {
+  const { position: _position, ...rest } = node;
+  return 'children' in rest ? { ...rest, children: rest.children.map(withoutPositions) } : rest;
 }
 
 /**
@@ -298,10 +307,12 @@ export function runCrossChunk(
   name: string,
   frames: FramePair[],
   optionsFor: (f: FramePair) => AdvanceOptions
-): { incrementalFrames: number; results: boolean[] } {
+): { incrementalFrames: number; results: boolean[]; changes: number } {
   let state: IncrementalParseState | null = null;
   let incrementalFrames = 0;
   const results: boolean[] = [];
+  let previousDefs: string | undefined;
+  let changes = 0;
   let streamCloser: ReturnType<typeof createPhantomSuffixCloser> | null = null;
   frames.forEach((frame, i) => {
     const frameOptions = optionsFor(frame);
@@ -343,8 +354,7 @@ export function runCrossChunk(
         rehypePlugins: [],
         remarkRehypeOptions: {},
       }).mdast;
-      const strip = (t: unknown) => JSON.stringify(t, (k, v) => (k === 'position' ? undefined : v));
-      if (strip(bare) !== strip(closed)) {
+      if (!isEqual(withoutPositions(bare), withoutPositions(closed))) {
         expect.fail(
           `${name} frame=${i} closer ${JSON.stringify(closer)} is not output-neutral for ${JSON.stringify(frame.content)}`
         );
@@ -353,6 +363,11 @@ export function runCrossChunk(
     const options = { ...frameOptions, phantomSuffix: suffix };
     const result = advanceIncrementalParse(state, frame.content, options);
     state = result.nextState;
+    // Count definitions actually consumed by the engine. An open fence can
+    // change the closer without any registry update.
+    const consumed = phantomDefinitionsOf(state.phantomSuffix);
+    if (previousDefs !== undefined && previousDefs !== consumed) changes++;
+    previousDefs = consumed;
     if (result.usedIncremental) incrementalFrames += 1;
     results.push(result.usedIncremental);
 
@@ -365,11 +380,11 @@ export function runCrossChunk(
     const fullHast = transformStage(full);
     const label = `${name} frame=${i} len=${frame.content.length} incremental=${result.usedIncremental}`;
     if (!isEqual(result.hast, fullHast)) {
-      expect.fail(`${label} — hast mismatch: ${diffLocation(result.hast, fullHast as never)}`);
+      expect.fail(`${label} — hast mismatch: ${diffLocation(result.hast, fullHast)}`);
     }
     if (!isEqual(result.mdast, full.mdast)) {
-      expect.fail(`${label} — mdast mismatch: ${diffLocation(result.mdast, full.mdast as never)}`);
+      expect.fail(`${label} — mdast mismatch: ${diffLocation(result.mdast, full.mdast)}`);
     }
   });
-  return { incrementalFrames, results };
+  return { incrementalFrames, results, changes };
 }

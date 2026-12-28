@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 
-import { assessEligibility, assessProof, repairScope } from './eligibility.mjs';
+import { assessEligibility, assessProof, currentBatches, repairScope } from './eligibility.mjs';
+import { newBatch } from './controller.mjs';
 import { requirements } from './evidence.mjs';
 import { makePlan } from './planning.mjs';
 import { SUITES, TASK_FILES } from './soak-contract.mjs';
@@ -36,13 +37,16 @@ function fixture(t) {
   const source = (suite) => 'packages/' + suite + '/src/component.ts';
   const base = change('README.md', 'fixture');
   const required = requirements(root, 'a'.repeat(64));
-  const plan = (suite, commit) =>
-    makePlan(
-      { batchId: 'test', base, repository: { commit, tree: git('rev-parse', commit + '^{tree}'), dirty: false } },
-      suite,
-      'release',
-      required
-    );
+  const declarations = [];
+  const release = (commit, suites, previous = base) => {
+    const repository = { commit, tree: git('rev-parse', commit + '^{tree}'), dirty: false };
+    const batch = newBatch(repository, previous, suites);
+    const plans = suites.map((suite) => makePlan(batch, suite, 'release', required));
+    batch.runs = plans.map(({ runId, suite }) => ({ runId, suite }));
+    declarations.unshift(batch);
+    return { batch, plans };
+  };
+  const plan = (suite, commit) => release(commit, [suite]).plans[0];
   const issue = { kind: 'failed', failureId: 'first', runId: 'original', suite: 'react', commit: base };
   const repair = (commit, suites) => ({
     failureId: issue.failureId,
@@ -52,9 +56,12 @@ function fixture(t) {
     reasons: Object.fromEntries(suites.map((s) => [s, 'affected by fix'])),
     suites,
   });
-  const assess = (overrides) =>
-    assessEligibility({ candidate: base, required: [], plans: [], issues: [issue], repairs: [], cwd, ...overrides });
-  return { cwd, base, issue, plan, change, source, repair, assess };
+  const assess = (overrides) => {
+    const input = { base, candidate: base, required: [], plans: [], issues: [issue], repairs: [], ...overrides };
+    const batches = input.batches ?? declarations.filter((b) => input.plans.some((p) => p.batchId === b.batchId));
+    return assessEligibility({ ...input, current: currentBatches(batches, input.base, input.candidate, cwd) });
+  };
+  return { cwd, git, base, issue, plan, release, change, source, repair, assess };
 }
 
 for (const [changed, suites] of [
@@ -273,6 +280,102 @@ test('one complete proof per suite with a matching tree, independent of completi
   assert.equal(check([original, mismatched]).eligible, false);
   const half = { ...fresh, tasks: fresh.tasks.slice(0, 7) };
   assert.deepEqual(check([original, half, { ...half, tasks: fresh.tasks.slice(7) }]).missing, ['react']);
+});
+
+test('a new declaration replaces only its suites, even before the first dispatch or after loss of proof', (t) => {
+  const f = fixture(t);
+  const candidate = f.change('README.md', 'candidate');
+  const required = ['engine', 'react'];
+  const old = f.release(candidate, required);
+  const next = f.release(candidate, ['react']);
+  const [react] = next.plans;
+  const check = (...plans) =>
+    f.assess({
+      base: f.base,
+      candidate,
+      required,
+      issues: [],
+      batches: [next.batch, old.batch],
+      plans: [...old.plans, ...plans],
+    });
+  for (const result of [
+    check(),
+    check({ ...react, tasks: react.tasks.slice(0, 7) }),
+    check({ ...react, repository: { ...react.repository, tree: '0'.repeat(40) } }),
+    check({ ...react, base: null }),
+  ]) {
+    assert.deepEqual(result.selected, { engine: old.plans[0].runId });
+    assert.deepEqual(result.missing, ['react']);
+  }
+  assert.deepEqual(check(react).selected, { engine: old.plans[0].runId, react: react.runId });
+});
+
+test('an intervening candidate can retire a proof even when the final tree matches', (t) => {
+  const f = fixture(t);
+  const path = f.source('react');
+  const original = f.change(path, 'export const value=1;');
+  const old = f.release(original, ['react']);
+  const changed = f.change(path, 'export const value=2;');
+  const candidate = f.change(path, 'export const value=1;');
+  f.git('checkout', '-q', '--detach', original);
+  const fork = f.change('README.md', 'separate branch');
+  const check = (...intervening) =>
+    f.assess({
+      base: f.base,
+      candidate,
+      required: ['react'],
+      issues: [],
+      batches: [...intervening, old.batch],
+      plans: old.plans,
+    });
+  assert.equal(check().eligible, true);
+  for (const commit of [changed, fork]) {
+    const intervening = f.release(commit, ['vue']).batch;
+    assert.deepEqual(check(intervening).missing, ['react']);
+    // Neither a later revert nor checking out the exact earlier revision
+    // should send run or resume back to a declaration that cannot be used.
+    for (const head of [candidate, original]) {
+      const active = currentBatches([intervening, old.batch], f.base, head, f.cwd);
+      assert.equal(active.release.has('react'), false);
+    }
+  }
+});
+
+test('release and smoke selection never skips a newer cycle or falls back to older smoke', (t) => {
+  const { base: first, cwd, change } = fixture(t);
+  const candidate = change('README.md', 'candidate');
+  const next = change('README.md', 'next');
+  const release = newBatch({ commit: candidate }, first, ['core']);
+  const smoke = newBatch({ commit: candidate }, first, SUITES, 'smoke');
+  const later = newBatch({ commit: next }, first, SUITES, 'smoke');
+  const previous = [smoke, release];
+  const current = currentBatches(previous, first, candidate, cwd);
+  assert.equal(current.release.get('core'), release);
+  assert.equal(current.smoke, smoke);
+  assert.equal(currentBatches([later, ...previous], first, candidate, cwd).smoke, undefined);
+  const second = newBatch({ commit: next }, candidate, ['vue']);
+  for (const base of [first, candidate]) {
+    const selected = currentBatches([second, ...previous], base, candidate, cwd);
+    assert.equal(selected.release.has('core'), false);
+    assert.equal(selected.smoke, undefined);
+  }
+});
+
+test('without a trusted base only a fresh campaign on the exact candidate supplies release proofs', (t) => {
+  const f = fixture(t);
+  const candidate = f.change('README.md', 'next candidate');
+  const check = ({ batch, plans }) =>
+    f.assess({
+      base: null,
+      candidate,
+      required: SUITES,
+      issues: [],
+      batches: [batch],
+      plans,
+    });
+  assert.deepEqual(check(f.release(f.base, SUITES, null)).missing, SUITES);
+  assert.deepEqual(check(f.release(candidate, SUITES, f.base)).missing, SUITES);
+  assert.equal(check(f.release(candidate, SUITES, null)).eligible, true);
 });
 
 test('lost execution requires review, exact replay and a new complete plan', (t) => {

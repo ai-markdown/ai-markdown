@@ -2,12 +2,59 @@ import { describe, expect, test, vi } from 'vitest';
 import { renderMathPreview } from '../components/renderMathPreview';
 import { preprocessAIMDFrame } from './index';
 import { createIncrementalLatexPreprocessor, preprocessLaTeX } from './latex';
-import { probe, renderer, observe } from './mathPreviewProbe';
+import { probe, renderer, observe, sameFormula, sameFrame, sameMarkup } from './mathPreviewProbe';
 
 const frame = (raw: string) => preprocessAIMDFrame(raw, { streaming: true });
 const render = renderer();
 const progress = (raw: string) => probe(frame(raw).tail);
 const attempt = (tex: string) => observe(renderMathPreview(tex, true));
+
+describe('math preview comparisons', () => {
+  test('frame key order is immaterial, including inside the tail', () => {
+    const { text, tail } = frame('See $x_i');
+    if (!tail) throw new Error('missing preview');
+    const { tex, ...rest } = tail;
+    const original = { text, tail };
+    expect(sameFrame(original, { tail: { ...rest, tex }, text })).toBe(true);
+    expect(sameFrame(original, { text, tail: { ...rest, tex: 'x^i' } })).toBe(false);
+    expect(sameFrame(original, { text: text + ' ', tail })).toBe(false);
+  });
+
+  test('equal glyphs do not hide a change from subscript to superscript', () => {
+    const open = progress('$x_i');
+    const wrong = render(frame('$x^i$').text);
+    expect(open.text).toBe('xi');
+    expect(wrong.text).toBe(open.text);
+    expect(sameFormula(open, render(frame('$x_i$').text))).toBe(true);
+    expect(sameFormula(open, wrong)).toBe(false);
+  });
+
+  test.each([
+    ['x_{\\frac{a}{2}}+p+2', 'x^{\\frac{a}{2}}+p+2'],
+    ['x_i+y^j', 'x^i+y_j'],
+  ])('preserves script placement in %s even when the class sets match', (tex, changed) => {
+    const closed = render(frame('$' + tex + '$').text);
+    const wrong = progress('$' + changed);
+    expect(wrong.text).toBe(closed.text);
+    expect(wrong.classes).toEqual(closed.classes);
+    expect(sameFormula(progress('$' + tex), closed)).toBe(true);
+    expect(sameFormula(wrong, closed)).toBe(false);
+  });
+
+  test.each([
+    ['[see](/f_1)', '[see](/incorrect)'],
+    ['_or_', 'or'],
+  ])('checks the markup in %s even when the visible words match', (seam, changed) => {
+    const line = (s: string) => render(frame('In _binary_, $2 + k $ ' + s + ' $t=rn$.').text);
+    const reference = render('In _binary_, A ' + seam + ' B.');
+    const correct = line(seam);
+    const wrong = line(changed);
+    expect(correct.count).toBe(2);
+    expect(wrong.prose).toBe(correct.prose);
+    expect(sameMarkup(correct, reference)).toBe(true);
+    expect(sameMarkup(wrong, reference)).toBe(false);
+  });
+});
 
 test('disabled math bypasses only the built-in stage', () => {
   const visit = vi.fn((s: string) => s + '!');

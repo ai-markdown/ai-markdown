@@ -24,13 +24,13 @@ import {
   verifyPlan,
   verifyRequirements,
 } from './evidence.mjs';
-import { makePlan } from './planning.mjs';
+import { exportPlan, makePlan } from './planning.mjs';
 import SoakReporter, { aggregateWarnings, failureRecorder, readEnvironment } from './reporter.mjs';
 import { taskEnvironment, expectedTests, TASK_FILES } from './soak-contract.mjs';
 import { indexFile, taskEnv } from './worker-attempt.mjs';
 import { claimHost, dispatch } from './worker-state.mjs';
-import { attemptDirectory, Ledger } from './ledger.mjs';
-import { Controller, newBatch } from './controller.mjs';
+import { attemptDirectory, Ledger, runDirectory } from './ledger.mjs';
+import { Controller, newBatch, recoverDispatches } from './controller.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const encode = (value) => JSON.stringify(value) + '\n';
@@ -101,7 +101,7 @@ function fixture(t, suite = 'react') {
       runId: plan.runId,
       planDigest: digest(plan),
       taskId: task.taskId,
-      attemptId: 'a-' + serial++,
+      attemptId: owner?.attemptId ?? 'a-' + serial++,
       hostId: owner?.hostId ?? 'worker',
       hostEpoch: owner?.hostEpoch ?? 1,
     };
@@ -196,6 +196,254 @@ function fixture(t, suite = 'react') {
     return { dir, identity, status };
   }
   return { top, plan, task, attempt, environment };
+}
+
+function registerPlan(ledger, plan, attempts = []) {
+  const batch = newBatch(plan.repository, null, [plan.suite], plan.profile);
+  batch.batchId = plan.batchId;
+  const run = {
+    runId: plan.runId,
+    planDigest: digest(plan),
+    suite: plan.suite,
+    status: 'pending',
+    verified: 0,
+    total: plan.tasks.length,
+    attempts,
+  };
+  batch.runs.push(run);
+  ledger.create(batch);
+  ledger.addPlan(plan, []);
+  exportPlan(ledger, plan);
+  return { batch, run, plans: new Map([[plan.runId, plan]]) };
+}
+
+function stageDispatch(stateDir, plan, original) {
+  const { identity } = original;
+  const dir = attemptDirectory(stateDir, identity);
+  mkdirSync(dirname(dir), { recursive: true });
+  renameSync(original.dir, dir);
+  dispatch({ stateDir, plan, identity, dir, action: 'start' }).close();
+  return { identity, dir };
+}
+
+for (const scenario of ['passed', 'neverStarted', 'cancelled', 'replaced']) {
+  test('online lookup retains the exact authorized receipt when ' + scenario, async (t) => {
+    const { top, plan, task, attempt } = fixture(t);
+    const ledger = new Ledger(top, true);
+    try {
+      const { batch, run, plans } = registerPlan(ledger, plan);
+      const released = [];
+      const host = {
+        alias: 'remote',
+        hostId: 'worker',
+        hostEpoch: 1,
+        node: 'v24.22.3',
+        ready: true,
+        admitted: true,
+        slots: 1,
+        completed: 0,
+        completions: [],
+        active: [],
+        history: { times: {} },
+        release: () => released.push(ledger.batch(batch.batchId).runs[0].status),
+      };
+      const status = scenario === 'neverStarted' ? 'neverStarted' : 'passed';
+      const c = new Controller(ledger, batch, plans, {
+        executeTask: () => ({ status: 'unresolved', lookup: 'lost' }),
+        reconcileTask({ identity, dir }) {
+          const source = attempt(status, undefined, identity);
+          mkdirSync(dirname(dir), { recursive: true });
+          renameSync(source.dir, dir);
+          if (scenario === 'cancelled') c.change({ command: 'cancel', runId: run.runId });
+          if (scenario === 'replaced') c.hosts.set(host.alias, { ...host });
+          return JSON.parse(readFileSync(join(dir, 'attempt.json'), 'utf8'));
+        },
+      });
+      c.hosts = new Map([[host.alias, host]]);
+      await c.start(host, plan, task);
+      assert.ifError(c.fatal);
+      assert.equal(run.attempts.length, 1);
+      assert.equal(run.attempts[0].status, status);
+      await c.reconcile(host);
+      assert.equal(run.status, scenario === 'cancelled' || status === 'neverStarted' ? 'pending' : 'passed');
+      assert.equal(c.occupied(host), 0);
+      assert.equal(host.admitted, true);
+      assert.deepEqual(batch.issues, []);
+      assert.deepEqual(host.completions, []);
+      assert.deepEqual(released, scenario === 'passed' ? ['passed'] : []);
+    } finally {
+      ledger.close();
+    }
+  });
+}
+
+for (const status of ['passed', 'failed']) {
+  test('a superseded plan still reconciles a late ' + status + ' receipt without archiving', async (t) => {
+    const { top, plan, attempt } = fixture(t);
+    const ledger = new Ledger(top, true);
+    const owner = claimHost(top, plan.batchId);
+    try {
+      owner.refresh(Date.now() + 60000, true);
+      const original = attempt(
+        status,
+        ({ events }) => {
+          if (status === 'failed') Object.assign(events[2], { kind: 'failed', message: 'late mismatch' });
+        },
+        owner
+      );
+      const { identity } = stageDispatch(top, plan, original);
+      const prior = { identity, status: 'unresolved', timing: { expectedMs: 10 }, startedAt: Date.now() };
+      const { batch, run, plans } = registerPlan(ledger, plan, [prior]);
+      recoverDispatches(batch);
+      run.superseded = true;
+      ledger.save(batch);
+      const c = new Controller(ledger, ledger.batch(batch.batchId), plans);
+      await c.reconcile({ ...owner, stateDir: top, root, alias: 'local', active: [] });
+      assert.ifError(c.fatal);
+      const saved = ledger.batch(batch.batchId);
+      const [retired] = saved.runs;
+      assert.equal(retired.attempts.length, 1);
+      assert.deepEqual(retired.attempts[0].identity, identity);
+      assert.equal(retired.attempts[0].status, status);
+      assert.equal(retired.attempts[0].groupGone, true);
+      assert.equal(retired.superseded, true);
+      assert.equal(retired.status, status === 'passed' ? 'pending' : 'failed');
+      assert.equal(retired.evidenceDigest, undefined);
+      assert.equal(existsSync(join(runDirectory(top, plan.runId), 'evidence.json')), false);
+      assert.equal(saved.stopped, status === 'failed');
+      assert.deepEqual(
+        saved.issues.map((i) => [i.kind, i.message]),
+        status === 'failed' ? [['failed', 'late mismatch']] : []
+      );
+    } finally {
+      owner.close();
+      ledger.close();
+    }
+  });
+}
+
+for (const [scenario, status] of [
+  ['durable commit', 'passed'],
+  ['extra journal row', 'passed'],
+  ['extra journal row', 'interrupted'],
+  ['wrong dispatch epoch', 'interrupted'],
+  ['unknown outcome', 'interrupted'],
+  ['corrupt hash', 'interrupted'],
+  ['bare failure', 'interrupted'],
+  ['foreign failure', 'interrupted'],
+  ['damaged sibling', 'interrupted'],
+  ['no final newline', 'interrupted'],
+]) {
+  test('reconciliation of ' + status + ' with ' + scenario, async (t) => {
+    const { top, plan, task, attempt } = fixture(t);
+    const ledger = new Ledger(top, true);
+    let owner = claimHost(top, plan.batchId);
+    try {
+      owner.refresh(Date.now() + 60000, true);
+      const { identity, dir } = stageDispatch(top, plan, attempt(status, undefined, owner));
+      owner.close();
+      owner = claimHost(top, plan.batchId);
+      const ready = () => owner.refresh(Date.now() + 60000, true);
+      assert.equal(ready(), false);
+      const seal = join(dir, 'attempt.json');
+      const receipt = JSON.parse(readFileSync(seal, 'utf8'));
+      if (scenario === 'unknown outcome') receipt.status = 'unknown';
+      if (scenario === 'corrupt hash') receipt.files[0].sha256 = '0'.repeat(64);
+      if (scenario === 'bare failure') receipt.status = 'failed';
+      writeFileSync(seal, encode(receipt));
+      if (scenario === 'foreign failure')
+        writeFileSync(
+          join(dir, 'failure.json'),
+          encode({ identity: { ...identity, hostEpoch: owner.hostEpoch }, message: 'foreign' })
+        );
+      if (scenario === 'damaged sibling') {
+        writeFileSync(join(dir, 'failure.json'), '{');
+        writeFileSync(join(dir, 'reporter-failure.json'), encode({ identity, message: 'confirmed' }));
+      }
+      if (scenario === 'no final newline') {
+        rmSync(seal);
+        writeFileSync(
+          join(dir, 'events.jsonl'),
+          JSON.stringify({ identity, kind: 'failed', seq: 1, message: 'confirmed' })
+        );
+      }
+      if (scenario === 'extra journal row') ledger.record({ identity, seq: receipt.lastSeq + 2, kind: 'started' });
+      const prior = {
+        identity: scenario === 'wrong dispatch epoch' ? { ...identity, hostEpoch: owner.hostEpoch } : identity,
+        status: 'unresolved',
+        timing: { expectedMs: 10 },
+        startedAt: Date.now(),
+      };
+      const { batch, plans } = registerPlan(ledger, plan, [prior]);
+      const current = () => ledger.batch(batch.batchId);
+      let aborted = false;
+      let released = 0;
+      const host = {
+        ...owner,
+        root,
+        stateDir: top,
+        alias: 'local',
+        active: [],
+        release: () => {
+          const reader = new Ledger(top);
+          try {
+            assert.equal(reader.batch(batch.batchId).runs[0].status, 'passed');
+            assert.equal(verifyAttempt(plan, task, identity, dir).receipt.status, 'passed');
+            released++;
+          } finally {
+            reader.close();
+          }
+        },
+      };
+      const c = new Controller(ledger, batch, plans);
+      c.inflight.set('other', {
+        stop: {
+          abort: () => {
+            aborted = true;
+          },
+        },
+      });
+      if (scenario === 'durable commit') {
+        ledger.db.exec(
+          "CREATE TRIGGER disk_full BEFORE UPDATE ON batches WHEN json_extract(NEW.state, '$.runs[0].status')='passed' BEGIN SELECT RAISE(ABORT,'disk full'); END;"
+        );
+        await c.reconcile(host);
+        assert.match(c.fatal.message, /disk full/);
+        assert.equal(released, 0);
+        const saved = current();
+        assert.equal(saved.runs[0].attempts[0].status, 'unresolved');
+        ledger.db.exec('DROP TRIGGER disk_full');
+        recoverDispatches(saved, top);
+        const restart = new Controller(ledger, saved, plans);
+        await restart.reconcile(host);
+        await restart.reconcile(host);
+        assert.ifError(restart.fatal);
+        assert.equal(released, 1);
+        assert.equal(ready(), true);
+        return;
+      }
+      await c.reconcile(host);
+      assert.ifError(c.fatal);
+      const saved = current();
+      const failed = ['damaged sibling', 'no final newline'].includes(scenario);
+      assert.equal(saved.stopped, true);
+      assert.equal(aborted, true);
+      assert.equal(released, 0);
+      assert.equal(saved.runs[0].verified, 0);
+      assert.equal(saved.runs[0].attempts[0].groupGone, false);
+      assert.ok(saved.issues.some((item) => item.kind === 'unresolved'));
+      assert.equal(
+        saved.issues.some((item) => item.kind === 'failed'),
+        failed
+      );
+      if (failed) assert.equal(saved.issues.find((item) => item.kind === 'failed').message, 'confirmed');
+      if (scenario !== 'no final newline') assert.ok(saved.issues.some((item) => item.kind === 'invalid'));
+      assert.equal(ready(), scenario === 'extra journal row');
+    } finally {
+      owner.close();
+      ledger.close();
+    }
+  });
 }
 
 for (const kind of ['coverage', 'report'])

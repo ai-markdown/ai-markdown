@@ -657,8 +657,18 @@ function withoutEmptyData(value: unknown): unknown {
   );
 }
 
+// A different insertion order of HAST properties does not change a node.
+// Preserve attribute values, including the order of classes and other arrays.
+const attributes = (properties: Element['properties']) =>
+  Object.fromEntries(
+    Object.keys(properties)
+      .sort()
+      .map((key) => [key, properties[key]])
+  );
 const unplaced = (node: RootContent): string =>
-  JSON.stringify(node, (key, value: unknown) => (key === 'position' ? undefined : value));
+  JSON.stringify(node, (key, value: unknown) =>
+    key === 'position' ? undefined : key === 'properties' ? attributes(value as Element['properties']) : value
+  );
 const isFormula = (node: Element): boolean =>
   Array.isArray(node.properties.className) && /^katex(?:-display|-error)?$/.test(String(node.properties.className[0]));
 
@@ -707,14 +717,20 @@ function untidy(tree: HastRoot, fallback?: { formula: Element; literal: string }
     // A task keeps the name it has without the preview.
     const { ariaLabel, ...properties } = node.properties;
     const shown = node.tagName === 'input' ? properties : { ...properties, ariaLabel };
-    return `<${node.tagName} ${JSON.stringify(shown)}>${inside}</${node.tagName}>`;
+    return `<${node.tagName} ${JSON.stringify(attributes(shown))}>${inside}</${node.tagName}>`;
   };
   return print(tree, false);
 }
 
 /** What the page may show for the formula still open at its end: its source
  * text. Html left open can move the formula, which may then stay as it is. */
-function withLiteral({ mdast, hast }: PipelineTrees, text: string, tail: MathPreviewTail): string[] {
+function withLiteral(
+  { mdast, hast }: PipelineTrees,
+  text: string,
+  tail: MathPreviewTail,
+  display: HastRoot,
+  marked?: HastRoot
+): string[] {
   let literal: string | undefined;
   const open: string[] = [];
   const visit = (node: MdastNodes) => {
@@ -733,16 +749,35 @@ function withLiteral({ mdast, hast }: PipelineTrees, text: string, tail: MathPre
   if (tail.marker) visit(mdast);
   // Substitute before printing. A literal inherits the enclosing pre's
   // whitespace rules even when raw HTML moved the formula into that block.
-  function lastFormula(node: HastRoot | Element): Element | undefined {
+  function lastFormula(
+    node: HastRoot | Element,
+    shown?: HastRoot | Element,
+    projected?: HastRoot | Element
+  ): Element | undefined {
     for (let i = node.children.length - 1; i >= 0; --i) {
       const child = node.children[i];
       if (child.type !== 'element' || isFooter(child)) continue;
-      const found = isFormula(child) ? child : lastFormula(child);
+      const actual = shown?.children[i];
+      const witness = projected?.children[i];
+      if (isFormula(child)) {
+        // If HTML swallowed the fence, an earlier formula is still on
+        // the page. Only substitute where a fresh render shows the marker.
+        if (marked && (witness?.type !== 'element' || !isFormula(witness) || !unplaced(witness).includes(tail.marker)))
+          continue;
+        if (tail.kind === 'fence' && tail.guarded === undefined)
+          expect(actual, 'literal of an open math fence').toMatchObject({ type: 'text', value: literal });
+        return child;
+      }
+      const found = lastFormula(
+        child,
+        actual?.type === 'element' ? actual : undefined,
+        witness?.type === 'element' ? witness : undefined
+      );
       if (found) return found;
     }
   }
   if (literal === undefined) return [outline(hast)];
-  const formula = lastFormula(hast);
+  const formula = lastFormula(hast, display, marked);
   if (!formula) return [outline(hast)];
   const protectedPage = tidy(untidy(hast, { formula, literal }));
   return open.length ? [protectedPage, outline(hast)] : [protectedPage];
@@ -775,15 +810,18 @@ function checkPreview(
   let closed: string | undefined;
   // It draws the formula as last read, if that is still the one at the end.
   const { projection, source } = chunk.previewed ?? {};
+  let projected: HastRoot | undefined;
+  const project = () => (projected ??= parse(tail.projection).hast);
   if (formula && tail.marker && projection === tail.projection && tail.source.startsWith(source!)) {
     // The projection is the text with the formula closed, a marker as its TeX.
-    const parts = read(outline(parse(tail.projection).hast)).split('\0');
+    const parts = read(outline(project())).split('\0');
     const at = parts.findIndex((part, i) => i % 2 === 1 && part.includes(tail.marker));
     closed = at === -1 ? undefined : plain(tidy(parts.with(at, unplaced(formula)).join('\0')));
     if (shown === closed) return 'drawn';
   }
-  const undrawn = withLiteral(chunk.trees, chunk.text, tail);
-  if (tail.guarded !== undefined) undrawn.push(...withLiteral(parse(tail.guarded), tail.guarded, tail));
+  const marked = loose && tail.kind === 'fence' && tail.marker && tail.guarded === undefined ? project() : undefined;
+  const undrawn = withLiteral(chunk.trees, chunk.text, tail, chunk.display, marked);
+  if (tail.guarded !== undefined) undrawn.push(...withLiteral(parse(tail.guarded), tail.guarded, tail, chunk.display));
   if (undrawn.map((page) => plain(read(page))).includes(shown)) return closed === undefined ? 'waiting' : 'refused';
   const want = closed ?? read(undrawn.at(-1)!);
   const at = [...shown].findIndex((char, i) => char !== want[i]);
@@ -1012,6 +1050,7 @@ describe(`whole sessions (runs=${RUNS} seed=${SEED})`, () => {
         reached.refused = Math.min(reached.refused, refused + 1);
         const documents = page.registries.size;
         await update([], 'remove');
+        if (errors.length) expect.fail(`reported after final removal: ${errors.join('\n')}`);
         expect(page.registries.size, 'registries left without chunks').toBe(0);
         reached.emptied += documents;
       }),

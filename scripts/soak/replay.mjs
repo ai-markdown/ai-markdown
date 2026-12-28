@@ -7,7 +7,7 @@ import { prepareLocal, prepare, git, repository } from './prepare.mjs';
 import { supervise, TASK_STALL_MS } from './supervisor.mjs';
 import { taskEnv, indexFile, originals } from './worker-attempt.mjs';
 import { TASK_FILES, taskEnvironment, checkLatexStreams } from './soak-contract.mjs';
-import { failure, replayEvidence } from './review.mjs';
+import { failure, matchesCensus, replayEvidence } from './review.mjs';
 import { issueFor } from './controller.mjs';
 import { id, atomic, readJSON } from './ledger.mjs';
 import { digest, verifyResults, requirements } from './evidence.mjs';
@@ -101,10 +101,12 @@ async function diagnose({ plan, task, build, dir, sample }) {
     stallMs: TASK_STALL_MS,
   });
   const read = (name) => (existsSync(join(dir, name)) ? readJSON(join(dir, name)) : undefined);
-  let observed = read('failure.json') ?? read('reporter-failure.json');
+  const reported = read('reporter-failure.json');
+  let observed = read('failure.json') ?? reported;
   const hit = read('assertion.json');
   if (
     (observed && !same(observed.identity, identity)) ||
+    (reported && !same(reported.identity, identity)) ||
     (hit && (!same(hit.identity, identity) || !sample || hit.group !== sample.group || hit.index !== sample.index))
   )
     throw Error('Wrong replay identity');
@@ -125,6 +127,7 @@ async function diagnose({ plan, task, build, dir, sample }) {
     status: observed ? 'failed' : attempt.status,
     assertion: hit,
     observed,
+    reported: sample && task.leg === 'census' ? reported : undefined,
     dir,
     files,
   };
@@ -145,6 +148,74 @@ export function recordReplay(ledger, plan, issue, selected, result, originalComm
   });
 }
 
+export function replayOutcome({
+  issue,
+  evidence,
+  task,
+  records,
+  grouped,
+  groupFailure,
+  isOriginal,
+  requested,
+  build,
+  plan,
+}) {
+  const { source, counterexample, namedTest, diagnostic, census, baseline } = evidence;
+  // Coverage floors can fail after Vitest has passed. Their witness is
+  // the complete statistical group, without an individual sample.
+  const coverage = source?.kind === 'coverage' && !diagnostic && !!source.message;
+  const sameCoverage =
+    coverage &&
+    records.some(
+      (r) => r.taskId === task.taskId && r.observed?.kind === 'coverage' && r.observed.message === source.message
+    );
+  // A runner-level failure of the same name cannot replace a structured witness.
+  const namedOnly = !source && !counterexample && namedTest;
+  const sameCase = !!(
+    namedOnly &&
+    !grouped &&
+    records[0].observed?.kind === 'test' &&
+    same(records[0].observed.names, namedTest.names) &&
+    records[0].observed.message === namedTest.message
+  );
+  const reproduced =
+    !!(isOriginal && census && matchesCensus(census, records, false)) ||
+    !!(isOriginal && (sameCase || sameCoverage || (!source && groupFailure && groupFailure === issue?.message))) ||
+    !!(
+      diagnostic &&
+      isOriginal &&
+      records.every(
+        (r) => r.assertion?.passed === false && r.observed?.group === source.group && r.observed.index === source.index
+      ) &&
+      records[0].observed.message === source.message
+    );
+  // A clean original run that did not reproduce an asserted failure is
+  // inconclusive, even if the whole test module happened to pass.
+  const passed =
+    !(isOriginal && issue?.kind === 'failed') &&
+    !groupFailure &&
+    (!census || matchesCensus(census, records, true)) &&
+    records.every((r) => r.status === 'passed' && (!diagnostic || r.assertion?.passed === true));
+  const verified = !!(
+    issue &&
+    passed &&
+    requested !== 'worktree' &&
+    (issue.kind === 'unresolved'
+      ? !source && !counterexample && !namedTest && isOriginal && build.buildDigest === plan.requirements.buildDigest
+      : (diagnostic ||
+          census ||
+          coverage ||
+          (grouped && !source && !counterexample) ||
+          (namedOnly &&
+            readJSON(join(records[0].dir, 'vitest.json')).files[0].tests.some(
+              (test) => same(test.names, namedTest.names) && test.state === 'passed'
+            ))) &&
+        baseline &&
+        !isOriginal)
+  );
+  return { reproduced, passed, verified };
+}
+
 export async function replay({ root, paths, ledger, args, failure: failureId, target, attempt }) {
   const original = failureId ? failure(ledger, failureId) : null;
   const issue = original?.issue;
@@ -158,11 +229,8 @@ export async function replay({ root, paths, ledger, args, failure: failureId, ta
     throw Error('Unsupported Node for ' + plan.suite + ': ' + process.version);
   const replayId = id('replay');
   const dest = join(paths.stateDir, 'replays', replayId);
-  const { source, counterexample, namedTest, diagnostic, triggerDigest, baseline } = replayEvidence(
-    original,
-    selected,
-    ledger.history('replays')
-  );
+  const evidence = replayEvidence(original, selected, ledger.history('replays'));
+  const { source, counterexample, namedTest, diagnostic, census, triggerDigest, baseline } = evidence;
   const requested = target ?? plan.repository.commit;
   let build, snap;
   try {
@@ -192,7 +260,7 @@ export async function replay({ root, paths, ledger, args, failure: failureId, ta
           task: item,
           build,
           dir: join(dest, item.taskId),
-          sample: diagnostic ? source : null,
+          sample: diagnostic || census ? source : null,
         })
       );
     }
@@ -220,55 +288,18 @@ export async function replay({ root, paths, ledger, args, failure: failureId, ta
       }
     }
     const isOriginal = requested !== 'worktree' && build.commit === plan.repository.commit;
-    // Coverage floors can fail after Vitest has passed. Their witness is
-    // the complete statistical group, without an individual sample.
-    const coverage = source?.kind === 'coverage' && !diagnostic && !!source.message;
-    const sameCoverage =
-      coverage &&
-      records.some(
-        (r) => r.taskId === task.taskId && r.observed?.kind === 'coverage' && r.observed.message === source.message
-      );
-    const sameCase = !!(
-      namedTest &&
-      !diagnostic &&
-      !grouped &&
-      records[0].observed?.kind === 'test' &&
-      same(records[0].observed.names, namedTest.names) &&
-      records[0].observed.message === namedTest.message
-    );
-    const reproduced =
-      !!(isOriginal && (sameCase || sameCoverage || (groupFailure && groupFailure === issue?.message))) ||
-      !!(
-        diagnostic &&
-        isOriginal &&
-        records.every(
-          (r) =>
-            r.assertion?.passed === false && r.observed?.group === source.group && r.observed.index === source.index
-        ) &&
-        records[0].observed.message === source.message
-      );
-    // A clean original run that did not reproduce an asserted failure is
-    // inconclusive, even if the whole test module happened to pass.
-    const passed =
-      !(isOriginal && issue?.kind === 'failed') &&
-      !groupFailure &&
-      records.every((r) => r.status === 'passed' && (!diagnostic || r.assertion?.passed === true));
-    const verified = !!(
-      issue &&
-      passed &&
-      requested !== 'worktree' &&
-      (issue.kind === 'unresolved'
-        ? !source && !counterexample && !namedTest && isOriginal && build.buildDigest === plan.requirements.buildDigest
-        : (diagnostic ||
-            coverage ||
-            grouped ||
-            (namedTest &&
-              readJSON(join(records[0].dir, 'vitest.json')).files[0].tests.some(
-                (test) => same(test.names, namedTest.names) && test.state === 'passed'
-              ))) &&
-          baseline &&
-          !isOriginal)
-    );
+    const { reproduced, passed, verified } = replayOutcome({
+      issue,
+      evidence,
+      task,
+      records,
+      grouped,
+      groupFailure,
+      isOriginal,
+      requested,
+      build,
+      plan,
+    });
     const result = {
       replayId,
       failureId,

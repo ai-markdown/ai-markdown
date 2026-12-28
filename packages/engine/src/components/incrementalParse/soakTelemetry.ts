@@ -2,8 +2,20 @@
  * supervised task. No evidence or unbounded timeouts on a normal test run. */
 import fc from 'fast-check';
 
+export type CensusWitness = {
+  group: string;
+  ordinal: number;
+  config: string;
+  sample: string;
+} & (
+  | { stage: 'P1' | 'P2'; schedule: { cuts: number[]; snapshots: string[] }; frame: number }
+  | { stage: 'P3'; probe: string; tail?: string }
+);
+
 interface Sink {
-  replay?: { group: string; index: number; sample: unknown; record(passed: boolean): void };
+  replay?:
+    | { group: string; index: number; sample: unknown; record(passed: boolean): void }
+    | (CensusWitness & { record(passed: boolean, witness: CensusWitness): void });
   coverage(record: object): void;
   failure(record: object): void;
 }
@@ -24,9 +36,21 @@ export function recordFailure(group: string, message: string, details: object): 
   sink()?.failure({ group, kind: 'assertion', message, ...details });
 }
 
+// A coverage floor concerns the whole input stream. There is no failing
+// sample to shrink or replay individually.
+export function failCoverage(group: string, seed: number | undefined, message: string): never {
+  sink()?.failure({ group, kind: 'coverage', message, ...(seed === undefined ? {} : { seed }) });
+  throw new Error(message);
+}
+
 export function replayAt(group: string, index: number) {
   const replay = sink()?.replay;
-  return replay?.group === group && replay.index === index ? replay : undefined;
+  return replay?.group === group && 'index' in replay && replay.index === index ? replay : undefined;
+}
+
+export function censusReplay(group: string) {
+  const replay = sink()?.replay;
+  return replay?.group === group && 'ordinal' in replay ? replay : undefined;
 }
 
 export function inputDigest() {
@@ -149,9 +173,7 @@ export function soakParams(
           result.numRuns !== params.numRuns ||
           record.driven !== params.numRuns)
       ) {
-        const message = 'incomplete or skipped soak samples in ' + group;
-        output.failure({ group, kind: 'coverage', message, seed: params.seed });
-        throw new Error(message);
+        failCoverage(group, params.seed, 'incomplete or skipped soak samples in ' + group);
       }
     },
   });

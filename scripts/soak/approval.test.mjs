@@ -9,6 +9,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { parse } from 'yaml';
 import { releaseTarget } from './eligibility.mjs';
 import { Ledger, locations } from './ledger.mjs';
+import { commitPlans } from './planning.mjs';
 
 const jobs = (workflow) =>
   parse(readFileSync(new URL('../../.github/workflows/' + workflow + '.yml', import.meta.url), 'utf8')).jobs;
@@ -65,7 +66,7 @@ test('approval refuses to sign while the controller owns the ledger, including w
   assert.deepEqual(ledger.batches(), []);
 });
 
-test('local approvals bind a docs-only release to the historical ledger and the exact tagged checkout', (t) => {
+function releaseFixture(t) {
   const home = mkdtempSync(join(tmpdir(), 'soak-check-id-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const cwd = join(home, 'repo');
@@ -86,7 +87,11 @@ test('local approvals bind a docs-only release to the historical ledger and the 
   ])
     cpSync(join(source, name), join(cwd, name), { recursive: true });
   symlinkSync(join(source, 'node_modules'), join(cwd, 'node_modules'), 'dir');
-  writeFileSync(join(cwd, 'packages/engine/package.json'), '{"version":"1.0.1"}');
+  const setVersion = (version) => {
+    const file = join(cwd, 'package.json');
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), version }));
+    writeFileSync(join(cwd, 'packages/engine/package.json'), JSON.stringify({ version }));
+  };
   git('init', '-q');
   const commit = (name) => {
     writeFileSync(join(cwd, 'README.md'), name);
@@ -94,8 +99,11 @@ test('local approvals bind a docs-only release to the historical ledger and the 
     git('commit', '-qm', name);
     return git('rev-parse', 'HEAD');
   };
-  commit('base');
+  setVersion('1.0.0');
+  const base = commit('base');
   git('tag', 'v1.0.0');
+  writeFileSync(join(cwd, 'scripts/soak/train-base.json'), JSON.stringify({ tag: 'v1.0.0', commit: base }));
+  setVersion('1.0.1');
   const release = commit('notes');
   const state = join(home, 'state');
   const check = (code, ...args) => {
@@ -107,7 +115,64 @@ test('local approvals bind a docs-only release to the historical ledger and the 
     assert.equal(child.status, code, child.stdout + child.stderr);
     return JSON.parse(child.stdout);
   };
+  return { cwd, git, commit, check, base, release, state };
+}
+
+test('release checks wait for full proofs and preserve a resumable smoke', (t) => {
+  const { cwd, commit, check, state } = releaseFixture(t);
+  const prior = check(0);
+  // A changed execution tool requires smoke. Stop at its launch boundary
+  // so even a regression cannot start an actual worker.
+  writeFileSync(join(cwd, 'scripts/soak/pool.mjs'), 'export class Pool { run() { throw Error("fixture launch") } }');
+  commit('smoke required');
+  assert.equal(check(4, '--check', prior.checkId).needsSmoke, true);
+  assert.match(check(3).error, /fixture launch/);
+  const project = join(state, locations(cwd).project);
+  const ledger = new Ledger(project, true);
+  let batchId, before;
+  try {
+    assert.equal(ledger.batches().length, 1);
+    batchId = ledger.batches()[0].batchId;
+    commitPlans(ledger, batchId, cwd, 'a'.repeat(64));
+    ledger.save({ ...ledger.batch(batchId), paused: true, phase: 'paused' });
+    before = ledger.snapshot();
+  } finally {
+    ledger.close();
+  }
+  assert.equal(check(4).next, 'pnpm soak resume --batch ' + batchId);
+  // A batch resume leaves individually paused runs on hold.
+  const writer = new Ledger(project, true);
+  let runId;
+  try {
+    assert.equal(writer.snapshot(), before);
+    const batch = writer.batch(batchId);
+    batch.paused = false;
+    for (const run of batch.runs) run.paused = true;
+    runId = batch.runs[0].runId;
+    writer.save(batch);
+    before = writer.snapshot();
+  } finally {
+    writer.close();
+  }
+  assert.equal(check(4, '--check', prior.checkId).next, 'pnpm soak resume ' + runId);
+  writeFileSync(join(cwd, 'packages/engine/src/candidate.ts'), 'export const value = 1;');
+  commit('full campaign required');
+  const missing = check(4);
+  assert.equal(missing.needsSmoke, true);
+  assert.ok(missing.missing.includes('engine'));
+  assert.equal(missing.next, undefined);
+  const reader = new Ledger(project);
+  try {
+    assert.equal(reader.snapshot(), before);
+  } finally {
+    reader.close();
+  }
+});
+
+test('local approvals bind a docs-only release to the historical ledger and the exact tagged checkout', (t) => {
+  const { cwd, git, commit, check, base, release, state } = releaseFixture(t);
   const first = check(0);
+  assert.equal(first.impact.base, base);
   assert.equal(first.eligible, 'yes');
   assert.equal(first.total, 0);
   git('tag', 'v1.0.1');

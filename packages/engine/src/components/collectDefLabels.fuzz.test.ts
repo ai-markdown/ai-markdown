@@ -21,7 +21,8 @@
 
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
-import { soakParams, soakTimeout } from './incrementalParse/soakTelemetry';
+import isEqual from 'lodash-es/isEqual';
+import { failCoverage, soakParams, soakTimeout } from './incrementalParse/soakTelemetry';
 
 import {
   collectDefLabels,
@@ -79,14 +80,21 @@ function driveSample(fuzz: FuzzDoc, paths: Paths): void {
           return labels;
         },
       });
+      // Keep the detached, sorted snapshot too: mutating the previous sets
+      // in place must not make a changed answer look reference-stable.
+      let previous: { result: DefLabels; labels: ReturnType<typeof asPlain> } | undefined;
       for (const snapshot of scheduleSnapshots(fuzz.doc, sizes)) {
         parses = 0;
         parsedLabels = new Set();
-        const labels = asPlain(scanner.scan(snapshot));
+        const result = scanner.scan(snapshot);
+        const labels = asPlain(result);
         paths.scans += 1;
         if (parses === 0) paths.skipped[cell] += 1;
         else if (labels.fn.length + labels.link.length > parsedLabels.size) paths.resumed[cell] += 1;
         expect(labels, JSON.stringify(grammar)).toEqual(asPlain(collectDefLabels(snapshot, grammar)));
+        if (previous && (previous.result === result) !== isEqual(previous.labels, labels))
+          expect.fail(`scanner identity disagrees with label changes: ${JSON.stringify({ grammar, snapshot })}`);
+        previous = { result, labels };
       }
     }
   });
@@ -102,13 +110,17 @@ function assertShortcutsRan(family: string, runs: number, paths: Paths): void {
     `[def-labels] ${family}: scans=${paths.scans} skipped=${paths.skipped.join('/')} resumed=${paths.resumed.join('/')}\n`
   );
   GRAMMARS.forEach((grammar, cell) => {
-    const under = `under ${JSON.stringify(grammar)}`;
     const scans = paths.scans / GRAMMARS.length;
-    expect(paths.skipped[cell] / scans, `scans answered without a parse ${under}`).toBeGreaterThan(0.3);
-    if (family === 'hazard')
-      expect(paths.resumed[cell], `frozen labels used ${under}`).toBeGreaterThanOrEqual(
-        Math.max(1, Math.floor(runs / 10))
+    const shortfall = (detail: string) =>
+      failCoverage(
+        family,
+        SEED,
+        `def-labels ${family} coverage ${JSON.stringify(grammar)}: ${detail} (FUZZ_SEED=${SEED} FUZZ_RUNS=${RUNS})`
       );
+    if (!(paths.skipped[cell] / scans > 0.3)) shortfall(`skipped=${paths.skipped[cell]}/${scans}, required >30%`);
+    const minimum = Math.max(1, Math.floor(runs / 10));
+    if (family === 'hazard' && paths.resumed[cell] < minimum)
+      shortfall(`resumed=${paths.resumed[cell]}, minimum=${minimum}`);
   });
 }
 

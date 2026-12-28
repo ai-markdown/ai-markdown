@@ -137,6 +137,8 @@ jobs:
       # Only a train ships the engine. Keep the bounded smoke check for all tags.
       - name: Assess soak requirement
         id: soak
+        env:
+          REVIEWED_TAG_SHA: ${{ steps.target.outputs.tag }}
         run: pnpm check:soak-impact --release-tag "$RELEASE_TAG"
 
       # A recovery checkout may already include the release tag. Assess both

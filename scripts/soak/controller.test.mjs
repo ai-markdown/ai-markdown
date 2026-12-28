@@ -4,15 +4,29 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { setImmediate } from 'node:timers/promises';
+import timers, { setImmediate } from 'node:timers/promises';
+import { performance } from 'node:perf_hooks';
 import { Ledger, atomic, locations } from './ledger.mjs';
-import { Controller, newBatch, control, remaining } from './controller.mjs';
+import {
+  Controller,
+  newBatch,
+  control,
+  finalPhase,
+  issueFor,
+  recoverDispatches,
+  remaining,
+  runExitCode,
+  stopIssue,
+} from './controller.mjs';
 import { commitPlans } from './planning.mjs';
 import { SUITES, seedKeys } from './soak-contract.mjs';
 import { initializeSeeds, importedSeeds } from './seeds.mjs';
 import { configure, select, estimate, limitHost, observe, eta, flushHistory } from './scheduler.mjs';
 import { listen, forward } from './daemon.mjs';
 import { indexFile } from './worker-attempt.mjs';
+import { claimHost, dispatch } from './worker-state.mjs';
+import { reconcileTask } from './transport.mjs';
+import { LEASE_MS, PROBE_MS } from './worker-heartbeat.mjs';
 import { replayEvidence } from './review.mjs';
 import { Pool } from './pool.mjs';
 import { capacity } from './resources.mjs';
@@ -356,17 +370,91 @@ test('failure immediately fences all packages before shrink, even while draining
   assert.ok(running.every((r) => !r.signal.aborted));
   const fail = (r) => r.onEvent({ identity: r.identity, kind: 'failed', seq: 1, message: 'counterexample' });
   fail(running[0]);
+  const first = batch().issues[0];
   assert.ok(running.every((r) => r.signal.aborted));
   assert.equal(batch().stopped, true);
   fail(running[0]);
   fail(running[1]);
   assert.equal(batch().issues.length, 2);
+  assert.deepEqual(stopIssue(batch()), first);
   assert.throws(() => controller.change({ command: 'resume' }), /repair/);
   assert.deepEqual(remaining(b, p), []);
   for (const r of running) r.resolve({ status: 'unresolved' });
   await Promise.all([...controller.inflight.values()].map((e) => e.done));
   assert.equal(batch().issues.filter((i) => i.kind === 'failed').length, 2);
   assert.equal(b.runs[1].paused, true);
+});
+
+test('only the complete set of current plans can finish a batch successfully', () => {
+  const batch = newBatch({}, null, ['react', 'vue']);
+  const react = { suite: 'react', status: 'passed', attempts: [] };
+  const vue = { ...react, suite: 'vue' };
+  assert.equal(finalPhase(batch), 'incomplete');
+  assert.equal(finalPhase({ ...batch, paused: true }), 'paused');
+  for (const runs of [[react], [react, react], [react, { ...vue, superseded: true }]])
+    assert.equal(finalPhase({ ...batch, runs }), 'incomplete');
+  // The last running task may finish while a pause is draining.
+  assert.equal(finalPhase({ ...batch, paused: true, runs: [react, vue] }), 'passed');
+  assert.equal(finalPhase({ ...batch, runs: [react, { ...vue, status: 'pending', cancelled: true }] }), 'cancelled');
+});
+
+test('a selected success cannot mask a batch stop in the CLI exit code', () => {
+  const batch = newBatch({}, null, ['core', 'react']);
+  batch.hosts.push({ status: 'rejected' });
+  assert.equal(runExitCode(batch), 3);
+  batch.runs.push({ runId: 'core', status: 'passed' });
+  assert.equal(runExitCode(batch, 'core'), 0);
+  assert.equal(runExitCode(batch), 4);
+  for (const [phase, expected] of [
+    ['blocked', 3],
+    ['failed', 1],
+  ]) {
+    batch.phase = phase;
+    assert.equal(runExitCode(batch, 'core'), expected);
+    assert.equal(runExitCode(batch, 'core', true), 130);
+  }
+});
+
+test('a retired plan still owes outstanding receipts after an approved partial resume', (t) => {
+  const { plans, batch } = fixture(t, ['react', 'vue']);
+  const p = plans();
+  const b = batch();
+  const [react, vue] = b.runs;
+  const prior = { identity: { attemptId: 'first', taskId: 'react-0-0' }, status: 'failed', groupGone: false };
+  react.attempts.push(prior);
+  issueFor(b, react, prior, 'failed', 'prior assertion');
+  assert.equal(finalPhase(b), 'failed');
+  control(b, { command: 'resume' }, ['vue']);
+  assert.equal(react.superseded, true);
+  assert.equal(finalPhase(b), 'unresolved');
+  react.attempts[0].groupGone = true;
+  assert.equal(finalPhase(b), 'incomplete');
+  assert.throws(() => control(b, { command: 'resume', runId: react.runId }), /cannot be resumed/);
+  assert.deepEqual([...new Set(remaining(b, p).map(({ plan }) => plan.runId))], [vue.runId]);
+  const late = { identity: { attemptId: 'second', taskId: 'vue-0-0' } };
+  issueFor(b, vue, late, 'invalid', 'invalid receipt');
+  assert.equal(finalPhase(b), 'blocked');
+  assert.equal(stopIssue(b).message, 'invalid receipt');
+});
+
+test('cancelling a selected plan leaves other work resumable until the last plan is cancelled', async (t) => {
+  const { dir, ledger, plans, batch } = fixture(t, ['react', 'vue']);
+  const p = plans();
+  const [react, vue] = batch().runs;
+  const open = (runId) => new Pool({ ledger, batch: batch(), root, paths: { stateDir: dir }, runId });
+  const selected = open(react.runId);
+  selected.request({ command: 'pause', runId: react.runId });
+  selected.request({ command: 'cancel', runId: react.runId });
+  await selected.run([]);
+  assert.equal(batch().phase, 'incomplete');
+  assert.deepEqual([...new Set(remaining(batch(), p).map(({ plan }) => plan.runId))], [vue.runId]);
+  assert.throws(() => control(batch(), { command: 'resume', runId: react.runId }), /cannot be resumed/);
+  const rest = open(vue.runId);
+  rest.request({ command: 'pause' });
+  rest.request({ command: 'cancel', runId: vue.runId });
+  await rest.run([]);
+  assert.equal(batch().phase, 'cancelled');
+  assert.deepEqual(remaining(batch(), p), []);
 });
 
 test('batch and run pauses are independent and cancellation is final', (t) => {
@@ -415,24 +503,66 @@ function interrupt({ dir, identity, onEvent }, status) {
 for (const first of ['oom', 'timeout'])
   for (const second of ['oom', 'timeout'])
     test('only one retry, including across restart: ' + first + ' then ' + second, async (t) => {
-      const { ledger, plans, batch, host } = fixture(t, ['engine']);
+      const { ledger, plans, batch, host } = fixture(t, ['engine', 'core']);
       const p = plans(),
         plan = [...p.values()][0],
         task = plan.tasks[0];
       const slots = host.slots;
-      for (const status of [first, second]) {
-        const c = new Controller(ledger, batch(), p, { executeTask: async (opts) => interrupt(opts, status) });
+      for (const [index, status] of [first, second].entries()) {
+        let reported;
+        const c = new Controller(ledger, batch(), p, {
+          executeTask(opts) {
+            const receipt = interrupt(opts, status);
+            reported = { stopped: batch().stopped, aborted: opts.signal.aborted };
+            return receipt;
+          },
+        });
+        assert.equal(c.batch.stopped, false);
         await c.start(host, plan, task);
         assert.equal(host.slots, slots);
         assert.ifError(c.fatal);
+        assert.deepEqual(reported, { stopped: index === 1, aborted: false });
+        assert.equal(batch().runs[0].attempts[index].groupGone, true);
       }
       const b = batch(),
         run = b.runs[0];
+      assert.equal(b.stopped, true);
+      assert.equal(stopIssue(b).kind, second);
+      assert.equal(finalPhase(b), 'blocked');
       assert.equal(run.status, 'blocked');
       assert.equal(run.attempts.length, 2);
       assert.notEqual(run.attempts[0].identity.attemptId, run.attempts[1].identity.attemptId);
       assert.deepEqual(remaining(b, p), []);
     });
+
+test('a stopped event recovered after a crash cannot confirm its own receipt or spend two retries', async (t) => {
+  const { ledger, dir, plans, batch, host } = fixture(t, ['core']);
+  const p = plans();
+  const [plan] = p.values();
+  const task = plan.tasks[0];
+  let saved;
+  const c = new Controller(ledger, batch(), p, {
+    executeTask(req) {
+      saved = batch();
+      return interrupt(req, 'timeout');
+    },
+  });
+  await c.start(host, plan, task);
+  recoverDispatches(saved, dir);
+  assert.equal(saved.stopped, false);
+  assert.equal(saved.runs[0].attempts[0].status, 'unresolved');
+  c.transport.executeTask = (req) => {
+    saved = batch();
+    return interrupt(req, 'oom');
+  };
+  await c.start(host, plan, task);
+  assert.ifError(c.fatal);
+  recoverDispatches(saved, dir);
+  assert.equal(stopIssue(saved).kind, 'oom');
+  assert.equal(saved.runs[0].attempts[1].status, 'unresolved');
+  assert.notEqual(saved.runs[0].attempts[1].groupGone, true);
+  assert.deepEqual(remaining(saved, p), []);
+});
 
 for (const status of ['oom', 'timeout']) {
   test(status + ' retry prefers a different ready host even after a restart and alias change', async (t) => {
@@ -472,6 +602,480 @@ test('unresolved dispatch is neither repeated nor counted on another host', asyn
   assert.throws(() => c.start({ ...host, hostId: 'two' }, plan, task));
   assert.equal(dirname(host.cacheFile), ledger.stateDir);
 });
+
+test('a lost channel holds one slot across aliases and a late failure stops the healthy sibling', async (t) => {
+  const { ledger, plans, batch, host } = fixture(t, ['core']);
+  const p = plans();
+  const [plan] = p.values();
+  const [lost] = plan.tasks;
+  const other = { ...host, hostId: 'other', active: [] };
+  limitHost(host, 2);
+  limitHost(other, 1);
+  const running = Promise.withResolvers();
+  const c = new Controller(ledger, batch(), p, {
+    executeTask: ({ task }) => (task === lost ? { status: 'unresolved' } : running.promise),
+    reconcileTask({ identity, onEvent }) {
+      onEvent({ identity, kind: 'failed', message: 'late failure' });
+      return { status: 'failed' };
+    },
+  });
+  await c.start(host, plan, lost);
+  c.dispatch([host, other]);
+  assert.deepEqual(
+    [...c.inflight.values()].map((entry) => entry.host.hostId),
+    [other.hostId, host.hostId]
+  );
+  const [{ task: fresh }] = remaining(c.batch, p);
+  assert.equal(c.occupied(host), 2);
+  assert.equal(host.active.length, 1);
+  assert.throws(() => c.start(host, plan, fresh), /not dispatchable/);
+  assert.throws(() => c.start({ ...host, alias: 'alias', active: [] }, plan, fresh), /not dispatchable/);
+  const check = c.reconcile(host);
+  assert.equal(c.occupied(host), 2);
+  await check;
+  assert.equal(c.batch.stopped, true);
+  assert.equal(c.occupied(host), 2);
+  assert.equal(host.active[0].stop.signal.aborted, true);
+  assert.equal(other.active[0].stop.signal.aborted, true);
+  running.resolve({ status: 'unresolved' });
+  await Promise.all([...c.inflight.values()].map((entry) => entry.done));
+  assert.ifError(c.fatal);
+});
+
+test('a neverStarted fence frees the slot without mistaking reconciliation for a second execution', async (t) => {
+  const { ledger, dir, plans, batch, host } = fixture(t, ['core']);
+  const p = plans();
+  const [plan] = p.values();
+  const [task] = plan.tasks;
+  const owner = claimHost(dir, plan.batchId);
+  Object.assign(host, {
+    stateDir: dir,
+    hostId: owner.hostId,
+    hostEpoch: owner.hostEpoch,
+    ready: owner.refresh(Date.now() + 60000, true),
+  });
+  limitHost(host, 1);
+  const c = new Controller(ledger, batch(), p, {
+    executeTask: () => ({ status: 'unresolved' }),
+    reconcileTask,
+  });
+  try {
+    for (const first of [true, false]) {
+      await c.start(host, plan, task);
+      assert.equal(c.occupied(host), 1);
+      await c.reconcile(host);
+      assert.ifError(c.fatal);
+      assert.equal(c.batch.runs[0].attempts.at(-1).status, 'neverStarted');
+      assert.equal(c.occupied(host), 0);
+      assert.equal(host.admitted, first);
+    }
+  } finally {
+    owner.close();
+  }
+});
+
+test('a new epoch fences unfinished older work before allowing use of its own slots', async (t) => {
+  const { ledger, dir, plans, batch, host } = fixture(t, ['core']);
+  const p = plans();
+  const [plan] = p.values();
+  const owner = claimHost(dir, plan.batchId);
+  Object.assign(host, {
+    hostId: owner.hostId,
+    hostEpoch: owner.hostEpoch,
+    ready: owner.refresh(Date.now() + 60000, true),
+  });
+  let ticket;
+  const c = new Controller(ledger, batch(), p, {
+    executeTask: (x) => {
+      ticket = dispatch({ ...x, stateDir: dir, action: 'start' });
+      return { status: 'unresolved' };
+    },
+  });
+  try {
+    await c.start(host, plan, plan.tasks[0]);
+  } finally {
+    owner.close();
+  }
+  const next = claimHost(dir, plan.batchId);
+  try {
+    const ready = () => next.refresh(Date.now() + 60000, true);
+    const current = { ...host, hostEpoch: next.hostEpoch, ready: ready() };
+    assert.equal(current.ready, false);
+    assert.throws(() => c.start(current, plan, plan.tasks[1]), /not dispatchable/);
+    ticket.finish();
+    current.ready = ready();
+    assert.equal(current.ready, true);
+    assert.equal(c.occupied(current), 0);
+    assert.throws(() => c.start(current, plan, plan.tasks[0]), /not dispatchable/);
+  } finally {
+    ticket?.close();
+    next.close();
+  }
+});
+
+test('a pool with every compatible slot held exits unresolved with queued work intact', async (t) => {
+  const { dir, ledger, plans, batch, host } = fixture(t, ['react']);
+  plans();
+  const pool = new Pool({ ledger, batch: batch(), root, paths: { stateDir: dir }, development: true });
+  limitHost(host, 2);
+  Object.assign(host, { suites: ['react'], close() {} });
+  pool.hosts.set(host.alias, host);
+  pool.hosts.set('other', { ...host, hostId: 'other', alias: 'other', active: [], node: 'v24.11.0', suites: ['core'] });
+  const c = pool.controller;
+  c.transport = { executeTask: () => ({ status: 'unresolved' }) };
+  const run = c.dispatch.bind(c);
+  let turns = 0;
+  c.dispatch = (hosts) => {
+    assert.ok(++turns < 4, 'no remaining channel can free the held slots');
+    run(hosts);
+  };
+  const result = await pool.run([]);
+  assert.equal(result.phase, 'unresolved');
+  assert.equal(result.runs[0].attempts.length, 2);
+  assert.equal(remaining(result, pool.plans).length, 12);
+});
+
+const lost = { status: 'unresolved', lookup: 'lost' };
+const open = { status: 'unresolved', lookup: 'open' };
+function online(t, suites = ['core']) {
+  const { dir, ledger, plans, batch, host } = fixture(t, suites);
+  const [plan] = plans().values();
+  const pool = new Pool({ ledger, batch: batch(), root, paths: { stateDir: dir }, development: true });
+  Object.assign(host, { alias: 'remote', suites, close() {} });
+  limitHost(host, 1);
+  pool.hosts.set(host.alias, host);
+  return { pool, host, batch, plan, c: pool.controller };
+}
+
+for (const lateFailure of [false, true]) {
+  test(
+    'a sealed invalid result stops dispatch before a peer reports ' + (lateFailure ? 'failure' : 'interruption'),
+    async (t) => {
+      const { pool, host, batch, plan, c } = online(t, ['core', 'react']);
+      limitHost(host, 2);
+      const react = [...pool.plans.values()][1];
+      const drain = Promise.withResolvers();
+      const transfer = Promise.withResolvers();
+      let culprit;
+      let peer;
+      c.transport = {
+        async executeTask(req) {
+          if (req.plan === plan) {
+            culprit = req;
+            const receipt = interrupt(req, 'invalid');
+            await transfer.promise;
+            return receipt;
+          }
+          peer = req;
+          await drain.promise;
+          if (!lateFailure) return interrupt(req, 'interrupted');
+          atomic(join(req.dir, 'failure.json'), { identity: req.identity, message: 'late mismatch' });
+          return { status: 'unresolved' };
+        },
+      };
+      const running = c.start(host, react, react.tasks[0]);
+      const stopped = c.start(host, plan, plan.tasks[0]);
+      await setImmediate();
+      const early = batch();
+      assert.equal(early.stopped, true);
+      assert.equal(early.runs[0].attempts[0].status, 'running');
+      assert.equal(culprit.signal.aborted, false);
+      assert.equal(peer.signal.aborted, true);
+      limitHost(host, 3);
+      c.dispatch([host]);
+      assert.equal(c.inflight.size, 2);
+      transfer.resolve();
+      await stopped;
+      assert.ifError(c.fatal);
+      const saved = batch();
+      assert.deepEqual(stopIssue(saved), stopIssue(early));
+      assert.equal(saved.stopped, true);
+      assert.equal(saved.runs[0].attempts[0].groupGone, true);
+      assert.equal(saved.runs[0].status, 'blocked');
+      assert.equal(stopIssue(saved).kind, 'invalid');
+      assert.equal(peer.signal.aborted, true);
+      assert.throws(() => c.start(host, react, react.tasks[1]), /not dispatchable/);
+      assert.throws(() => control(saved, { command: 'resume' }), /repair/);
+      if (lateFailure) pool.request({ command: 'cancel', runId: react.runId });
+      drain.resolve();
+      await running;
+      await pool.run([]);
+      const ended = batch();
+      assert.equal(ended.phase, lateFailure ? 'failed' : 'blocked');
+      assert.deepEqual(ended.issues[0], saved.issues[0]);
+      assert.deepEqual(
+        ended.runs.map((r) => r.attempts.length),
+        [1, 1]
+      );
+      if (lateFailure) {
+        assert.equal(stopIssue(ended).kind, 'failed');
+        assert.equal(stopIssue(ended).message, 'late mismatch');
+      } else {
+        control(ended, { command: 'resume' }, ['react']);
+        assert.equal(stopIssue(ended), undefined);
+        assert.equal(finalPhase(ended), 'incomplete');
+        assert.deepEqual(
+          remaining(ended, pool.plans).map((item) => item.task),
+          react.tasks
+        );
+      }
+    }
+  );
+}
+
+test('a missing earlier LaTeX segment stops the batch at combined verification', async (t) => {
+  const { pool, host, batch, plan, c } = online(t, ['engine', 'core']);
+  const [first, ...rest] = plan.tasks.filter((task) => task.leg === 'latex' && task.shard === 0);
+  const run = c.batch.runs[0];
+  // The last segment was verified by transport, but a prior original disappeared.
+  for (const task of rest)
+    run.attempts.push({
+      identity: {
+        runId: run.runId,
+        planDigest: run.planDigest,
+        taskId: task.taskId,
+        attemptId: 'missing-' + task.taskId,
+        hostId: host.hostId,
+        hostEpoch: host.hostEpoch,
+      },
+      status: 'passed',
+      groupGone: true,
+    });
+  c.transport = {
+    executeTask({ identity, onVerified }) {
+      const receipt = { identity, status: 'passed', groupGone: true };
+      const events = ['accepted', 'started', 'stopped'].map((kind, i) => ({ identity, kind, seq: i + 1 }));
+      onVerified({ receipt, events });
+      return receipt;
+    },
+  };
+  await c.start(host, plan, first);
+  assert.ifError(c.fatal);
+  const saved = batch();
+  assert.equal(saved.runs[0].verified, 4);
+  assert.equal(saved.stopped, true);
+  assert.equal(stopIssue(saved).kind, 'invalid');
+  assert.match(stopIssue(saved).message, /ENOENT.*missing-latex/);
+  assert.deepEqual(remaining(saved, pool.plans), []);
+});
+
+test('only a lost remote execution can start online checks; transfer exhaustion ends them', async (t) => {
+  const { pool, host, plan, c } = online(t);
+  limitHost(host, 4);
+  const checks = [];
+  c.transport = {
+    executeTask: ({ task }) => (task === plan.tasks[0] ? { status: 'unresolved' } : lost),
+    reconcileTask({ identity, automatic }) {
+      checks.push([identity.taskId, automatic]);
+      return automatic ? { status: 'unresolved' } : lost;
+    },
+  };
+  await c.start(host, plan, plan.tasks[0]);
+  await c.start(host, plan, plan.tasks[1]);
+  const local = { ...host, alias: 'local', hostId: 'local', active: [] };
+  pool.hosts.set(local.alias, local);
+  await c.start(local, plan, plan.tasks[2]);
+  assert.deepEqual(checks, [[plan.tasks[1].taskId, true]]);
+  await c.reconcile(host);
+  assert.ifError(c.fatal);
+  assert.deepEqual(checks.slice(1), [
+    [plan.tasks[0].taskId, false],
+    [plan.tasks[1].taskId, false],
+  ]);
+});
+
+test('a terminal failure without an assertion stops as invalid and still looks up the original', async (t) => {
+  const { host, batch, plan, c } = online(t);
+  let early, lookup;
+  c.transport = {
+    executeTask({ identity, onEvent }) {
+      onEvent({ identity, seq: 1, kind: 'stopped', status: 'failed' });
+      early = batch();
+      return lost;
+    },
+    reconcileTask(req) {
+      lookup = req;
+      req.onEvent({ identity: req.identity, kind: 'failed', message: 'late assertion' });
+      return { status: 'failed' };
+    },
+  };
+  await c.start(host, plan, plan.tasks[0]);
+  assert.ifError(c.fatal);
+  assert.equal(stopIssue(early).kind, 'invalid');
+  assert.equal(lookup.automatic, true);
+  assert.deepEqual(lookup.identity, early.runs[0].attempts[0].identity);
+  assert.equal(lookup.signal.aborted, false);
+  assert.equal(stopIssue(batch()).message, 'late assertion');
+  assert.equal(batch().runs[0].attempts[0].groupGone, false);
+});
+
+test('replaying an already journaled terminal stop still fences a missing download', async (t) => {
+  const { host, batch, plan, c } = online(t);
+  let event, reported;
+  c.transport = {
+    executeTask({ identity }) {
+      event = { identity, seq: 1, kind: 'stopped', status: 'invalid' };
+      c.ledger.record(event);
+      return { status: 'unresolved' };
+    },
+    reconcileTask(req) {
+      req.onEvent(event);
+      reported = batch();
+      return { status: 'unresolved' };
+    },
+  };
+  await c.start(host, plan, plan.tasks[0]);
+  await c.reconcile(host);
+  assert.ifError(c.fatal);
+  assert.equal(stopIssue(reported).kind, 'invalid');
+  assert.equal(batch().runs[0].attempts[0].groupGone, false);
+  assert.deepEqual(batch().issues, reported.issues);
+});
+
+for (const firstMs of [0, PROBE_MS + 1, LEASE_MS + PROBE_MS + 1]) {
+  test('online receipt checks share the original slot, first lookup duration ' + firstMs, async (t) => {
+    const { pool, host, batch, c } = online(t);
+    let now = 0;
+    t.mock.method(performance, 'now', () => now);
+    t.mock.method(timers, 'setTimeout', async (ms) => {
+      now += ms;
+    });
+    const starts = [];
+    const checks = [];
+    c.transport = {
+      executeTask({ identity }) {
+        starts.push(identity);
+        return lost;
+      },
+      reconcileTask({ identity, automatic }) {
+        const prior = batch().runs[0].attempts[0];
+        checks.push({ now, identity, automatic, stored: prior.status, slots: c.occupied(host) });
+        if (checks.length === 1) now += firstMs;
+        return checks.length === 2 ? lost : open;
+      },
+    };
+    const result = await pool.run([]);
+    assert.ifError(c.fatal);
+    assert.equal(result.phase, 'unresolved');
+    assert.equal(starts.length, 1);
+    const last = LEASE_MS + PROBE_MS;
+    const times = firstMs ? [0, Math.max(firstMs, last)] : [0, PROBE_MS, last];
+    assert.deepEqual(
+      checks,
+      times.map((now) => ({ now, identity: starts[0], automatic: true, stored: 'unresolved', slots: 1 }))
+    );
+    assert.equal(result.runs[0].attempts.length, 1);
+    assert.equal(c.inflight.size, 0);
+    assert.equal(c.occupied(host), 1);
+    assert.equal(host.admitted, false); // Pool closed the host after the last query.
+  });
+}
+
+test('a lookup drains in place while peers progress, then a proved interruption permits a fresh attempt', async (t) => {
+  const { pool, host, plan, c } = online(t);
+  limitHost(host, 2);
+  host.cacheHit = true;
+  const [lostTask, peer] = plan.tasks;
+  const waiting = Promise.withResolvers();
+  const starts = [];
+  let lookup;
+  c.transport = {
+    executeTask({ task, identity }) {
+      starts.push(identity);
+      return task === peer ? { status: 'unresolved' } : lost;
+    },
+    async reconcileTask(request) {
+      lookup = request;
+      await waiting.promise;
+      return interrupt(request, 'interrupted');
+    },
+  };
+  const done = c.start(host, plan, lostTask);
+  await setImmediate();
+  assert.equal(lookup.automatic, true);
+  assert.equal(pool.live().remainingMinutes, null);
+  await c.reconcile(host);
+  await c.start(host, plan, peer);
+  assert.equal(c.occupied(host), 2);
+  assert.throws(() => c.start(host, plan, lostTask), /not dispatchable/);
+  pool.request({ command: 'pause' });
+  assert.equal(lookup.signal.aborted, false);
+  waiting.resolve();
+  await done;
+  assert.ifError(c.fatal);
+  assert.equal(c.batch.runs[0].attempts[0].status, 'interrupted');
+  assert.equal(host.admitted, true);
+  assert.equal(c.occupied(host), 1);
+  assert.throws(() => c.start(host, plan, lostTask), /not dispatchable/);
+  pool.request({ command: 'resume' });
+  await c.start(host, plan, lostTask);
+  assert.notEqual(starts[0].attemptId, starts[2].attemptId);
+  assert.equal(host.admitted, false); // A genuine second interruption.
+});
+
+test('an online failure stops execution before collecting its own originals', async (t) => {
+  const { pool, host, plan, c } = online(t);
+  limitHost(host, 2);
+  const [lostTask, peer] = plan.tasks;
+  const waiting = Promise.withResolvers();
+  let lookup, sibling;
+  c.transport = {
+    executeTask({ task, signal }) {
+      if (task === lostTask) return lost;
+      sibling = signal;
+      return new Promise((resolve) => signal.addEventListener('abort', () => resolve(lost), { once: true }));
+    },
+    async reconcileTask(request) {
+      lookup = request;
+      request.onEvent({ identity: request.identity, kind: 'failed', message: 'late failure' });
+      await waiting.promise;
+      return { status: 'failed' };
+    },
+  };
+  const done = c.start(host, plan, lostTask);
+  await c.start(host, plan, peer);
+  assert.equal(c.batch.stopped, true);
+  assert.equal(sibling.aborted, true);
+  assert.equal(lookup.signal.aborted, false);
+  assert.equal(c.inflight.size, 1);
+  pool.request({ command: 'host', action: 'remove', alias: host.alias, now: true });
+  assert.equal(lookup.signal.aborted, true);
+  waiting.resolve();
+  await done;
+  assert.ifError(c.fatal);
+  assert.equal(c.batch.runs[0].status, 'failed');
+  assert.equal(c.batch.runs[0].attempts[0].groupGone, false);
+  assert.equal(c.occupied(host), 2);
+});
+
+for (const change of ['pause now', 'cancel', 'remove now', 'replace', 'new epoch', 'offline']) {
+  test('a pending online lookup cannot outlive ' + change, async (t) => {
+    const { pool, host, plan, c } = online(t);
+    let checks = 0;
+    c.transport = {
+      executeTask: () => lost,
+      reconcileTask() {
+        ++checks;
+        return open;
+      },
+    };
+    const delay = t.mock.method(timers, 'setTimeout', async (_, __, { signal }) => {
+      if (change === 'pause now') pool.request({ command: 'pause', now: true });
+      if (change === 'cancel') pool.request({ command: 'cancel', runId: plan.runId });
+      if (change === 'remove now') pool.request({ command: 'host', action: 'remove', alias: host.alias, now: true });
+      if (change === 'replace') pool.hosts.set(host.alias, { ...host });
+      if (change === 'new epoch') ++host.hostEpoch;
+      if (change === 'offline') host.ready = false;
+      signal.throwIfAborted();
+    });
+    await c.start(host, plan, plan.tasks[0]);
+    assert.ifError(c.fatal);
+    assert.equal(delay.mock.callCount(), 1);
+    assert.equal(checks, 1);
+    assert.equal(c.batch.runs[0].attempts[0].status, 'unresolved');
+    assert.equal(c.inflight.size, 0);
+  });
+}
 
 test('resuming a single package leaves other runnable plans untouched until selected', (t) => {
   const { ledger, plans, batch, host } = fixture(t);

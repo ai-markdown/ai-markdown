@@ -1,16 +1,19 @@
 import fc from 'fast-check';
-import { soakParams, soakTimeout } from '../components/incrementalParse/soakTelemetry';
+import { failCoverage, soakParams, soakTimeout } from '../components/incrementalParse/soakTelemetry';
 import { describe, expect, test } from 'vitest';
 import { testEnv } from '../components/incrementalParse/spliceArbiterHarness';
 import { soakBeat } from '../components/incrementalParse/soakHeartbeat';
 import { createIncrementalLatexPreprocessor } from './latex';
 import { preprocessAIMDFrame } from './index';
-import { probe, renderer } from './mathPreviewProbe';
+import { probe, renderer, sameFormula, sameFrame, sameMarkup } from './mathPreviewProbe';
 
 const runs = Number(testEnv('FUZZ_RUNS') ?? 200);
 const seed = Number(testEnv('FUZZ_SEED') ?? 20261218);
+const seeds = { positive: seed, negative: seed ^ 0x3344 };
+type Group = keyof typeof seeds;
 const timeout = soakTimeout(Math.max(180_000, runs * 100));
 const render = renderer();
+const empty = probe(undefined);
 const wrappers = [
   ['$', '$'],
   ['\\(', '\\)'],
@@ -206,13 +209,8 @@ function examples({
 
 // Preserve independent negative streams but report the seed expected by the
 // runner as well as the internal fast-check seed, path and shrunk example.
-function check<T>(
-  kind: 'positive' | 'negative',
-  arb: fc.Arbitrary<T>,
-  readMetrics: () => object,
-  run: (data: T) => void
-) {
-  const fcSeed = kind === 'negative' ? seed ^ 0x3344 : seed;
+function check<T>(kind: Group, arb: fc.Arbitrary<T>, readMetrics: () => object, run: (data: T) => void) {
+  const fcSeed = seeds[kind];
   const result = fc.check(fc.property(arb, run), soakParams(kind, { numRuns: runs, seed: fcSeed }, readMetrics));
   if (result.failed) {
     const title = kind === 'negative' ? 'protected text' : 'visible checkpoints';
@@ -247,19 +245,29 @@ function report(label: string, data: object) {
   }
 }
 
-function coverage(counts: number[], buckets: number, distinct: number) {
+function floor(group: Group, label: string, count: number, minimum: number) {
+  if (count >= minimum) return;
+  failCoverage(
+    group,
+    seeds[group],
+    `math preview ${group} coverage: ${label}=${count}, minimum=${minimum} (FUZZ_SEED=${seed} FUZZ_RUNS=${runs})`
+  );
+}
+
+function coverage(group: Group, labels: readonly string[], counts: number[], distinct: number) {
   expect(counts.reduce((sum, n) => sum + n, 0)).toBe(runs);
   if (runs < 200) return;
-  expect(counts).toHaveLength(buckets);
+  expect(counts).toHaveLength(labels.length);
   // Keep the per-branch floor and reject a stream that only varies chunk
   // sizes or headings for a handful of identical formulas.
-  expect(Math.min(...counts)).toBeGreaterThanOrEqual(Math.floor(runs / 40));
-  expect(distinct).toBeGreaterThanOrEqual(Math.min(1000, Math.floor(runs / 2)));
+  labels.forEach((label, i) => floor(group, label, counts[i], Math.floor(runs / 40)));
+  floor(group, 'distinct', distinct, Math.min(1000, Math.floor(runs / 2)));
 }
 
 describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
   test('visible checkpoints and stable streaming prefixes', { timeout }, () => {
     const beat = soakBeat('positive', runs);
+    const subscript = render(preprocessAIMDFrame('$x_i$').text);
     const counts = wrappers.map(() => 0);
     const families = new Map<string, number>();
     const distinct = new Set<string>();
@@ -304,29 +312,28 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
       function frame(raw: string) {
         const actual = preprocessAIMDFrame(raw, { streaming: true, latexPreprocessor });
         const expected = preprocessAIMDFrame(raw, { streaming: true });
-        if (JSON.stringify(actual) !== JSON.stringify(expected))
-          throw new Error(JSON.stringify({ raw, actual, expected }));
+        if (!sameFrame(actual, expected)) throw new Error(JSON.stringify({ raw, actual, expected }));
         metrics.frames++;
         return actual;
       }
       function read(raw: string, start: number, display: boolean) {
         const { tail } = frame(raw);
-        if (!tail?.marker) return '';
+        if (!tail?.marker) return empty;
         if (tail.start !== start || tail.end !== raw.length || tail.source !== raw.slice(start))
           throw new Error(JSON.stringify({ raw, tail }));
         metrics.probes++;
         const observed = probe(tail);
-        if (!observed.text) return '';
+        if (!observed.text) return observed;
         if (observed.count !== 1 || observed.displays !== Number(display))
           throw new Error(JSON.stringify({ raw, observed }));
         metrics.visible++;
-        return observed.text;
+        return observed;
       }
       const base = head + open;
       const visible = (tex: string) => read(base + tex, head.length, index >= 4);
       let pos = 0;
       let step = 0;
-      let last = '';
+      let last = empty;
       // "n qx" before its script or difference is the one ambiguous window.
       const decider =
         data.shape === 'product' ? { square: /\^/, minus: /-\s*\d/ }[data.continuation as string] : undefined;
@@ -338,39 +345,42 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
         while (pos < target.length) {
           pos = Math.min(target.length, pos + sizes[step++ % sizes.length]);
           const prefix = target.slice(0, pos);
-          const text = visible(prefix);
+          const current = visible(prefix);
+          const { text } = current;
           if (word >= 0 && pos > word && !decider!.test(prefix.slice(word))) {
-            if (text) last = text;
+            if (text) last = current;
             else metrics.ambiguous++;
             continue;
           }
           if (
-            (last && !text) ||
+            (last.text && !text) ||
             (pos >= first.length && !text.includes(a)) ||
             (pos >= second.length && !text.includes(b))
           )
-            throw new Error(JSON.stringify({ prefix, last, text, a, b }));
-          if (last && text !== last) metrics.changes++;
-          last = text;
+            throw new Error(JSON.stringify({ prefix, last: last.text, text, a, b }));
+          if (last.text && text !== last.text) metrics.changes++;
+          last = current;
         }
         return last;
       }
-      const start = advance(first);
+      const start = advance(first).text;
       if (start.includes(b)) throw new Error(JSON.stringify({ first, start, b }));
-      const between = advance(first + bridge);
+      const between = advance(first + bridge).text;
       if (!between.includes(start)) throw new Error(JSON.stringify({ first, bridge, start, between }));
       metrics.retained++;
-      const next = advance(second);
+      const next = advance(second).text;
       if (next === start) throw new Error(JSON.stringify({ body, start, next, b }));
       metrics.advances++;
-      const complete = advance(body);
+      const preview = advance(body);
+      const complete = preview.text;
       if (rewind) {
-        if (visible(first) !== start) throw new Error('rewind ' + first);
+        if (visible(first).text !== start) throw new Error('rewind ' + first);
         metrics.rewinds++;
-        if (read('replaced $x_i', 'replaced '.length, false) !== 'xi') throw new Error('replace ' + body);
+        const replacement = read('replaced $x_i', 'replaced '.length, false);
+        if (replacement.text !== 'xi' || !sameFormula(replacement, subscript)) throw new Error('replace ' + body);
         metrics.replacements++;
         const reset = frame(head);
-        if (reset.tail || reset.text !== head || visible(body) !== complete)
+        if (reset.tail || reset.text !== head || !sameFormula(visible(body), preview))
           throw new Error(JSON.stringify({ head, body, reset }));
       }
       const raw = base + body + close;
@@ -378,8 +388,17 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
       if (final.tail || final.text !== preprocessAIMDFrame(raw).text) throw new Error(JSON.stringify({ raw, final }));
       const rendered = render(final.text);
       metrics.closed++;
-      if (rendered.count !== 1 || rendered.text !== complete || !complete.includes(a) || !complete.includes(b))
-        throw new Error(JSON.stringify({ raw, rendered, complete }));
+      if (rendered.count !== 1 || !sameFormula(preview, rendered) || !complete.includes(a) || !complete.includes(b))
+        throw new Error(
+          JSON.stringify({
+            raw,
+            rendered,
+            complete,
+            openScriptRows: preview.scriptRows,
+            openClasses: [...preview.classes],
+            closedClasses: [...rendered.classes],
+          })
+        );
       if (index < 4) {
         // A closed first formula keeps its pairing while a second one
         // starts, grows and closes, and the prose between them stays text.
@@ -463,26 +482,38 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
         const before = prior + ['', 'Price: ', 'The price is ', 'Total: ', 'In a ', 'USD '][lead];
         const joiner = [' when ', '-dimensional ', ' and ', '-th term is ', ', so ', ' _or_ ', ' [see](/f_1) '][seam];
         const next = [v + '=' + data.n, 't=rn', 'sin(' + v + ')', 'a' + v + ' + b = c'][second];
-        const earlier = context === 2 ? render(preprocessAIMDFrame('$x_i$').text).text : '';
+        const earlier = context === 2 ? subscript.text : '';
         const shown = earlier + render(preprocessAIMDFrame('$' + tex + '$').text).text;
         const after = render(preprocessAIMDFrame('$' + next + '$').text).text;
         const opened = before + '$' + tex + '$';
         const line = opened + joiner + '$' + next + '$.';
         const most = earlier ? 3 : 2;
-        // Markup in the seam is compared by its visible words.
+        // Check the words as they arrive. Once the seam is complete, ordinary
+        // operands give an independent reference for its links and emphasis.
+        const reference = render(before + 'A' + joiner + 'B.');
         const words = (s: string) => s.replace(/\]\(.*$/, '').replace(/[_*[\]]/g, '');
         for (let j = opened.length; j <= line.length; j++) {
           const prefix = line.slice(0, j);
           const { text, tail } = frame(prefix);
           const view = render(tail?.guarded ?? text);
           const arrived = words(joiner.slice(0, j - opened.length).trim());
-          if (!view.text.startsWith(shown) || view.count > most || !view.prose.includes(arrived))
-            throw new Error(JSON.stringify({ prefix, view, shown }));
+          if (
+            !view.text.startsWith(shown) ||
+            view.count > most ||
+            !view.prose.includes(arrived) ||
+            (j >= opened.length + joiner.length && !sameMarkup(view, reference))
+          )
+            throw new Error(JSON.stringify({ prefix, view, shown, reference }));
         }
         const last = frame(line);
         const view = render(last.tail?.guarded ?? last.text);
-        if (view.text !== shown + after || view.count !== most || !view.prose.includes(words(joiner.trim())))
-          throw new Error(JSON.stringify({ line, view, shown, after }));
+        if (
+          view.text !== shown + after ||
+          view.count !== most ||
+          !view.prose.includes(words(joiner.trim())) ||
+          !sameMarkup(view, reference)
+        )
+          throw new Error(JSON.stringify({ line, view, shown, after, reference }));
         metrics.seams++;
       }
       {
@@ -591,11 +622,7 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
         const view = render(last.tail?.guarded ?? last.text);
         const want = literal(prose);
         const squash = (s: string) => s.replace(/\s+/g, '');
-        if (
-          view.text !== shown.join('') ||
-          squash(view.prose) !== squash(want.prose) ||
-          JSON.stringify([view.links, view.markup]) !== JSON.stringify([want.links, want.markup])
-        )
+        if (view.text !== shown.join('') || squash(view.prose) !== squash(want.prose) || !sameMarkup(view, want))
           throw new Error(JSON.stringify({ line, view, shown, want }));
         metrics.pairings++;
       }
@@ -697,7 +724,7 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
           view.text !== closes.map((c) => c.shown).join('') ||
           view.count !== closes.length ||
           squash(view.prose) !== squash(want.prose) ||
-          JSON.stringify([view.links, view.markup]) !== JSON.stringify([want.links, want.markup]) ||
+          !sameMarkup(view, want) ||
           (cells && JSON.stringify(view.cells) !== JSON.stringify(cells))
         )
           throw new Error(JSON.stringify({ line, view, closes, want, cells }));
@@ -1570,11 +1597,11 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
           done.count !== closes.length ||
           JSON.stringify(done.notes) !== JSON.stringify(closes.map((c) => c.note)) ||
           squash(done.prose) !== squash(want.prose) ||
+          !sameMarkup(done, want) ||
           // The literal text of a row that starts with a formula and has no
           // outer bars loses its first, empty cell: there the text of each
           // cell was checked above against the parts.
-          JSON.stringify([done.links, done.markup, kind === 8 && !bars ? [] : done.cellProse]) !==
-            JSON.stringify([want.links, want.markup, kind === 8 && !bars ? [] : want.cellProse]) ||
+          ((kind !== 8 || bars) && JSON.stringify(done.cellProse) !== JSON.stringify(want.cellProse)) ||
           (cellsWanted && JSON.stringify(done.cells.slice(0, 2 * columns)) !== JSON.stringify(cellsWanted))
         )
           throw new Error(JSON.stringify({ line, done, closes, want, cellsWanted }));
@@ -1587,7 +1614,7 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
             still.text !== closes.map((c) => c.shown).join('') ||
             JSON.stringify(still.notes.map(unvert)) !== JSON.stringify(closes.map((c) => c.note)) ||
             squash(still.prose) !== squash(want.prose) ||
-            JSON.stringify([still.links, still.markup]) !== JSON.stringify([want.links, want.markup])
+            !sameMarkup(still, want)
           )
             throw new Error(JSON.stringify({ line, still, closes, want }));
         }
@@ -1627,8 +1654,18 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
       families: Object.fromEntries(families),
       metrics: { ...metrics, distinctTex: distinct.size },
     });
-    coverage(counts, wrappers.length, distinct.size);
-    coverage([...families.values()], shapes.length, distinct.size);
+    coverage(
+      'positive',
+      wrappers.map(([open]) => JSON.stringify(open)),
+      counts,
+      distinct.size
+    );
+    coverage(
+      'positive',
+      shapes,
+      shapes.map((shape) => families.get(shape) ?? 0),
+      distinct.size
+    );
     expect(metrics.advances).toBe(runs);
     expect(metrics.retained).toBe(runs);
     expect(metrics.closed).toBe(runs);
@@ -1636,11 +1673,11 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
     expect(metrics.pairings).toBe(runs);
     expect(metrics.contexts).toBe(runs);
     expect(metrics.chains).toBe(runs);
-    if (runs >= 200) expect(metrics.previews).toBeGreaterThanOrEqual(runs / 4);
-    if (runs >= 200)
-      expect(
-        Math.min(metrics.rewinds, metrics.replacements, metrics.frozen, metrics.nested, metrics.numeric)
-      ).toBeGreaterThanOrEqual(runs / 40);
+    if (runs >= 200) {
+      floor('positive', 'previews', metrics.previews, runs / 4);
+      for (const label of ['rewinds', 'replacements', 'frozen', 'nested', 'numeric'] as const)
+        floor('positive', label, metrics[label], runs / 40);
+    }
   });
 
   test('protected text and code at every prefix', { timeout }, () => {
@@ -1787,11 +1824,8 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
         const escaped = (prefix: string) => render(preprocessAIMDFrame(prefix.replaceAll('$', '\\$')).text);
         const plain = (prefix: string) => (rendered ? escaped(prefix).prose : prefix.replaceAll('\\$', '$').trimEnd());
         // Link targets and emphasis stay as the literal text has them.
-        const structure = (prefix: string, observed: { links: unknown[]; markup: string[] }) => {
-          if (!rendered) return true;
-          const want = escaped(prefix);
-          return JSON.stringify([observed.links, observed.markup]) === JSON.stringify([want.links, want.markup]);
-        };
+        const structure = (prefix: string, observed: ReturnType<typeof render>) =>
+          !rendered || sameMarkup(observed, escaped(prefix));
         const latexPreprocessor = createIncrementalLatexPreprocessor({ freezeThreshold: 0 });
         const frame = (prefix: string) => preprocessAIMDFrame(prefix, { streaming: true, latexPreprocessor });
         function checkProse(prefix: string) {
@@ -1834,7 +1868,7 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
           if (
             projected.count !== 1 ||
             projected.prose !== before ||
-            observed.text !== 'xi' ||
+            !sameFormula(observed, final) ||
             closed.tail?.marker ||
             final.count !== 1 ||
             final.text !== 'xi' ||
@@ -1888,9 +1922,14 @@ describe('math preview (runs=' + runs + ' seed=' + seed + ')', () => {
       counts: Object.fromEntries(counts),
       metrics: { ...metrics, distinctInputs: distinct.size },
     });
-    coverage([...counts.values()], contexts.length, distinct.size);
+    coverage(
+      'negative',
+      contexts,
+      contexts.map((context) => counts.get(context) ?? 0),
+      distinct.size
+    );
     expect(metrics.renders).toBe(metrics.prefixes);
-    if (runs >= 200) expect(metrics.following).toBeGreaterThanOrEqual(runs / 40);
+    if (runs >= 200) floor('negative', 'following', metrics.following, runs / 40);
     expect(metrics.openers).toBe(metrics.following);
   });
 });

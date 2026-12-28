@@ -95,7 +95,7 @@ pnpm test:soak-smoke
 
 For release verification, start `pnpm soak run` from the repository root on a clean commit. The controller prepares an isolated checkout, builds the packages and reserves fresh inputs. It creates one plan per affected suite. Eight legs cover the engine. Core, React and Vue each have a session leg. A full release covers 14 logical shards per leg. Only LaTeX is split further, into four ordered ranges per shard. Each host sets a fixed slot count from its CPU and memory at admission. The scheduler fills compatible free slots without waiting for a busier worker to finish. `pnpm soak run --workers 8` caps local concurrency without changing coverage. Add only trusted, explicitly selected SSH machines.
 
-Watch progress with `pnpm soak status --watch`. `Ctrl-C` in the foreground controller requests an immediate pause. In an observer it only stops watching. Use `pnpm soak resume --batch BATCH_ID` to reconcile previous attempts and continue from the original inputs. A confirmed failure stops all packages in that batch. Keep the original failure and use `pnpm soak replay --failure FAILURE_ID` for diagnosis.
+Watch progress with `pnpm soak status --watch`. `Ctrl-C` in the foreground controller requests an immediate pause. In an observer it only stops watching. Use `pnpm soak resume --batch BATCH_ID` with the original `--host` aliases to reconcile receipts and continue eligible work. A confirmed assertion, invalid evidence or exhausted stall/OOM retry stops the entire batch. After repair, use `pnpm soak plan` to identify suites needing fresh runs. Keep the original failure and use `pnpm soak replay --failure FAILURE_ID` for diagnosis.
 
 Census shares immutable P3 reference preparation across a document's probes and
 checks P2 once per distinct scanner profile and cut sequence; P1 still drives
@@ -226,6 +226,8 @@ Stable train versions use npm `latest` and a stable GitHub release. Beta and RC 
 Run `pnpm preflight` before tagging to catch local gate failures. CI and release also run environment-specific jobs, including compatibility matrices; preflight does not replace those jobs or release approval. There is deliberately no local publish path: a local `npm publish` cannot attach provenance, so publishing happens only via the tag flow.
 
 The workflow also creates the GitHub release, with notes taken from the version's section in `apps/docs/content/guides/release-highlights.md` — write that section before tagging (it falls back to auto-generated notes otherwise).
+
+After the train workflow publishes and verifies all packages, update `scripts/soak/train-base.json` in a follow-up commit. Set `tag` to the published train tag and `commit` to the full SHA from `git rev-parse "refs/tags/$RELEASE_TAG^{commit}"`. Keep the previous base for independent releases, failed workflows and partial uploads. A missing or ambiguous baseline triggers all four suites and smoke for the next train.
 
 ## Questions?
 

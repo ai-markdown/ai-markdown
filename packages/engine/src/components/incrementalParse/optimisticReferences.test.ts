@@ -174,6 +174,7 @@ describe('optimistic references — coordinated mode (phantom definitions)', () 
       { content: `${doc}abc`, footnotes: [], links: ['SPEC', 'X'] },
     ];
     const stats = runCrossChunk('suffix gate', frames, crossChunkOptions(CATALOG[0]));
+    expect(stats.changes).toBe(1);
     expect(stats.results).toEqual([false, true, false, true]);
   });
 });
@@ -206,6 +207,7 @@ describe('optimistic references — coordinated mode, open blocks', () => {
     // handful of those frames splice (some fall back for other reasons —
     // the boundary itself sits before the open block).
     expect(closerOnly.length).toBeGreaterThan(8);
+    expect(stats.changes).toBe(0);
     expect(closerOnly.filter((i) => stats.results[i]).length).toBeGreaterThan(closerOnly.length / 2);
   });
 });

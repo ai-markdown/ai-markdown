@@ -456,12 +456,15 @@ test('Git evidence ranges allow adapter follow-ups but invalidate engine changes
   try {
     git('init');
     mkdirSync(join(dir, 'packages/engine/src'), { recursive: true });
+    writeFileSync(join(dir, 'package.json'), '{"version":"1.0.0"}');
     writeFileSync(join(dir, 'packages/engine/src/x.ts'), 'export const x = 1;');
     writeFileSync(join(dir, 'pnpm-workspace.yaml'), workspace());
     writeFileSync(join(dir, 'pnpm-lock.yaml'), toolLock());
     const tested = commit();
     assert.equal(inspect(undefined, tested, dir).required, true);
     git('tag', 'v1.0.0');
+    mkdirSync(join(dir, 'scripts/soak'), { recursive: true });
+    writeFileSync(join(dir, 'scripts/soak/train-base.json'), JSON.stringify({ tag: 'v1.0.0', commit: tested }));
     writeFileSync(join(dir, 'README.md'), 'Reader documentation');
     const docs = commit();
     assert.equal(inspect(undefined, docs, dir).required, false);
@@ -527,6 +530,7 @@ test('only engine verification jobs affect runtime compatibility', () => {
 test('policy/control tests use CI, execution tools use smoke, sampling contracts stay full', () => {
   for (const file of [
     'impact.mjs',
+    'train-base.json',
     'impact.test.mjs',
     'soak-control.test.mjs',
     'check-release.mjs',
@@ -594,7 +598,7 @@ test('release validation rejects custom baselines before evidence inspection', a
     { encoding: 'utf8' }
   );
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /always checks HEAD against the preceding train tag/);
+  assert.match(result.stderr, /Use check:soak-impact for custom ranges/);
 });
 
 const workspace = (packages = ['packages/*', 'corpus'], options = {}) => JSON.stringify({ packages, ...options });
@@ -835,6 +839,8 @@ test('CI and release both enforce requested smoke, and policy commands cannot si
     const command =
       file === 'release.yml' ? 'pnpm check:soak-impact --release-tag "$RELEASE_TAG"' : 'pnpm check:soak-impact';
     assert.equal(steps.find((step) => step.id === stepId).run, command);
+    if (file === 'release.yml')
+      assert.equal(steps.find((step) => step.id === stepId).env.REVIEWED_TAG_SHA, '${{ steps.target.outputs.tag }}');
     const smoke = steps.find((step) => step.run === 'pnpm test:soak-smoke');
     assert.equal(
       smoke.if,

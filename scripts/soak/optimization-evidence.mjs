@@ -6,7 +6,8 @@
  *
  * Fixed diagnostic slices, never release evidence. Each slice runs baseline,
  * current, current, baseline in separate workers with the same dependencies.
- * Only the two target sources are overlaid; all other inputs use the current tree.
+ * Overlay the shared helpers and each sweep's matching assertions. All
+ * other inputs use the current tree.
  * Full diagnostic readouts and test identities must agree; new P2 execution
  * counters are retained separately. Source overlays live only in a temporary
  * directory, and transform caching is disabled for both versions.
@@ -40,6 +41,7 @@ const runtime = {
 const directory = mkdtempSync(join(tmpdir(), 'soak-optimization-'));
 const files = [
   'packages/engine/src/components/incrementalParse/conformanceOracles.ts',
+  'packages/engine/src/components/incrementalParse/oracleConformance.test.ts',
   'packages/engine/src/components/incrementalParse/spliceExhaustive.test.ts',
 ];
 const sources = Object.fromEntries(
@@ -239,7 +241,9 @@ for (const scenario of scenarios) {
       { ...env, ...scenario.env }
     );
     const seconds = (performance.now() - started) / 1000;
-    for (const file of files.filter((file) => scenario.file.includes('Exhaustive') || file.includes('Oracles'))) {
+    for (const file of files.filter(
+      (file) => file.endsWith('/conformanceOracles.ts') || file.endsWith('/' + scenario.file)
+    )) {
       assert(output.includes(`[evidence-source] ${resolve(root, file)}`), `${id}: missing source overlay ${file}`);
     }
     const report = JSON.parse(readFileSync(reportFile, 'utf8'));

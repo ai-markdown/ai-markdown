@@ -43,7 +43,9 @@ const fullDevDependencies = (deps) =>
   Object.fromEntries(Object.entries(deps ?? {}).filter(([name]) => !isTestTool(name) && !isTypesPackage(name)));
 const TOOL_ROOTS = ['vitest', 'yaml'];
 const BUILD_ROOTS = ['typescript', 'tsdown'];
+const TRAIN_BASE = 'scripts/soak/train-base.json';
 const CONTROL_FILES = new Set([
+  TRAIN_BASE,
   'scripts/soak/impact.mjs',
   'scripts/soak/eligibility.mjs',
   'scripts/soak/check-release.mjs',
@@ -314,8 +316,10 @@ function lockWalker(lock, result) {
 /** The resolved packages an adapter suite loads. Without a module graph, every
  * dependency of its package counts. */
 export function suiteDependencies(lockText, suite, modules) {
-  const lock = parse(lockText),
-    result = {},
+  return suiteGraph(parse(lockText), suite, modules);
+}
+function suiteGraph(lock, suite, modules) {
+  const result = {},
     { snapshot, workspace } = lockWalker(lock, result);
   if (!modules) {
     if (lock?.importers?.[`packages/${suite}`]) workspace(`packages/${suite}`);
@@ -333,8 +337,10 @@ export function suiteDependencies(lockText, suite, modules) {
   return canonical(result);
 }
 export function dependencyGraph(lockText, kind = 'full') {
-  const lock = parse(lockText),
-    result = {};
+  return resolvedGraph(parse(lockText), kind);
+}
+function resolvedGraph(lock, kind) {
+  const result = {};
   if (!lock?.importers?.['packages/engine']) throw new Error('Missing engine importer');
   const { snapshot, workspace } = lockWalker(lock, result);
   if (kind === 'full') workspace('packages/engine');
@@ -373,6 +379,9 @@ function relevantPatches(workspaceText, graph) {
  * represented by the frozen lockfile graph, not by unrelated global overrides.
  * Never consult the currently installed node_modules for a historical range. */
 export function workspaceInputs(text, lockText) {
+  return workspaceConfig(text, (kind) => JSON.parse(dependencyGraph(lockText, kind)));
+}
+function workspaceConfig(text, graphOf) {
   const config = parse(text);
   if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid workspace config');
   const {
@@ -388,7 +397,7 @@ export function workspaceInputs(text, lockText) {
   } = config;
   if (!Array.isArray(packages) || !packages.every((pattern) => typeof pattern === 'string' && pattern.length > 0))
     throw new Error('Invalid workspace patterns');
-  const graph = { ...JSON.parse(dependencyGraph(lockText)), ...JSON.parse(dependencyGraph(lockText, 'smoke')) };
+  const graph = { ...graphOf('full'), ...graphOf('smoke') };
   options.allowBuilds = Object.fromEntries(
     Object.entries(options.allowBuilds ?? {}).filter(
       ([selector]) => selector.includes('*') || patchReaches(selector, graph)
@@ -535,9 +544,13 @@ export function classify(paths, before, after) {
     },
   };
   const graphs = new Map();
+  const inputs = (read) => {
+    if (!graphs.has(read)) graphs.set(read, { lock: parse(read('pnpm-lock.yaml')) });
+    return graphs.get(read);
+  };
   const graph = (read, kind) => {
-    if (!graphs.has(read)) graphs.set(read, {});
-    return (graphs.get(read)[kind] ??= JSON.parse(dependencyGraph(read('pnpm-lock.yaml'), kind)));
+    const data = inputs(read);
+    return (data[kind] ??= JSON.parse(resolvedGraph(data.lock, kind)));
   };
   // The suites with a leg that loads the file before or after the change. An
   // incomplete graph answers yes for everything the suite could load.
@@ -573,7 +586,7 @@ export function classify(paths, before, after) {
         const adapters = SUITES.filter((suite) => {
           if (suite === 'engine') return false;
           const [was, now] = [before, after].map((read) =>
-            suiteDependencies(read('pnpm-lock.yaml'), suite, modulesOf.get(read)(suite))
+            suiteGraph(inputs(read).lock, suite, modulesOf.get(read)(suite))
           );
           return was !== now;
         });
@@ -585,7 +598,7 @@ export function classify(paths, before, after) {
       }
     } else if (file === 'pnpm-workspace.yaml') {
       try {
-        if (workspaceInputs(a, before('pnpm-lock.yaml')) !== workspaceInputs(b, after('pnpm-lock.yaml')))
+        if (workspaceConfig(a, (kind) => graph(before, kind)) !== workspaceConfig(b, (kind) => graph(after, kind)))
           smokeReasons.push(`${file}: engine workspace installation changed`);
       } catch {
         reasons.push(`${file}: engine workspace impact could not be resolved`);
@@ -742,32 +755,51 @@ export function classify(paths, before, after) {
   }
   return decision(reasons.list, smokeReasons, suites);
 }
-export function inspect(base, head = 'HEAD', cwd = process.cwd(), include = () => true) {
+
+// Maintainers advance this reviewed pointer only after a successful train.
+// A pushed tag alone can describe a failed or partially uploaded release.
+function publishedBase(git, target, recovery) {
+  try {
+    const record = JSON.parse(git(['show', target + ':' + TRAIN_BASE]));
+    const { tag, commit } = record;
+    if (
+      Object.keys(record).length !== 2 ||
+      typeof tag !== 'string' ||
+      !tag.startsWith('v') ||
+      !RELEASE_TAG_PATTERN.test(tag) ||
+      commit === target ||
+      git(['rev-parse', '--verify', 'refs/tags/' + tag + '^{commit}']) !== commit ||
+      JSON.parse(git(['show', commit + ':package.json'])).version !== tag.slice(1) ||
+      !git(['rev-list', '--first-parent', target]).split('\n').includes(commit)
+    )
+      return null;
+    // A newer train may have shipped before the pointer was updated.
+    // Only a recovery of that exact tagged commit can account for it.
+    const tags = git(['tag', '--merged', target, '--no-merged', commit, '--list', 'v[0-9]*']);
+    for (const newer of tags.split('\n')) {
+      if (!RELEASE_TAG_PATTERN.test(newer)) continue;
+      const tagged = git(['rev-parse', '--verify', 'refs/tags/' + newer + '^{commit}']);
+      if (tagged === target) continue;
+      if (newer !== recovery?.tag || tagged !== recovery.commit) return null;
+    }
+    return commit;
+  } catch {
+    // Missing tags, shallow history and malformed metadata all widen scope.
+    return null;
+  }
+}
+
+export function inspect(base, head = 'HEAD', cwd = process.cwd(), include = () => true, recovery) {
   const show = (args) =>
     execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: Infinity, stdio: ['ignore', 'pipe', 'pipe'] });
   const git = (args) => show(args).trim();
   const target = git(['rev-parse', '--verify', '--end-of-options', `${head}^{commit}`]);
   if (!base) {
-    // A local marker such as v3-test must never shorten the release range.
-    // Distinguish an initial train from a failed Git query.
-    const parent = git(['rev-list', '--parents', '-n', '1', target]).split(' ')[1];
-    const tags = parent
-      ? git(['tag', '--merged', parent, '--list', 'v[0-9]*'])
-          .split('\n')
-          // v3.13.3 stopped before the first npm upload. Keep its changes
-          // in the release range until a published train includes them.
-          .filter((tag) => RELEASE_TAG_PATTERN.test(tag) && tag !== 'v3.13.3')
-      : [];
-    if (!tags.length) {
-      return {
-        base: null,
-        head: target,
-        ...decision(['No preceding train tag; initial verification is required']),
-      };
+    base = publishedBase(git, target, recovery);
+    if (!base) {
+      const reason = 'No verified published train base in the candidate history';
+      return { base: null, head: target, ...decision([reason], [reason]) };
     }
-    const tag = git(['describe', '--tags', '--abbrev=0', ...tags.flatMap((name) => ['--match', name]), parent]);
-    if (!tags.includes(tag)) throw Error('Could not determine the preceding release tag');
-    base = 'refs/tags/' + tag;
   }
   base = git(['rev-parse', '--verify', '--end-of-options', `${base}^{commit}`]);
   git(['merge-base', '--is-ancestor', base, target]);
@@ -842,7 +874,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const i = process.argv.indexOf(flag);
     return i < 0 ? undefined : process.argv[i + 1];
   };
-  const impact = inspect(value('--base'), value('--head'));
+  const recovery =
+    process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
+      ? { tag: value('--release-tag'), commit: process.env.REVIEWED_TAG_SHA }
+      : undefined;
+  const impact = inspect(value('--base'), value('--head'), undefined, undefined, recovery);
   const result = process.argv.includes('--release-tag') ? forRelease(impact, value('--release-tag')) : impact;
   console.log(JSON.stringify(result, null, 2));
   const legs = LEGS.filter((leg) => result.suites.includes(legSuite(leg)));
@@ -864,6 +900,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `## Soak impact\n\nDecision: **${label}**\n\nBase: \`${result.base}\`\nCandidate: \`${result.head}\`\n\n${legs.length ? `Legs: \`${legs.join(',')}\`\n\n` : ''}### Full campaign reasons for the release train\n\n${result.reasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\n### Bounded smoke reasons\n\n${result.smokeReasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\nThis report is informational, not passing evidence. CI and release verification run the bounded smoke when requested. Full campaigns remain a local release gate. The range is cumulative since the preceding train tag; release CI reassesses the final candidate.\n`
+      `## Soak impact\n\nDecision: **${label}**\n\nBase: \`${result.base}\`\nCandidate: \`${result.head}\`\n\n${legs.length ? `Legs: \`${legs.join(',')}\`\n\n` : ''}### Full campaign reasons for the release train\n\n${result.reasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\n### Bounded smoke reasons\n\n${result.smokeReasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\nThis report is informational, not passing evidence. CI and release verification run the bounded smoke when requested. Full campaigns remain a local release gate. The automatic range starts at the recorded published train. Release CI reassesses the final candidate.\n`
     );
 }

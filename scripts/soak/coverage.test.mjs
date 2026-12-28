@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { expectedGroupCount } from './coverage.mjs';
+import { expectedGroupCount, hazardMarkers } from './coverage.mjs';
 import { importedSeeds, initializeSeeds } from './seeds.mjs';
 import {
   LEGS,
@@ -322,6 +322,117 @@ test('an unreachable branch fails its own logical stream at all three calibrated
   }
 });
 
+test('cross-chunk checks both runs against the same independent schedule, including a stable input', () => {
+  const plan = fixture('probe');
+  const task = plan.tasks.find((t) => t.leg === 'fuzz');
+  const seed = plan.seedBase;
+  const totals = {
+    frames: 1600,
+    incrementalFrames: 500,
+    repairedFrames: 5,
+    taskReleased: 10,
+    mathOff: { frames: 90, incrementalFrames: 5 },
+  };
+  const markerHits = Object.fromEntries(hazardMarkers.split(' ').map((key) => [key, 5]));
+  const cross = {
+    frames: 500,
+    changes: 18,
+    incremental: 80,
+    baseline: { frames: 500, changes: 18, incremental: 50 },
+    defaults: { frames: 500, changes: 18, incremental: 30 },
+  };
+  const attempt = (metrics, benign = totals, hits = markerHits) =>
+    validateTaskCoverage(plan, task, {
+      coverage: [
+        sample('benign', seed, 0, 300, benign),
+        sample('hazard', seed, 0, 300, { ...totals, markerHits: hits }),
+        sample('cross-chunk', seed, 0, 75, metrics),
+      ],
+    });
+  attempt(cross);
+  attempt({
+    ...cross,
+    changes: 0,
+    baseline: { ...cross.baseline, changes: 0 },
+    defaults: { ...cross.defaults, changes: 0 },
+  });
+  const noSplice = { frames: cross.frames, changes: cross.changes, incremental: 0 };
+  assert.throws(() => attempt({ ...noSplice, baseline: noSplice, defaults: noSplice }), CoverageFailure);
+  assert.throws(() => attempt(cross, totals, { ...markerHits, taskBox: 0 }), CoverageFailure);
+  for (const mode of ['baseline', 'defaults']) {
+    const cell = cross[mode];
+    for (const change of [{ frames: 499 }, { changes: 17 }])
+      assert.throws(() => attempt({ ...cross, [mode]: { ...cell, ...change } }), CoverageFailure);
+    assert.throws(() => attempt({ ...cross, [mode]: { ...cell, incremental: 501 } }), /invalid soak coverage/);
+    assert.throws(() => attempt({ ...cross, [mode]: undefined }), /invalid soak coverage/);
+  }
+  for (const change of [{ incremental: 81 }, { frames: 74 }, { changes: 76 }])
+    assert.throws(() => attempt({ ...cross, ...change }), /invalid soak coverage/);
+  for (const change of [{ repairedFrames: 501 }, { taskReleased: 301 }])
+    assert.throws(() => attempt(cross, { ...totals, ...change }), /invalid soak coverage/);
+});
+
+test('direction compares each targeted prefix once without requiring a target in every stream', () => {
+  const plan = fixture('probe');
+  const task = plan.tasks.find((t) => t.leg === 'dir');
+  const attempt = (targetedPrefixes, targetedComparisons) =>
+    validateTaskCoverage(plan, task, {
+      coverage: [
+        sample('futures', plan.seedBase + 100, 0, 300, {
+          futures: 30,
+          boundaries: 90,
+          compared: 50,
+          targetedPrefixes,
+          targetedComparisons,
+        }),
+      ],
+    });
+  attempt(0, 0);
+  attempt(10, 10);
+  assert.throws(() => attempt(10, 9), CoverageFailure);
+  assert.throws(() => attempt(10, 11), CoverageFailure);
+  assert.throws(() => attempt(91, 91), /invalid soak coverage/);
+  assert.throws(() => attempt(2, undefined), /invalid soak coverage/);
+});
+
+test('scanner enforces the skip and resume floors per grammar', () => {
+  const plan = fixture('probe');
+  const task = plan.tasks.find((t) => t.leg === 'scanner');
+  const metrics = { scans: 800, skipped: [70, 90, 80, 100], resumed: [10, 11, 12, 13] };
+  const attempt = (change) =>
+    validateTaskCoverage(plan, task, {
+      coverage: [
+        sample('hazard', plan.seedBase + 200, 0, 100, { ...metrics, ...change }),
+        sample('benign', plan.seedBase + 200, 0, 50, { ...metrics, resumed: [0, 0, 0, 0] }),
+      ],
+    });
+  attempt({});
+  assert.throws(() => attempt({ skipped: [60, 90, 80, 100] }), CoverageFailure);
+  assert.throws(() => attempt({ resumed: [9, 11, 12, 13] }), CoverageFailure);
+  assert.throws(() => attempt({ resumed: [10, 11, 12, [13]] }), /invalid soak coverage/);
+});
+
+test('state coverage bounds post-change counts by actual splices and preserves all floors', () => {
+  const plan = fixture('probe');
+  const task = plan.tasks.find((t) => t.leg === 'state');
+  const seed = plan.seedBase + 600;
+  const after = { rewrite: 6, config: 6, math: 6, labels: 6 };
+  const session = { frames: 120, incremental: 13, after, undeclared: 3, rewinds: 3, withdrawn: 3, closed: 3 };
+  const attempt = (change, frozeAgain = 6) =>
+    validateTaskCoverage(plan, task, {
+      coverage: [
+        sample('sessions', seed, 0, 60, { ...session, ...change }),
+        sample('replacements', seed, 0, 60, { frames: 300, replacedAfterFreeze: 10, frozeAgain }),
+      ],
+    });
+  attempt({});
+  for (const change of [{ incremental: 12 }, { after: { ...after, rewrite: 0 } }, { withdrawn: 2 }])
+    assert.throws(() => attempt(change), CoverageFailure);
+  assert.throws(() => attempt({}, 5), CoverageFailure);
+  for (const change of [{ after: { ...after, math: 14 } }, { rewinds: 14 }, { closed: 121 }])
+    assert.throws(() => attempt(change), /invalid soak coverage/);
+});
+
 test('oracle validates both actual seeds, independent totals, and strict blind, snapshot and splice floors', () => {
   const plan = fixture();
   const task = plan.tasks.find((t) => t.leg === 'oracle');
@@ -330,6 +441,8 @@ test('oracle validates both actual seeds, independent totals, and strict blind, 
     spliceableProbes: 100000,
     incrementalProbes: 75000,
     definitionChangingProbes: 10000,
+    definitionChangingSplices: 5000,
+    eligibleIncrementalProbes: 70000,
     spliceFloorBase: 90000,
     snapshotNodesCompared: 150000,
     snapshotPositions: 100000,
@@ -343,6 +456,7 @@ test('oracle validates both actual seeds, independent totals, and strict blind, 
   const hazard = sample('hazard', plan.seedBase + 301, 0, 20000, metrics);
   const attempt = (other) => validateTaskCoverage(plan, task, { coverage: [benign, other] });
   attempt(hazard);
+  attempt({ ...hazard, metrics: { ...metrics, incrementalProbes: 50001, eligibleIncrementalProbes: 45001 } });
   assert.throws(() => attempt({ ...hazard, seed: benign.seed }), /input/);
   assert.throws(() => attempt({ ...hazard, driven: 5000 }), /incomplete/);
   for (const change of [
@@ -350,6 +464,10 @@ test('oracle validates both actual seeds, independent totals, and strict blind, 
     { probesRun: 102000 },
     { documentsProbed: 0 },
     { incrementalProbes: 100001 },
+    { definitionChangingSplices: 10001, eligibleIncrementalProbes: 64999 },
+    { definitionChangingSplices: undefined },
+    { eligibleIncrementalProbes: 70001 },
+    { incrementalProbes: 95001, eligibleIncrementalProbes: 90001 },
     { snapshotPositions: 100001 },
   ])
     assert.throws(() => attempt({ ...hazard, metrics: { ...metrics, ...change } }), /invalid soak coverage/);
@@ -358,7 +476,8 @@ test('oracle validates both actual seeds, independent totals, and strict blind, 
     { snapshotFirings: 1 },
     { fullyBlindDocs: 600 },
     { snapshotNodesCompared: 100000 },
-    { incrementalProbes: 45000 },
+    // The unadjusted 50,000 / 90,000 would incorrectly clear the strict floor.
+    { incrementalProbes: 50000, eligibleIncrementalProbes: 45000 },
     { snapshotPositions: 50000 },
   ])
     assert.throws(() => attempt({ ...hazard, metrics: { ...metrics, ...change } }), CoverageFailure);
@@ -467,6 +586,22 @@ test('census reconstructs owned ordinals, schedules and P2/P3 work for each band
     assert.throws(() => validateTaskCoverage(plan, task, { coverage: changed }), /invalid soak coverage/);
   }
   const [fragment, name, bfs, defList] = coverage;
+  const profiles = fragment.metrics.profiles;
+  const withProfiles = (profiles) =>
+    validateTaskCoverage(plan, task, {
+      coverage: [{ ...fragment, metrics: { ...fragment.metrics, profiles } }, name, bfs, defList],
+    });
+  withProfiles(profiles.map((s) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(s)).reverse()))));
+  for (const changed of [
+    profiles.toReversed(),
+    [profiles[1], profiles[1]],
+    [profiles[0].replace('false', 'true'), profiles[1]],
+    [profiles[0].replace('}', ',"referenceTaint":false}'), profiles[1]],
+    [JSON.parse(profiles[0]), profiles[1]],
+    ['{', profiles[1]],
+    profiles.slice(1),
+  ])
+    assert.throws(() => withProfiles(changed), /invalid soak coverage.*domain/);
   for (const [band, change] of [
     [0, { boundaries: 0 }],
     [0, { probes: 675 }],

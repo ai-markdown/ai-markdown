@@ -27,6 +27,9 @@ import { bundle, workerCommand, prepareRemote, cleanupRemote } from './worker-re
 import { perform, taskEnv, releaseOriginals, indexFile } from './worker-attempt.mjs';
 import { claimHost, dispatch } from './worker-state.mjs';
 import { Pool } from './pool.mjs';
+import { Controller, newBatch, recoverDispatches, stopIssue } from './controller.mjs';
+import { Ledger, attemptDirectory } from './ledger.mjs';
+import { commitPlans } from './planning.mjs';
 import { progressReader, supervise } from './supervisor.mjs';
 
 const repository = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -509,6 +512,16 @@ while [ "$1" != -- ]; do shift; done
 shift
 case "$1" in
 test-a|test-b) ;;
+test-expired) exec node "$0.expired.mjs" "$0" ;;
+test-authorization)
+  printf '%s\\n' '{"authorize":true}'
+  while IFS= read -r line; do
+    case "$line" in
+      *'"grant":true'*) echo grant > "$0.granted"; exit 1 ;;
+      *'"stop":true'*) exit 0 ;;
+    esac
+  done
+  exit 1 ;;
 test-eof)
   exec 1>&-
   while IFS= read -r line; do
@@ -523,23 +536,44 @@ test-invalid)
 esac
 export PATH="$PATH:/usr/bin:/bin"
 export HOME="$(dirname "$0")/.."
+echo channel >> "$0.calls"
+if [ -e "$0.cut" ]; then
+  IFS= read -r request
+  case "$(cat "$0.cut")" in
+    once) rm "$0.cut" ;;
+    twice) ;;
+    *) : > "$(cat "$0.cut")" ;;
+  esac
+  printf '%s\\n' "$request" | /bin/sh -c "$2"
+  exit
+fi
+if [ -e "$0.lose" ]; then
+  mv "$0.lose" "$0.lost"
+  /bin/sh -c "$2" | while IFS= read -r line; do
+    case "$line" in *'"result":'*) exit 42 ;; esac
+    printf '%s\\n' "$line"
+  done
+  exit 42
+fi
 if [ -e "$0.stall" ]; then
   mv "$0.stall" "$0.stalled"
   exec node --input-type=module -e '
     import { createInterface } from "node:readline";
+    import { writeFileSync } from "node:fs";
     const send = x => console.log(JSON.stringify(x));
     createInterface({input:process.stdin}).on("line", line=>{
       const msg=JSON.parse(line);
       if(msg.stop)process.exit(0);
       if(msg.ping)send({pong:msg.ping});
-      if(msg.action==="fetch") {
-        send({file:"task.log",data:"YQ=="});
+      if(msg.action==="fetch" || msg.action==="reconcile") {
+        if(msg.action==="fetch")send({file:"task.log",data:"YQ=="});
+        writeFileSync(process.argv[1],String(process.pid));
         let n=0;
         setInterval(()=>send({ping:++n}),50);
       }
     });
     setTimeout(()=>process.exit(2),10000);
-  '
+  ' "$0.pid"
 fi
 if [ -e "$0.drop" ]; then
   /bin/sh -c "$2" | while IFS= read -r line; do
@@ -569,15 +603,288 @@ test('a one-sided EOF immediately fences the channel even if the command is stil
   }
 });
 
-test('a live SSH connection without more bytes retries only retrieval of the sealed attempt', async (t) => {
-  const { local, options } = fixture(t);
-  symlinkSync(join(repository, 'scripts'), join(local.root, 'scripts'));
-  const { stub, bin } = loopback(local.root);
-  const path = process.env.PATH;
-  process.env.PATH = bin;
-  let host;
-  try {
-    host = await openHost({ ...local, alias: 'test-a' });
+for (const exchange of [executeTask, reconcileTask])
+  test(exchange.name + ' retains only negative evidence while closing an expired SSH channel', async (t) => {
+    const { local, options } = fixture(t);
+    const { stub, bin } = loopback(local.root);
+    const host = { ...local, alias: 'test-expired', ready: true, hostId: 'original', hostEpoch: 1 };
+    const task = options(host, 'after-expiry');
+    const { identity } = task;
+    const failed = { identity, kind: 'failed', message: 'late mismatch' };
+    writeFileSync(
+      stub + '.expired.mjs',
+      `
+      import {createInterface} from 'node:readline';
+      import {readFileSync,writeFileSync} from 'node:fs';
+      const path = process.argv[2];
+      const send = message => console.log(JSON.stringify(message));
+      const lines = createInterface({input:process.stdin});
+      lines.on('line', line => {
+        const msg = JSON.parse(line);
+        if (msg.action) {
+          send({event:{identity:msg.identity,kind:'accepted',seq:1}});
+          send({event:{identity:msg.identity,kind:'progress',line:'late'}});
+        }
+        if (msg.grant) writeFileSync(path+'.granted','');
+        if (msg.stop) {
+          writeFileSync(path+'.stopped','');
+          send({pong:1});
+          send({authorize:true});
+          for (const frame of JSON.parse(readFileSync(path+'.frames'))) send(frame);
+          send({result:{status:'passed',groupGone:true}});
+          lines.close();
+          process.stdin.destroy();
+        }
+      });`
+    );
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    const path = process.env.PATH;
+    process.env.PATH = bin;
+    try {
+      for (const [frames, expected, terminal] of [
+        [[{ event: failed }], 'failed'],
+        [[{ event: { ...failed, kind: 'invalid' } }], 'invalid'],
+        [[{ event: { ...failed, identity: { ...identity, hostEpoch: 2 } } }], 'invalid'],
+        [[{ event: failed, pong: 1 }], 'invalid'],
+        [[{ result: { status: 'failed' } }], 'invalid'],
+        ...['invalid', 'failed', 'oom', 'timeout', 'passed'].map((status) => [
+          [{ event: { identity, kind: 'stopped', status, seq: 2 } }],
+          'unresolved',
+          status !== 'passed',
+        ]),
+        [[], 'unresolved'],
+      ]) {
+        writeFileSync(stub + '.frames', JSON.stringify(frames));
+        const seen = [];
+        const verified = t.mock.fn();
+        const transferred = t.mock.fn();
+        const result = await exchange({
+          ...task,
+          automatic: true,
+          onEvent(event) {
+            seen.push(event);
+            if (event.kind === 'accepted') now += LEASE_MS + 1;
+          },
+          onVerified: verified,
+          onTransfer: transferred,
+        });
+        assert.equal(verified.mock.callCount(), 0);
+        assert.equal(transferred.mock.callCount(), 0);
+        for (const event of seen) assert.deepEqual(event.identity, identity);
+        assert.ok(existsSync(stub + '.stopped'));
+        rmSync(stub + '.stopped');
+        assert.equal(existsSync(stub + '.granted'), false);
+        assert.equal(result.status, expected);
+        assert.notEqual(result.groupGone, true);
+        assert.deepEqual(
+          seen.map((e) => e.kind),
+          terminal ? ['accepted', 'stopped'] : expected === 'unresolved' ? ['accepted'] : ['accepted', expected]
+        );
+        if (expected === 'unresolved') assert.match(result.error, /communication lease expired/);
+        else assert.equal(result.lookup, undefined);
+      }
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+
+function loopbackTest(name, check) {
+  test(name, async (t) => {
+    const { local, options } = fixture(t);
+    symlinkSync(join(repository, 'scripts'), join(local.root, 'scripts'));
+    const { stub, bin } = loopback(local.root);
+    const calls = () =>
+      readFileSync(stub + '.calls', 'utf8')
+        .trim()
+        .split('\n').length;
+    const path = process.env.PATH;
+    let host;
+    try {
+      process.env.PATH = bin;
+      host = await openHost({ ...local, alias: 'test-a' });
+      await check({ local, host, options, stub, calls });
+    } finally {
+      process.env.PATH = path;
+      await host?.close();
+    }
+  });
+}
+
+loopbackTest(
+  'a worker exit stops dispatch even when both downloads fail, then reconciles after restart',
+  async ({ host, stub, calls }) => {
+    writeFileSync(join(host.root, 'node_modules/vitest/vitest.mjs'), 'process.exit(1)');
+    const dir = join(host.root, 'controller');
+    const ledger = new Ledger(dir, true);
+    try {
+      const batch = newBatch({ commit: '1'.repeat(40), tree: '2'.repeat(40), dirty: false }, null, ['engine']);
+      batch.batchId = host.batchId;
+      ledger.create(batch);
+      const [plan] = commitPlans(ledger, batch.batchId, repository, host.buildDigest);
+      const plans = new Map([[plan.runId, plan]]);
+      const readBatch = () => ledger.batch(batch.batchId);
+      Object.assign(host, { node: process.version, admitted: true, slots: 2, active: [], history: { times: {} } });
+      const before = calls();
+      writeFileSync(stub + '.drop', '');
+      const c = new Controller(ledger, readBatch(), plans);
+      await c.start(host, plan, plan.tasks[0]);
+      assert.ifError(c.fatal);
+      assert.equal(calls() - before, 3);
+      const saved = readBatch();
+      const [attempt] = saved.runs[0].attempts;
+      const folder = attemptDirectory(dir, attempt.identity);
+      assert.equal(existsSync(join(folder, 'attempt.json')), false);
+      assert.equal(attempt.groupGone, false);
+      assert.equal(saved.stopped, true);
+      assert.equal(stopIssue(saved).kind, 'invalid');
+      assert.equal(
+        saved.issues.some((i) => i.kind === 'unresolved'),
+        true
+      );
+      assert.throws(() => c.start(host, plan, plan.tasks[1]), /not dispatchable/);
+      rmSync(stub + '.drop');
+      recoverDispatches(saved, dir);
+      const resumed = new Controller(ledger, saved, plans);
+      await resumed.reconcile(host);
+      assert.ifError(resumed.fatal);
+      assert.equal(calls() - before, 5);
+      assert.deepEqual(read(join(folder, 'attempt.json')).identity, attempt.identity);
+      const settled = readBatch();
+      assert.equal(settled.stopped, true);
+      assert.equal(settled.runs[0].attempts.length, 1);
+      assert.equal(settled.runs[0].attempts[0].groupGone, true);
+      assert.deepEqual(settled.issues, [stopIssue(saved)]);
+    } finally {
+      ledger.close();
+    }
+  }
+);
+
+loopbackTest('fetch stdin EOF retries once without masking a damaged seal', async ({ host, options, stub, calls }) => {
+  for (const fault of ['once', 'twice', 'corrupt']) {
+    const task = options(host, fault);
+    const remote = join(host.stateDir, 'worker-attempts', digest(task.identity.attemptId));
+    const before = calls();
+    const events = [];
+    const result = await reconcileTask({
+      ...task,
+      automatic: true,
+      onEvent(event) {
+        events.push(event.kind);
+        if (event.kind === 'neverStarted')
+          writeFileSync(stub + '.cut', fault === 'corrupt' ? join(remote, 'failure.json') : fault);
+      },
+    });
+    // One lookup, then at most two fetches of that exact dispatch.
+    assert.equal(calls() - before, fault === 'corrupt' ? 2 : 3);
+    assert.deepEqual(events, fault === 'corrupt' ? ['neverStarted', 'invalid'] : ['neverStarted']);
+    assert.equal(result.lookup, undefined);
+    if (fault === 'once') {
+      assert.deepEqual(result, read(join(remote, 'attempt.json')));
+      verifyReceipt(task.plan, task.task, task.identity, task.dir, 'neverStarted');
+    } else {
+      rmSync(stub + '.cut');
+      assert.equal(result.status, fault === 'corrupt' ? 'invalid' : 'unresolved');
+      assert.notEqual(result.groupGone, true);
+      assert.deepEqual(readdirSync(task.dir), []);
+      if (fault === 'corrupt') assert.match(result.error, /Remote receipt does not bind all originals/);
+      else assert.deepEqual(await reconcileTask(task), read(join(remote, 'attempt.json')));
+    }
+  }
+});
+
+loopbackTest(
+  'a lost SSH task channel can look up the same dispatch while the host stays open',
+  async ({ local, host, options, stub }) => {
+    const task = options(host, 'lost-channel');
+    writeFileSync(stub + '.lose', '');
+    const started = [];
+    const lost = await executeTask({
+      ...task,
+      stallMs: 400,
+      transferIdleMs: 20,
+      onEvent(event) {
+        if (event.kind === 'started') started.push(event);
+      },
+    });
+    assert.equal(lost.status, 'unresolved');
+    assert.equal(lost.lookup, 'lost');
+    assert.equal(started.length, 1);
+    assert.ok(host.ready);
+    writeFileSync(stub + '.drop', '');
+    const missed = await reconcileTask({ ...task, automatic: true });
+    assert.equal(missed.status, 'unresolved');
+    assert.equal(missed.lookup, undefined);
+    assert.deepEqual(readdirSync(task.dir), []);
+    rmSync(stub + '.drop');
+    const replay = [];
+    const recovered = await reconcileTask({ ...task, automatic: true, onEvent: (event) => replay.push(event) });
+    assert.equal(recovered.status, 'timeout', recovered.error);
+    assert.equal(recovered.lookup, undefined);
+    assert.deepEqual(
+      replay.filter((e) => e.kind === 'started'),
+      started
+    );
+    verifyReceipt(task.plan, task.task, task.identity, task.dir, 'timeout');
+
+    const waiting = options(host, 'no-seal');
+    const dir = join(host.stateDir, 'worker-attempts', digest(waiting.identity.attemptId));
+    dispatch({ ...local, ...waiting, action: 'start', dir }).close();
+    const open = await reconcileTask({ ...waiting, automatic: true });
+    assert.equal(open.status, 'unresolved');
+    assert.equal(open.lookup, 'open');
+    const unknown = await executeTask(options(host, 'unknown'));
+    assert.equal(unknown.status, 'unresolved');
+    assert.equal(unknown.groupGone, true);
+    assert.equal(unknown.lookup, undefined);
+    const refused = await reconcileTask({ ...task, automatic: true, host: { ...host, alias: 'test-authorization' } });
+    assert.equal(refused.status, 'invalid');
+    assert.equal(refused.lookup, undefined);
+    assert.equal(existsSync(stub + '.granted'), false);
+  }
+);
+
+loopbackTest(
+  'a heartbeat-only lookup expires and aborting its transfer leaves no child, retry or staging files',
+  async ({ host, options, stub, calls }) => {
+    const reaped = () => {
+      const pid = Number(readFileSync(stub + '.pid', 'utf8'));
+      assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+      rmSync(stub + '.pid');
+    };
+    const task = { ...options(host, 'aborted-lookup'), automatic: true };
+    writeFileSync(stub + '.stall', '');
+    const timeout = await reconcileTask({ ...task, transferIdleMs: 1000 });
+    assert.equal(timeout.status, 'unresolved');
+    assert.equal(timeout.lookup, 'lost');
+    assert.match(timeout.error, /No response to worker receipt lookup/);
+    reaped();
+    const before = calls();
+    const cancel = new AbortController();
+    const running = reconcileTask({
+      ...task,
+      signal: cancel.signal,
+      onEvent: (e) => {
+        if (e.kind === 'neverStarted') writeFileSync(stub + '.stall', '');
+      },
+    });
+    for (let i = 0; !existsSync(stub + '.pid') && i < 250; i++) await sleep(20);
+    cancel.abort();
+    const stopped = await running;
+    assert.equal(stopped.status, 'unresolved');
+    assert.equal(stopped.lookup, undefined);
+    reaped();
+    assert.deepEqual(readdirSync(task.dir), []);
+    assert.equal((await reconcileTask({ ...task, signal: cancel.signal })).lookup, undefined);
+    assert.equal(calls() - before, 2);
+    assert.equal((await reconcileTask(task)).status, 'neverStarted');
+  }
+);
+
+loopbackTest(
+  'a live SSH connection without more bytes retries only retrieval of the sealed attempt',
+  async ({ host, options, stub }) => {
     const task = options(host, 'stalled-transfer');
     const controller = new AbortController();
     const events = [];
@@ -605,11 +912,8 @@ test('a live SSH connection without more bytes retries only retrieval of the sea
     assert.ok(duration[0] >= 1000 && duration[0] < 10000);
     assert.ok(!readdirSync(task.dir).some((name) => name.startsWith('.incoming-')));
     verifyReceipt(task.plan, task.task, task.identity, task.dir, 'interrupted');
-  } finally {
-    process.env.PATH = path;
-    await host?.close();
   }
-});
+);
 
 test('SSH loopback fences aliases, drops an in-flight file transfer and recovers the same receipt', async (t) => {
   const { local, options } = fixture(t);
@@ -633,6 +937,7 @@ test('SSH loopback fences aliases, drops an in-flight file transfer and recovers
       },
     });
     assert.equal(first.status, 'unresolved', first.error);
+    assert.equal(first.lookup, undefined);
     assert.deepEqual(readdirSync(task.dir), []);
     rmSync(stub + '.drop');
     await host.close();
@@ -655,13 +960,81 @@ test('SSH loopback fences aliases, drops an in-flight file transfer and recovers
       JSON.stringify({ identity: task.identity, kind: 'property', message: 'late failure' })
     );
     const events = [];
-    const late = await reconcileTask({ ...task, host, onEvent: (event) => events.push(event) });
+    const transferred = t.mock.fn();
+    const late = await reconcileTask({
+      ...task,
+      host,
+      onEvent: (event) => events.push(event),
+      onTransfer: transferred,
+    });
+    assert.equal(transferred.mock.callCount(), 0);
     assert.equal(late.status, 'failed');
     assert.equal(events.find((e) => e.kind === 'failed').message, 'late failure');
-    assert.match(late.error, /does not bind all originals/);
+    assert.match(late.error, /Known failure in attempt/);
+    assert.notEqual(late.groupGone, true);
   } finally {
     process.env.PATH = path;
     await host?.close();
+  }
+});
+
+test('a seal published during replay waits for a fresh scan, then failure precedes even a lost transfer', async (t) => {
+  const { local, options } = fixture(t);
+  symlinkSync(join(repository, 'scripts'), join(local.root, 'scripts'));
+  const { stub, bin } = loopback(local.root);
+  const owner = claimHost(local.stateDir, local.batchId);
+  const path = process.env.PATH;
+  try {
+    owner.refresh(Date.now() + 60000, true);
+    const host = { ...local, ...owner, alias: 'test-a' };
+    const original = options(host, 'late-failure');
+    const { identity } = original;
+    const dir = join(local.stateDir, 'worker-attempts', digest(identity.attemptId));
+    const request = { ...local, ...original, dir, action: 'start' };
+    dispatch(request).close();
+    mkdirSync(dir, { recursive: true });
+    const line = (data) => JSON.stringify({ identity, ...data }) + '\n';
+    writeFileSync(join(dir, 'task.log'), line({}));
+    writeFileSync(join(dir, 'events.jsonl'), line({ seq: 1, kind: 'accepted' }) + line({ seq: 2, kind: 'started' }));
+    const first = await perform(
+      { ...request, action: 'reconcile' },
+      {
+        send({ event }) {
+          if (event.seq !== 1) return;
+          writeFileSync(join(dir, 'failure.json'), line({ message: 'late failure' }));
+          appendFileSync(
+            join(dir, 'events.jsonl'),
+            line({ seq: 3, kind: 'failed', message: 'late failure' }) +
+              line({ seq: 4, kind: 'stopped', status: 'failed' })
+          );
+          const files = ['events.jsonl', 'task.log', 'failure.json'].map((name) => indexFile(dir, name));
+          writeFileSync(join(dir, 'attempt.json'), line({ status: 'failed', groupGone: true, lastSeq: 4, files }));
+        },
+      }
+    );
+    assert.equal(first.status, 'unresolved');
+    assert.equal(owner.completed(identity, dir), false);
+    process.env.PATH = bin;
+    const order = [];
+    writeFileSync(stub + '.drop', '');
+    const lost = await reconcileTask({
+      ...original,
+      automatic: true,
+      onEvent: (e) => {
+        if (e.kind === 'failed') order.push(e.message);
+      },
+      onTransfer: () => order.push('transfer'),
+    });
+    assert.deepEqual(order, ['late failure', 'transfer']);
+    assert.equal(lost.status, 'failed');
+    assert.equal(lost.lookup, undefined);
+    assert.notEqual(lost.groupGone, true);
+    assert.equal(existsSync(join(original.dir, 'attempt.json')), false);
+    rmSync(stub + '.drop');
+    assert.deepEqual(await reconcileTask(original), read(join(dir, 'attempt.json')));
+  } finally {
+    process.env.PATH = path;
+    owner.close();
   }
 });
 

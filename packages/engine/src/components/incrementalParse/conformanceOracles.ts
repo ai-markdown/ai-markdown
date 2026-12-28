@@ -84,7 +84,7 @@ import type { Root as MdastRoot } from 'mdast';
 import rehypeRaw from 'rehype-raw';
 
 import { parseStage, transformStage } from '../markdown';
-import { runFull } from './spliceArbiterHarness';
+import { diffLocation, runFull } from './spliceArbiterHarness';
 import {
   adapterGrammar,
   buildAdvanceOptions,
@@ -333,6 +333,15 @@ export function runToRawLayer(content: string, config: CatalogConfig): NodeLike 
 
 // ── (P) snapshot form: the raw-layer gate ───────────────────────────────
 
+// Attribute insertion order is immaterial to HAST equality. Keep the values
+// intact, including the order of tokens within an array-valued attribute.
+function propertySignature(properties: NodeLike['properties']): string {
+  if (!properties) return 'null';
+  const keys = Object.keys(properties);
+  if (keys.length < 2) return JSON.stringify(properties);
+  return JSON.stringify(Object.fromEntries(keys.sort().map((key) => [key, properties[key]])));
+}
+
 /**
  * Every POSITIONED node, any depth, lying entirely below `boundary`, as an
  * identity signature.
@@ -391,7 +400,7 @@ function frozenSignatures(
     ) {
       out.push(
         `${start}-${end}:${node.type}:${node.tagName ?? ''}:` +
-          `${JSON.stringify(node.properties ?? null)}:${JSON.stringify(node.value ?? null)}`
+          `${propertySignature(node.properties)}:${JSON.stringify(node.value ?? null)}`
       );
     }
     frozenSignatures(node.children ?? [], boundary, footnoteBytes, out);
@@ -1033,11 +1042,11 @@ export function probeTailsFor(prefix: string): ProbeTail[] {
   return tails;
 }
 
-// ── two-frame engine probe (the authoritative shipped-behavior check) ───
+// ── three-frame engine probe (the authoritative shipped-behavior check) ─
 
 /**
- * Stream `baseDoc` then `baseDoc + tail` through the REAL engine and
- * deep-equal frame 2's `{mdast, hast}` against a fresh full parse. The
+ * Stream a prefix, `baseDoc` and `baseDoc + tail` through the real engine.
+ * Compare the latter two frames' `{mdast, hast}` to full parses. The
  * comparison always runs — never gated on `usedIncremental` (lie-mode 3);
  * the flag is reported so a probe that only ever exercises the fallback is
  * visible as such rather than silently proving nothing.
@@ -1053,15 +1062,25 @@ export function probeTailsFor(prefix: string): ProbeTail[] {
 export function engineProbe(
   baseDoc: string,
   tail: string,
-  config: CatalogConfig
+  config: CatalogConfig,
+  baseReference = runFull(baseDoc, config)
 ): { disagreement: string | null; usedIncremental: boolean; definitionsChanged: boolean } {
-  return engineProbeWithReference(baseDoc, tail, config, (content) => runFull(content, config));
+  return engineProbeWithReference(baseDoc, tail, config, baseReference, (content) => runFull(content, config));
+}
+
+// Capture the difference while the frame is still observable. The next
+// advance can mutate the very node whose value distinguishes two failures.
+function frameDifference(frame: ReturnType<typeof advanceIncrementalParse>, reference: ReturnType<typeof runFull>) {
+  if (!isEqual(frame.mdast, reference.mdast)) return 'mdast ' + diffLocation(frame.mdast, reference.mdast);
+  if (!isEqual(frame.hast, reference.hast)) return 'hast ' + diffLocation(frame.hast, reference.hast);
+  return null;
 }
 
 function engineProbeWithReference(
   baseDoc: string,
   tail: string,
   config: CatalogConfig,
+  baseReference: ReturnType<typeof runFull>,
   fullReference: (content: string) => ReturnType<typeof runFull>
 ): { disagreement: string | null; usedIncremental: boolean; definitionsChanged: boolean } {
   // The grammar the adapters declare. Without it the probe judged a lineage
@@ -1084,23 +1103,24 @@ function engineProbeWithReference(
   const firstCut = points.slice(0, Math.max(1, Math.floor(points.length / 2))).join('');
   const f0 = advanceIncrementalParse(null, firstCut, options);
   const f1 = advanceIncrementalParse(f0.nextState, baseDoc, options);
+  // A later advance can repair a wrong shared node or corrupt a right one.
+  // Observe both sides of the advance without copying the tree.
+  const atReturn = frameDifference(f1, baseReference);
   const second = advanceIncrementalParse(f1.nextState, baseDoc + tail, options);
   const expected = fullReference(baseDoc + tail);
   let disagreement: string | null = null;
-  // The INTERMEDIATE frame is asserted too: it is the frame that first
-  // splices onto a spliced tree, so a fault there is real even when the
-  // final frame happens to converge.
   const midExpected = fullReference(baseDoc);
-  if (!isEqual(f1.mdast, midExpected.mdast) || !isEqual(f1.hast, midExpected.hast)) {
-    disagreement = `engine: mismatch at the INTERMEDIATE frame (boundary=${f1.boundary}, cut=${firstCut.length})`;
-  } else if (!isEqual(second.mdast, expected.mdast)) {
-    disagreement = `engine: mdast mismatch at the final frame (boundary=${second.boundary})`;
-  } else if (!isEqual(second.hast, expected.hast)) {
-    disagreement = `engine: hast mismatch at the final frame (boundary=${second.boundary})`;
+  const afterAdvance = frameDifference(f1, midExpected);
+  if (atReturn || afterAdvance) {
+    disagreement =
+      `engine: mismatch at the INTERMEDIATE frame (boundary=${f1.boundary}, cut=${firstCut.length}) ` +
+      (atReturn ? 'at return: ' + atReturn : 'after append: ' + afterAdvance);
+  } else {
+    const final = frameDifference(second, expected);
+    if (final) disagreement = `engine: mismatch at the final frame (boundary=${second.boundary}): ${final}`;
   }
-  // Whether the probe tail changed the document's effective definitions —
-  // the frames an optimistic-reference engine must parse in full (G6), so
-  // the engagement floors leave them out in that mode.
+  // G6 can repair value-only changes. In optimistic mode these still fall
+  // outside the definition-stable population used by the engagement floor.
   const definitionsChanged = !sameDefinitions(
     signatureOfTree(midExpected.mdast as MdastRoot).table,
     signatureOfTree(expected.mdast as MdastRoot).table
@@ -1142,11 +1162,12 @@ export interface OracleSweepStats {
   spliceableProbes: number;
   /** Of `spliceableProbes`, the ones the engine actually spliced. */
   incrementalProbes: number;
-  /** Of `spliceableProbes`, the ones whose tail changed the document's
-   *  effective definitions (referenceSignature.ts). Under optimistic
-   *  references the engine parses exactly those frames in full, so the
-   *  engagement floors subtract them in that mode ({@link spliceFloorBase}). */
-  definitionChangingProbes?: number;
+  /** Non-empty probes changing the effective definitions, and the subset
+   *  that still spliced (e.g. URL/title repair). */
+  definitionChangingProbes: number;
+  definitionChangingSplices: number;
+  /** Incremental probes belonging to the population in spliceFloorBase. */
+  eligibleIncrementalProbes: number;
   /** Anti-vacuity readout for the (P) snapshot gate: frozen nodes compared
    *  across every probe position. A gate that compares nothing passes
    *  everything. Only accumulated under `idealIdentity`. */
@@ -1188,12 +1209,27 @@ export interface OracleSweepStats {
   fullyBlindDocs: number;
 }
 
+export function newOracleSweepStats(): OracleSweepStats {
+  return {
+    probesRun: 0,
+    spliceableProbes: 0,
+    incrementalProbes: 0,
+    definitionChangingProbes: 0,
+    definitionChangingSplices: 0,
+    eligibleIncrementalProbes: 0,
+    snapshotNodesCompared: 0,
+    snapshotPositions: 0,
+    documentsProbed: 0,
+    fullyBlindDocs: 0,
+  };
+}
+
 /** The probe count an engagement floor is taken over: every non-empty
  *  tail under the L4 rule; under optimistic references, those whose tail
- *  left the definitions unchanged (the rest are full parses by design). */
+ *  left the definitions unchanged. */
 export function spliceFloorBase(stats: OracleSweepStats): number {
   return REFERENCE_MODE === 'optimistic'
-    ? stats.spliceableProbes - (stats.definitionChangingProbes ?? 0)
+    ? stats.spliceableProbes - stats.definitionChangingProbes
     : stats.spliceableProbes;
 }
 
@@ -1261,13 +1297,17 @@ function checkDocWithReferences(
   const findings: OracleFinding[] = [];
 
   for (const probe of [{ id: 'realTailOnly', tail: '' }, ...probes]) {
-    const engine = engineProbeWithReference(doc, probe.tail, config, references.full);
+    const engine = engineProbeWithReference(doc, probe.tail, config, docRun, references.full);
     if (stats) {
       stats.probesRun += 1;
       if (probe.tail !== '') {
         stats.spliceableProbes += 1;
-        if (engine.usedIncremental) stats.incrementalProbes += 1;
-        if (engine.definitionsChanged) stats.definitionChangingProbes = (stats.definitionChangingProbes ?? 0) + 1;
+        if (engine.definitionsChanged) stats.definitionChangingProbes += 1;
+        if (engine.usedIncremental) {
+          stats.incrementalProbes += 1;
+          if (engine.definitionsChanged) stats.definitionChangingSplices += 1;
+          if (REFERENCE_MODE !== 'optimistic' || !engine.definitionsChanged) stats.eligibleIncrementalProbes += 1;
+        }
       }
     }
     if (engine.disagreement !== null) {

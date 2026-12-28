@@ -48,7 +48,7 @@
 
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
-import { inputDigest, recordCoverage, recordFailure, replayAt, soakTimeout } from './soakTelemetry';
+import { failCoverage, inputDigest, recordCoverage, recordFailure, replayAt, soakTimeout } from './soakTelemetry';
 
 import { CATALOG, buildAdvanceOptions } from './testPluginCatalog';
 import { computeFreezeBoundary } from './computeFreezeBoundary';
@@ -61,10 +61,10 @@ import {
   engineProbe,
   snapshotRawDisagreement,
   spliceFloorBase,
-  type OracleSweepStats,
+  newOracleSweepStats,
 } from './conformanceOracles';
 import { REALISTIC_DOCS, pinnedFuzzDocs } from './pinnedCorpus';
-import { testEnv } from './spliceArbiterHarness';
+import { runFull, testEnv } from './spliceArbiterHarness';
 import { COVERAGE_MARKERS, benignDocArb, hazardDocArb, type FuzzDoc } from './fuzzGenerators';
 import { soakBeat } from './soakHeartbeat';
 
@@ -285,15 +285,7 @@ describe('oracle self-tests (must fire / must stay quiet)', () => {
     const blind = '[^x]: body\n\n    cont\n\n[y]: /y\n\nprose [text][y] used\n';
     const speaking = 'para one with some words\n\npara two with more\n\npara three\n\n';
     const count = (doc: string) => {
-      const stats: OracleSweepStats = {
-        probesRun: 0,
-        spliceableProbes: 0,
-        incrementalProbes: 0,
-        snapshotNodesCompared: 0,
-        snapshotPositions: 0,
-        documentsProbed: 0,
-        fullyBlindDocs: 0,
-      };
+      const stats = newOracleSweepStats();
       for (const config of CATALOG) oracleCheckDoc(doc, config, stats, 0, { idealIdentity: true });
       return stats;
     };
@@ -318,8 +310,9 @@ describe('oracle self-tests (must fire / must stay quiet)', () => {
   test('the engine probe stays quiet on paragraph prefixes for every probe', () => {
     const doc = 'para one with *emphasis*\n\npara two\n\n';
     for (const config of CATALOG) {
+      const baseReference = runFull(doc, config);
       for (const probe of probeTailsFor(doc)) {
-        const { disagreement } = engineProbe(doc, probe.tail, config);
+        const { disagreement } = engineProbe(doc, probe.tail, config, baseReference);
         expect(disagreement, `engine [${config.label}] probe=${probe.id}`).toBeNull();
       }
     }
@@ -368,15 +361,7 @@ describe('oracle sweep — pinned realistic corpus', () => {
   for (const doc of REALISTIC_DOCS) {
     test(`${doc.id}`, () => {
       const config = CATALOG[doc.configIndex % CATALOG.length];
-      const stats: OracleSweepStats = {
-        probesRun: 0,
-        spliceableProbes: 0,
-        incrementalProbes: 0,
-        snapshotNodesCompared: 0,
-        snapshotPositions: 0,
-        documentsProbed: 0,
-        fullyBlindDocs: 0,
-      };
+      const stats = newOracleSweepStats();
       const findings = oracleCheckDoc(doc.doc, config, stats, 0, ORACLE_OPTS);
       const defects = findings.filter((f) => f.severity === 'defect');
       const snapFirings = snapshotFirings(findings);
@@ -389,19 +374,15 @@ describe('oracle sweep — pinned realistic corpus', () => {
       // The sweep must exercise the incremental path, not just prove the
       // fallback correct — and the counter must be the NON-EMPTY-tail one,
       // for the reason recorded on `OracleSweepStats.spliceableProbes`.
-      if (RAW_MODE) {
-        // The gate must have something to say about this document.
-        expect(stats.snapshotPositions, `${doc.id} snapshot gate compared no frozen node`).toBeGreaterThan(0);
-      }
-      // Under optimistic references a probe whose tail changes the
-      // definitions is a full parse by design; the floor is over the rest.
+      if (RAW_MODE && !(stats.snapshotPositions > 0))
+        failCoverage('pinned', undefined, `${doc.id} snapshot gate compared no frozen node`);
       const floorBase = spliceFloorBase(stats);
-      expect(floorBase).toBeGreaterThan(0);
-      expect(
-        stats.incrementalProbes,
-        `${doc.id} spliced ${stats.incrementalProbes}/${floorBase} non-empty-tail probes ` +
-          `(${stats.definitionChangingProbes ?? 0} more changed the definitions)`
-      ).toBeGreaterThanOrEqual(Math.ceil(floorBase / 2));
+      if (!(floorBase > 0 && stats.eligibleIncrementalProbes >= Math.ceil(floorBase / 2)))
+        failCoverage(
+          'pinned',
+          undefined,
+          `${doc.id} spliced ${stats.eligibleIncrementalProbes}/${floorBase} eligible probes, need at least half`
+        );
     });
   }
 });
@@ -434,15 +415,7 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
       };
       const docs = fc.sample(arb, sampling);
       const inputs = inputDigest();
-      const stats: OracleSweepStats = {
-        probesRun: 0,
-        spliceableProbes: 0,
-        incrementalProbes: 0,
-        snapshotNodesCompared: 0,
-        snapshotPositions: 0,
-        documentsProbed: 0,
-        fullyBlindDocs: 0,
-      };
+      const stats = newOracleSweepStats();
       const failures: string[] = [];
       const snapFirings: string[] = [];
       const infoBuckets = new Map<string, number>();
@@ -526,14 +499,12 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         failed: failures.length > 0 || snapFirings.length > 0,
         metrics: {
           ...stats,
-          definitionChangingProbes: stats.definitionChangingProbes ?? 0,
           infoFindings: [...infoBuckets.values()].reduce((a, b) => a + b, 0),
           spliceFloorBase: spliceFloorBase(stats),
           defects: failures.length,
           snapshotFirings: snapFirings.length,
         },
       });
-      expect(docs.length).toBe(runs);
       const buckets = [...infoBuckets.entries()].sort((a, b) => b[1] - a[1]);
       // Real stream, not `console.log`: this readout only ever speaks on a
       // PASSING run, which is exactly the output vitest 4 drops here (see the
@@ -545,7 +516,7 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
       // message arrives only once the limit is already crossed.
       emit(
         `[oracle ${name}] probes=${stats.probesRun} spliceable=${stats.spliceableProbes} incremental=${stats.incrementalProbes} ` +
-          `defChanging=${stats.definitionChangingProbes ?? 0} ` +
+          `defChanging=${stats.definitionChangingProbes} ` +
           `snapNodes=${stats.snapshotNodesCompared} snapPositions=${stats.snapshotPositions} ` +
           `blindDocs=${stats.fullyBlindDocs}/${stats.documentsProbed} info=${buckets.reduce((a, [, n]) => a + n, 0)}\n` +
           buckets
@@ -570,6 +541,14 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         `snapshot-anchored raw firings (${snapFirings.length}) — the frozen region changed under append:\n` +
           `${snapFirings.slice(0, 12).join('\n')}`
       ).toEqual([]);
+      // Keep an actual counterexample ahead of any statistical failure.
+      const insufficient = (message: string) =>
+        failCoverage(
+          name,
+          sampling.seed,
+          `oracle ${name} coverage: ${message} (ORACLE_SEED=${seed} ORACLE_RUNS=${runs})`
+        );
+      if (docs.length !== runs) insufficient(`generated ${docs.length} documents, expected ${runs}`);
       // Anti-vacuity floor for the GATE itself, same discipline as the
       // engagement floors: a gate that compares nothing passes everything.
       // The first prototype of this instrument compared root children only
@@ -588,14 +567,10 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
       // 10378 / 2281 = 4.55, 95.5%. Floors at 1 node (4.6x margin on the
       // tighter family) and half the positions (1.9x).
       if (RAW_MODE) {
-        expect(
-          stats.snapshotNodesCompared / stats.spliceableProbes,
-          'the snapshot gate compared almost nothing'
-        ).toBeGreaterThan(1);
-        expect(
-          stats.snapshotPositions / stats.spliceableProbes,
-          'the snapshot gate was silent at most probe positions'
-        ).toBeGreaterThan(0.5);
+        if (!(stats.snapshotNodesCompared / stats.spliceableProbes > 1))
+          insufficient(`snapshot nodes per probe ${stats.snapshotNodesCompared}/${stats.spliceableProbes}, need > 1`);
+        if (!(stats.snapshotPositions / stats.spliceableProbes > 0.5))
+          insufficient(`snapshot positions ${stats.snapshotPositions}/${stats.spliceableProbes}, need > 50%`);
         // PER-DOCUMENT vacuity, which the two ratios above structurally
         // cannot see. They are corpus-wide, so one blinded document moves
         // them by a millionth: at the measured 0.974 against a 0.5
@@ -700,11 +675,8 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         // whatever makes the run green.
         // A release-sized run gates in any case: it probes some 1250.
         if (stats.documentsProbed >= 1000 || runs >= 5000) {
-          expect(
-            stats.fullyBlindDocs / stats.documentsProbed,
-            `the gate compared nothing at all on ${stats.fullyBlindDocs}/${stats.documentsProbed} documents — ` +
-              `a per-document blinding the corpus-wide ratios cannot see`
-          ).toBeLessThan(0.12);
+          if (!(stats.fullyBlindDocs / stats.documentsProbed < 0.12))
+            insufficient(`blind documents ${stats.fullyBlindDocs}/${stats.documentsProbed}, need < 12%`);
         } else {
           emit(
             `[oracle ${name}] blindness floor NOT APPLIED: ${stats.fullyBlindDocs}/${stats.documentsProbed} ` +
@@ -719,11 +691,8 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
       // this counter sits near 90% for both families; half is a collapse
       // detector with room for hazard drift.
       const floorBase = spliceFloorBase(stats);
-      expect(floorBase).toBeGreaterThan(0);
-      expect(
-        stats.incrementalProbes / floorBase,
-        `the sweep spliced ${stats.incrementalProbes}/${floorBase} non-empty-tail probes — it proved little`
-      ).toBeGreaterThan(0.5);
+      if (!(floorBase > 0 && stats.eligibleIncrementalProbes / floorBase > 0.5))
+        insufficient(`spliced ${stats.eligibleIncrementalProbes}/${floorBase} eligible probes, need > 50%`);
     });
   };
 

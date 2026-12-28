@@ -1,8 +1,15 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { Point } from 'unist';
 
 import * as markdown from '../markdown';
 import * as incremental from './advanceIncrementalParse';
-import { oracleCheckDoc, prepareSnapshotRawCheck, type NodeLike, type OracleSweepStats } from './conformanceOracles';
+import {
+  engineProbe,
+  newOracleSweepStats,
+  oracleCheckDoc,
+  prepareSnapshotRawCheck,
+  type NodeLike,
+} from './conformanceOracles';
 import * as harness from './spliceArbiterHarness';
 import { CATALOG } from './testPluginCatalog';
 
@@ -13,19 +20,70 @@ function freezeTree<T>(value: T, seen = new WeakSet<object>()): T {
   return Object.freeze(value);
 }
 
-const emptyStats = (): OracleSweepStats => ({
-  probesRun: 0,
-  spliceableProbes: 0,
-  incrementalProbes: 0,
-  snapshotNodesCompared: 0,
-  snapshotPositions: 0,
-  documentsProbed: 0,
-  fullyBlindDocs: 0,
-});
-
 afterEach(() => vi.restoreAllMocks());
 
 describe('prepared conformance references', () => {
+  test.each(['repaired', 'corrupted'])('detects a previous position %s by the next frame', (kind) => {
+    const doc = 'a\n\nb\n\n';
+    const base = harness.runFull(doc, CATALOG[0]);
+    const advance = incremental.advanceIncrementalParse;
+    let frame = 0;
+    let point: Point;
+    vi.spyOn(incremental, 'advanceIncrementalParse').mockImplementation((...args) => {
+      const result = advance(...args);
+      if (++frame === 2) {
+        point = result.hast.children[0].position!.end;
+        if (kind === 'repaired') point.offset!++;
+      }
+      if (frame === 3) point.offset! += kind === 'repaired' ? -1 : 1;
+      return result;
+    });
+    expect(engineProbe(doc, 'plain tail\n', CATALOG[0], base).disagreement).toContain('INTERMEDIATE frame');
+    expect(frame).toBe(3);
+  });
+
+  test('raw signature ignores attribute key order but preserves targets and token order', () => {
+    const doc = '<a href="/a" title="t" rel="author external">see</a>\n\nB\n\n';
+    const check = prepareSnapshotRawCheck(doc, doc.length, CATALOG[0]);
+    const transform = markdown.transformStage;
+    let change = 'keys';
+    vi.spyOn(markdown, 'transformStage').mockImplementation((parsed) => {
+      const tree = transform(parsed);
+      const first = tree.children[0];
+      const link = first.type === 'element' && first.children[0];
+      if (!link || link.type !== 'element' || !Array.isArray(link.properties.rel)) throw Error('missing link');
+      if (change === 'href') link.properties.href = '/wrong';
+      if (change === 'tokens') link.properties.rel = [...link.properties.rel].reverse();
+      link.properties = Object.fromEntries(Object.entries(link.properties).reverse());
+      return tree;
+    });
+    const reordered = check('tail\n');
+    expect(reordered.nodesCompared).toBeGreaterThan(0);
+    expect(reordered.detail).toBeNull();
+    change = 'href';
+    expect(check('tail\n').detail).toMatch(/^P-snap:/);
+    change = 'tokens';
+    expect(check('tail\n').detail).toMatch(/^P-snap:/);
+  });
+
+  test('optimistic repairs do not count toward the stable-definition splice floor', async () => {
+    vi.stubEnv('INCREMENTAL_REFERENCES', 'optimistic');
+    vi.resetModules();
+    try {
+      const oracle = await import('./conformanceOracles');
+      const stats = oracle.newOracleSweepStats();
+      const findings = oracle.oracleCheckDoc('a\n\nSee [id]\n\n[id]: /a', CATALOG[0], stats);
+      expect(findings.filter((finding) => finding.severity === 'defect')).toEqual([]);
+      expect(stats.definitionChangingSplices).toBeGreaterThan(0);
+      expect(stats.eligibleIncrementalProbes).toBe(stats.incrementalProbes - stats.definitionChangingSplices);
+      expect(stats.eligibleIncrementalProbes).toBeGreaterThan(0);
+      expect(stats.eligibleIncrementalProbes).toBeLessThanOrEqual(oracle.spliceFloorBase(stats));
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   test('reuses only the frozen baseline and still detects a late reference definition on repeated probes', () => {
     const doc = 'uses [x] here\n\n';
     const config = CATALOG[0];
@@ -74,7 +132,7 @@ describe('prepared conformance references', () => {
       const tree = transformStage(parsed);
       return rawParsed.has(parsed) ? freezeTree(tree) : tree;
     });
-    const stats = emptyStats();
+    const stats = newOracleSweepStats();
     const findings = oracleCheckDoc('alpha\n\nomega\n', CATALOG[0], stats, 0, { idealIdentity: true });
 
     expect(findings.filter((finding) => finding.severity === 'defect')).toEqual([]);
@@ -106,7 +164,7 @@ describe('prepared conformance references', () => {
       const result = advance(...args);
       return { ...result, mdast: { ...result.mdast, children: [] } };
     });
-    const stats = emptyStats();
+    const stats = newOracleSweepStats();
     const findings = oracleCheckDoc('alpha\n\nomega\n', CATALOG[0], stats, 0, { idealIdentity: true });
     const engineDefects = findings.filter(
       (finding) => finding.severity === 'defect' && finding.detail.startsWith('engine:')

@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const census = JSON.parse(readFileSync(new URL('./profiles/census.json', import.meta.url), 'utf8'));
+const censusProfiles = census.profiles.map((profile) => JSON.parse(profile));
 const floors = JSON.parse(readFileSync(new URL('./profiles/latex.json', import.meta.url), 'utf8'));
 export class CoverageFailure extends Error {
   name = 'CoverageFailure';
@@ -121,13 +122,15 @@ export function checkGroups(plan, task, env, rows) {
         validateOracle(m, n, where);
         break;
       case 'dir':
-        counts(m, 'futures boundaries compared');
+        counts(m, 'futures boundaries compared targetedPrefixes targetedComparisons');
+        requireEvidence(m.targetedPrefixes <= m.boundaries, where + ' targeted prefixes');
+        check(m.targetedComparisons === m.targetedPrefixes, where + ' targeted comparisons');
         check(m.futures === 30 && m.boundaries <= n && m.compared <= m.boundaries && m.compared > n / 8, where);
         break;
       case 'scanner':
         counts(m, 'scans');
         requireEvidence(
-          Array.isArray(m.skipped) && m.skipped.length === 4 && Array.isArray(m.resumed) && m.resumed.length === 4,
+          [m.skipped, m.resumed].every((cells) => Array.isArray(cells) && cells.length === 4 && cells.every(count)),
           where
         );
         check(
@@ -148,9 +151,15 @@ export function checkGroups(plan, task, env, rows) {
         if (group === 'sessions') {
           counts(m, 'frames incremental undeclared rewinds withdrawn closed');
           counts(m.after, 'rewrite config math labels');
+          requireEvidence(
+            m.frames >= n &&
+              m.incremental <= m.frames &&
+              Math.max(m.undeclared, m.rewinds, ...Object.values(m.after)) <= m.incremental &&
+              Math.max(m.withdrawn, m.closed) <= m.frames,
+            where + ' frame counts'
+          );
           check(
-            m.incremental <= m.frames &&
-              m.incremental / m.frames > 0.1 &&
+            m.incremental / m.frames > 0.1 &&
               Object.values(m.after).every((x) => x >= Math.max(1, n / 10)) &&
               Math.min(m.undeclared, m.rewinds, m.withdrawn, m.closed) >= Math.max(1, n / 20),
             where
@@ -182,9 +191,17 @@ function validateProbes(tails, rounds, where) {
 function validateOracle(m, n, where) {
   counts(
     m,
-    'probesRun spliceableProbes incrementalProbes definitionChangingProbes spliceFloorBase snapshotNodesCompared snapshotPositions documentsProbed fullyBlindDocs defects snapshotFirings infoFindings'
+    'probesRun spliceableProbes incrementalProbes definitionChangingProbes definitionChangingSplices eligibleIncrementalProbes spliceFloorBase snapshotNodesCompared snapshotPositions documentsProbed fullyBlindDocs defects snapshotFirings infoFindings'
   );
   requireEvidence(m.spliceFloorBase === m.spliceableProbes - m.definitionChangingProbes, where + ' splice denominator');
+  // A splice that repaired a definition is real work, but its probe was
+  // excluded from the denominator. Exclude it from the numerator as well.
+  requireEvidence(
+    m.definitionChangingSplices <= m.definitionChangingProbes &&
+      m.eligibleIncrementalProbes === m.incrementalProbes - m.definitionChangingSplices &&
+      m.eligibleIncrementalProbes <= m.spliceFloorBase,
+    where + ' splice numerator'
+  );
   const rounds = (m.probesRun - m.spliceableProbes) / 2;
   validateProbes(m.spliceableProbes, rounds, where);
   requireEvidence(
@@ -202,7 +219,7 @@ function validateOracle(m, n, where) {
       m.spliceableProbes > 0 &&
       m.spliceableProbes <= m.probesRun &&
       m.spliceFloorBase > 0 &&
-      m.incrementalProbes / m.spliceFloorBase > 0.5 &&
+      m.eligibleIncrementalProbes / m.spliceFloorBase > 0.5 &&
       m.snapshotNodesCompared / m.spliceableProbes > 1 &&
       m.snapshotPositions / m.spliceableProbes > 0.5 &&
       m.fullyBlindDocs <= m.documentsProbed &&
@@ -214,15 +231,24 @@ function validateOracle(m, n, where) {
     check(m.fullyBlindDocs / m.documentsProbed < 0.12, where + ' blind documents');
 }
 
-const hazardMarkers =
+export const hazardMarkers =
   'inlineMath inlineMathOpen inlineMark inlineStrike inlineEmoji inlineAutolink inlineTypography outdentedCloser indentedCloseTag containerCodeCloseTag proseBracketTaint codeSpanMasking crossLineSelfClosing selfContainedCdataPi multiLineDecl multiLineCdata documentStructure multiLineDefTitle indentedCodeScanned underCountEdge unclosedRawOpener overlappingTerminator invalidLinkDef rawTextBlock type1Boundary proseTruncatedTag proseTruncatedClose crossLineTagGarbage danglingQuote bogusComment quotedGtOnTagLine nonType6QuotedGt closeWithAttrsInParagraph rawTextElement inlineRawTextSpan loneCr reviewShapes treeQuirks unicodeBlank failedInlineLink crossLineRef foreignContent insertionMode scriptEscape scopeBarrier headRoutedCapture rawPhaseSplit preBogusOpener sealReleasePiercer rawTextRunOn containerHeldRemnant leadingBom tabIndent tagNamePrefix taskBox taskNested taskSetextReclaim taskTableReclaim taskLazyMarker taskLateDef taskEmptyMarker';
 function validateFuzz(m, n, group, where) {
   if (group === 'cross-chunk') {
-    counts(m, 'incremental');
+    counts(m, 'frames changes incremental');
+    requireEvidence(m.frames >= n && m.changes <= n, where + ' schedule');
+    for (const mode of ['baseline', 'defaults']) {
+      const actual = m[mode];
+      counts(actual, 'frames changes incremental');
+      requireEvidence(actual.incremental <= actual.frames, where + ' ' + mode + ' splices');
+      check(actual.frames === m.frames && actual.changes === m.changes, where + ' ' + mode + ' schedule');
+    }
+    requireEvidence(m.incremental === m.baseline.incremental + m.defaults.incremental, where + ' splice total');
     return check(m.incremental > 0, where);
   }
   counts(m, 'frames incrementalFrames repairedFrames taskReleased');
   counts(m.mathOff, 'frames incrementalFrames');
+  requireEvidence(m.repairedFrames <= m.incrementalFrames && m.taskReleased <= n, where + ' repair or release count');
   const floor = Math.max(1, Math.floor(n / 200));
   check(
     m.frames > 0 &&
@@ -463,6 +489,20 @@ function censusParts(band, depth, shards) {
   expectedCensus.set(key, result);
   return result;
 }
+// Keep the order of profiles and every option value. The insertion order of
+// keys in the scanner's serialized object has no effect on a scan.
+function sameCensusProfiles(profiles) {
+  if (!Array.isArray(profiles) || profiles.length !== censusProfiles.length) return false;
+  try {
+    return isDeepStrictEqual(
+      profiles.map((s) => typeof s === 'string' && JSON.parse(s)),
+      censusProfiles
+    );
+  } catch {
+    return false;
+  }
+}
+
 function checkCensus(plan, task, rows) {
   requireEvidence(
     isDeepStrictEqual(
@@ -507,9 +547,7 @@ function checkCensus(plan, task, rows) {
     const depth = group === 'fragment' ? plan.parameters.censusK : plan.parameters.censusNameK;
     const expected = censusParts(group, depth, plan.shards)[task.shard];
     requireEvidence(
-      digest === expected.digest &&
-        isDeepStrictEqual(m?.catalog, census.catalog) &&
-        isDeepStrictEqual(m?.profiles, census.profiles),
+      digest === expected.digest && isDeepStrictEqual(m?.catalog, census.catalog) && sameCensusProfiles(m?.profiles),
       where + ' domain'
     );
     for (const [field, value] of Object.entries(expected.counters))

@@ -6,7 +6,7 @@ import { prepareLocal, toolchain } from './prepare.mjs';
 import { sampleResources } from './resources.mjs';
 import { prepareRemote, cleanupRemote, openHost, executeTask } from './transport.mjs';
 import { configure, eta, flushHistory, limitHost } from './scheduler.mjs';
-import { Controller, remaining, pending } from './controller.mjs';
+import { Controller, finalPhase, remaining, pending } from './controller.mjs';
 import { makePlan, commitPlans, exportPlan } from './planning.mjs';
 import { digest, requirements } from './evidence.mjs';
 import { id } from './ledger.mjs';
@@ -65,6 +65,7 @@ export class Pool {
     this.plans = new Map(batch.runs.map((r) => [r.runId, ledger.plan(r.runId)]));
     for (const plan of this.plans.values()) exportPlan(ledger, plan);
     this.controller = new Controller(ledger, batch, this.plans);
+    this.controller.hosts = this.hosts;
     if (runId) this.controller.selected = new Set([runId]);
     this.unavailable = [];
     this.lastSnapshot = 0;
@@ -102,7 +103,9 @@ export class Pool {
       this.batch.stopped ||
       !this.plans.size ||
       this.batch.runs.some((r) =>
-        r.attempts.some((a) => pending(a) && !this.controller.inflight.has(a.identity.attemptId))
+        r.attempts.some(
+          (a) => pending(a) && (a.status !== 'running' || !this.controller.inflight.has(a.identity.attemptId))
+        )
       )
         ? null
         : eta(remaining(this.batch, this.plans, this.controller.selected), hosts);
@@ -173,6 +176,7 @@ export class Pool {
         if (!host) return;
         if (event.closed) {
           host.admitted = false;
+          controller.abort((entry) => entry.host === host && entry.attempt.status === 'unresolved');
           host.reason = event.error || 'Host channel closed';
         }
       },
@@ -324,11 +328,17 @@ export class Pool {
                 this.snapshot();
                 controller.save();
               }
-            } else if (work.length && !work.some(({ plan }) => ready.some((h) => h.suites.includes(plan.suite)))) {
-              // A mixed batch may outlive its only DOM-capable host. Leave
-              // the remaining tasks untouched for a compatible resume.
-              for (const h of ready) h.reason = 'Remaining tasks require Node ' + DOM_NODE_RANGE;
-              break;
+            } else if (work.length) {
+              const compatible = ready.filter((h) => work.some(({ plan }) => h.suites.includes(plan.suite)));
+              if (!compatible.length) {
+                // A mixed batch may outlive its only DOM-capable host. Leave
+                // the remaining tasks untouched for a compatible resume.
+                for (const h of ready) h.reason = 'Remaining tasks require Node ' + DOM_NODE_RANGE;
+                break;
+              }
+              // No channel remains to release a slot. Keep the original
+              // attempts for reconciliation when the host is admitted again.
+              if (compatible.every((h) => controller.occupied(h) >= h.slots)) break;
             }
           }
         }
@@ -348,19 +358,7 @@ export class Pool {
       }
       for (const h of batch.hosts) if (h.status === 'ready') h.status = 'closed';
       batch.remainingMinutes = null;
-      batch.phase = batch.stopped
-        ? 'failed'
-        : batch.runs.length && batch.runs.every((r) => r.status === 'passed')
-          ? 'passed'
-          : batch.runs.some((r) => r.attempts.some(pending))
-            ? 'unresolved'
-            : batch.runs.some((r) => r.status === 'blocked')
-              ? 'blocked'
-              : batch.paused || batch.runs.some((r) => r.paused)
-                ? 'paused'
-                : batch.runs.some((r) => r.cancelled)
-                  ? 'cancelled'
-                  : 'incomplete';
+      batch.phase = finalPhase(batch);
       controller.save();
     }
     return batch;

@@ -64,6 +64,8 @@ pnpm soak host add infra --batch BATCH_ID
 
 Each host sets its concurrency once when it joins. The controller uses the effective CPU count and available memory, reserving one CPU and 1 GiB for the host and budgeting 1.5 GiB per slot. Small hosts can run one task if they pass admission. The scheduler fills compatible free slots immediately. Only verified timings for the same leg, budget and slot count on that host refine estimates. The admission probe checks behavior only. Heartbeats, task completions and retries leave the slot count unchanged.
 
+The scheduler starts one task from each available leg, beginning with `math-preview` when present. In release runs it then favors retries and gives `core` and `state` an early share alongside longer tasks. It spreads unmeasured work on a new host and uses comparable timings to steer long tasks away from slower hosts near the end. These preferences never hold a compatible slot open.
+
 Use `--workers` for a local cap or `--host infra:6` for a remote cap. A lower limit lets active tasks finish. `pnpm soak host limit infra auto --batch BATCH_ID` restores the capacity calculated at admission. Removing and adding a host takes a fresh snapshot.
 
 Removal drains active tasks unless you add `--now`. A missed 15-second heartbeat suspends new dispatch to the host. An expired 60-second lease requests a stop. Loss of contact alone cannot prove that an attempt stopped or passed.
@@ -74,11 +76,17 @@ Removal drains active tasks unless you add `--now`. A missed 15-second heartbeat
 
 **Build checks.** Isolated workers hash the full build once and make private inputs read-only. Each task checks the file list, file identity, timestamps, permissions and workspace links before and after the test. A change or an unavailable metadata check requires a full content check. Development runs keep the full check.
 
-**Remote results.** If the transfer breaks or no new bytes arrive for two minutes, the controller requests the same sealed files once more. SSH heartbeats do not extend this interval. A second interruption leaves the attempt unresolved until reconciliation. A transfer retry never reruns the test. After the controller verifies and commits a successful attempt, it acknowledges the receipt so the worker can discard its duplicate files. The dispatch record remains on the worker. Failed, interrupted and unresolved attempts keep their evidence.
+**Lost SSH task channel.** If the worker stays connected, the controller checks for the original attempt's receipt on the same host and epoch up to three times, immediately and around 15 and 75 seconds after the loss. These checks never start another test. The slot stays reserved until the controller verifies that the process group exited or never started. A missing receipt leaves the attempt unresolved.
 
-**Pause and resume.** `pnpm soak pause --batch BATCH_ID` stops new dispatch and lets active tasks finish. Add `--now` or press Ctrl-C in the foreground controller to request interruption. Use `pnpm soak resume --batch BATCH_ID` to reconcile receipts and continue on the original commit. Name SSH hosts again with `--host`, especially when they hold outstanding attempts. Substitute `RUN_ID` for `--batch BATCH_ID` to act on a single suite. Confirmed interruptions can be retried. Missing results remain unresolved. `pnpm soak cancel RUN_ID` permanently abandons an unfinished plan after reconciliation. Its successes cannot be reused and its seeds stay reserved. Failures, invalid results and unresolved attempts remain in the history.
+**Remote results.** If the file transfer breaks or no new bytes arrive for two minutes, the controller requests the same sealed files once more. SSH heartbeats do not extend this interval. A second interruption leaves the attempt unresolved until reconciliation. A transfer retry never reruns the test. After the controller verifies and commits a successful attempt, it acknowledges the receipt so the worker can discard its duplicate files. The dispatch record remains on the worker. Failed, interrupted and unresolved attempts keep their evidence.
 
-**Investigate a failure.** A confirmed failure stops the batch. Use the identifiers from `status` to find the original input and any shrunk example.
+**Pause and resume.** `pnpm soak pause --batch BATCH_ID` lets active tasks finish. Add `--now` or press Ctrl-C in the foreground controller to request interruption. `pnpm soak resume --batch BATCH_ID` reconciles receipts on the original hosts and continues eligible plans on their original commit. Specify SSH hosts again with `--host`. A confirmed interruption restarts that task from its original input. A missing receipt leaves the attempt `unresolved` and prevents duplicate dispatch. Retired plans can still receive late receipts.
+
+`status` suggests a command for the remaining work (`next` in `--json`). Use `RUN_ID` in place of `--batch BATCH_ID` to control one suite. A batch resume leaves individually paused plans on hold. If another suite has been replaced since a batch pause, resume the eligible suite by run ID. Other pending plans stay paused.
+
+`pnpm soak cancel RUN_ID` permanently abandons an unfinished plan. Its successes cannot be reused and its seeds stay reserved. Failures, invalid results and unresolved attempts remain in the history. The controller still checks late receipts for cancelled or superseded plans. A late failure stops the batch, and a late success cannot certify the plan.
+
+**Investigate a failure.** An assertion failure (`failed`) stops dispatch across the batch and requests interruption of all running tests. Invalid evidence or exhaustion of the shared stall/OOM retry also stops the batch (`blocked`). A late assertion failure takes precedence even during cancellation. Use the ID from `status` to inspect the original input and any shrunk example.
 
 ```sh
 pnpm soak failure FAILURE_ID
@@ -88,7 +96,7 @@ pnpm soak replay RUN_ID TASK_ID --attempt ATTEMPT_ID
 pnpm soak repair --file repair.json
 ```
 
-First replay the original commit. Try the fix against the working tree or a specific commit and turn the failing input into a regression test. A repair record supplies `failureId`, `rootCause`, the full fix `commit`, `acceptance`, affected `suites` and a `reasons` entry per suite. Include the verified `replay` ID when available. The controller cross-checks that scope against Git. A lost host requires explicit disposition of every missing attempt and verified replay of the original inputs. A repair records the decision. Run `plan` again to see what needs new release evidence.
+First replay the original commit. Try the fix against the working tree or a specific commit and turn the failing input into a regression test. A repair record supplies `failureId`, `rootCause`, the full fix `commit`, `acceptance`, affected `suites` and a `reasons` entry per suite. Include the verified `replay` ID when available. The controller cross-checks that scope against Git. A lost host requires explicit disposition of every missing attempt and verified replay of the original inputs. After recording the repair, run `pnpm soak plan`. Only unaffected current plans may resume. Use `pnpm soak run` for fresh evidence on affected suites.
 
 **Confirmed test false positives.** An implementation failure still requires an implementation fix. If review confirms that the comparison was wrong, set `"classification": "test-false-positive"` and explain the independent check in `acceptance`. Reproduce the recorded assertion on its original commit, run `pnpm soak replay --failure FAILURE_ID --target FIX_COMMIT`, and supply the second replay ID in `replay`. Change the failing test entry and keep any additional changes to unit tests in the same suite. Keep the original failure and both replay directories for verification. Resume unaffected plans and run every affected suite from scratch.
 
@@ -97,6 +105,8 @@ If a later test-only fix changes the same entry, replay the original failure on 
 ## Read a passing report
 
 `pnpm soak verify RUN_ID` independently checks one package archive offline. Check the tested commit, the suite and its task count, the `release` profile and `fresh` run kind. For example, 14 verified React tasks cover the React suite. Hydration, server entries, rich components, Mantine and browser behavior need their own CI results.
+
+After release, you may remove an obsolete success-only directory under `runs/` as a whole. Never trim individual files or remove active evidence, failures or replays.
 
 A single archive cannot establish the complete project history. Before approval, use [release validation](#manual-release-approval) to check all affected suites, outstanding failures, required smoke and the actual candidate together.
 
@@ -113,6 +123,10 @@ A batch can contain one independent plan per affected suite. A full release acro
 The [release profile](../../../../scripts/soak/profiles/release.json) defines all budgets, including 4,000 sessions per `core` shard and 1,000 each for `react` and `vue`. Incremental legs use `optimistic` references. CI covers the L4 rule separately. Probe, smoke and replay results serve diagnostics or compatibility checks.
 
 Project state defaults to `~/.local/state/ai-markdown-soak/<project>/`, shared by linked worktrees. Under `runs/<runId>/`, `plan.json` records the inputs and `evidence.json` indexes verified attempts and coverage. Each `attempts/<taskId>/<attemptId>/` holds a receipt (`attempt.json`), ordered events (`events.jsonl`) and `task.log`. Successful attempts also need `runtime.json` and `vitest.json`. Preserve these originals for review. The performance cache in `~/.cache/ai-markdown-soak/<project>/` can be regenerated.
+
+A new release or smoke batch supersedes previous evidence for the suites it covers in that profile, even if preparation fails. An incomplete run or missing archive cannot fall back to an older pass. Only the latest complete smoke batch on the exact candidate counts.
+
+Keep the ledger, release checks, original failures and referenced replays when moving machines. An old assertion can be treated as settled only when the published base’s local check lists it as resolved and the sealed failure, events, repair and any replay still verify. Otherwise normal repair review applies. Publication alone never clears missing receipts or invalid evidence.
 
 **Moving the controller.** Stop dispatch, let active tasks finish and reconcile outstanding attempts first. With the controller offline, use `pnpm soak backup DESTINATION` to snapshot `ledger.db` and checksum the files in `runs/`, `checks/` and `replays/`. Copy the backup and the required Git commits and tags separately. Run `pnpm soak restore SOURCE` on the new machine before creating its project state. Restore rejects existing destinations and changed files. Keep only one active controller history and check `pnpm soak status` and `pnpm soak plan` after restoring.
 
@@ -133,9 +147,11 @@ The legs belong to four suites. `core`, `react` and `vue` each have the leg of t
 
 The report names the suites and the legs to run. `pnpm soak plan` selects them automatically. The adapters' `rich` entries, server entries, browser behavior, hydration, Mantine, documentation and package version metadata are not covered by any leg and use their CI gates.
 
-Independent package tags such as `rehype-katex-v1.0.0` exclude the engine. Release CI passes `--release-tag` to skip the full engine campaign and its approval for these tags. Normal release checks and any required bounded smoke still run. The next train assesses all changes since the previous train tag, including changes shipped independently.
+Independent package tags such as `rehype-katex-v1.0.0` exclude the engine. Release CI passes `--release-tag` to skip the full engine campaign and its approval for these tags. Normal release checks and any required bounded smoke still run. The next train assesses all changes since the last published train, including changes shipped independently.
 
-`pnpm check:soak-impact` compares the committed candidate with the nearest preceding train tag. Use `--base <commit-or-tag> --head <commit>` for an explicit ancestor range. PR CI assesses the checked-out merge candidate cumulatively; release CI reassesses the final candidate. The report separates **full campaign reasons** from **bounded smoke reasons**:
+`pnpm check:soak-impact` reads `scripts/soak/train-base.json` from the candidate commit. After a train publishes successfully, maintainers update `tag` and the full `commit` SHA once in a follow-up commit. Leave them unchanged for an independent release, failed workflow or partial upload.
+
+The tag must resolve to the recorded commit in the candidate’s first-parent history and match the version in that commit’s root `package.json`. Missing or inconsistent data, or another intervening train tag, requires all four suites and smoke for a train. A manual recovery can account for its exact tag and SHA only. CI assesses both the original tag and workflow checkout. Use `--base <commit-or-tag> --head <commit>` for a diagnostic comparison. The report lists full campaign and smoke reasons separately.
 
 | Change                                                                                                                                                                        | Required verification                                 |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -146,7 +162,7 @@ Independent package tags such as `rehype-katex-v1.0.0` exclude the engine. Relea
 
 Which suites load a source file is computed, not listed. The assessment follows the runtime imports of each suite's leg files through the workspace, before and after the change. An import of another package's entry point leads to everything that entry point loads, because the built package runs all of it. The adapters' `rich` entries concern no suite. The parts they share with the plain components in `@ai-markdown/core/components` are loaded by both adapter suites. A file no suite reaches cannot change what a campaign observes; its own tests in CI cover it. If a suite's import graph cannot be resolved completely, every change to a package it may load requires that suite.
 
-A test framework upgrade alone does not invalidate the engine's broad random/exhaustive coverage. It must still prove that the actual legs execute correctly under the new tools. Smoke runs 22 tasks across two shards with a fixed replay seed, 1,000 samples for each fuzz leg (300 for `state`, 100 sessions for `core`, 40 for `react` and `vue`), 100 oracle samples and K=2 census/name bands. It keeps existing assertions and anti-vacuity floors and validates test counts, effective environments and structured reports. It cannot substitute for a fresh release campaign. Both CI and release verification run smoke automatically when requested; failure blocks verification. When both kinds of change occur, smoke runs in CI and the full release gate still applies.
+A test framework upgrade alone does not invalidate the engine's broad random/exhaustive coverage. It must still prove that the actual legs execute correctly under the new tools. Smoke runs 22 tasks across two shards with a fixed replay seed, 1,000 samples for each fuzz leg (300 for `state`, 100 sessions for `core`, 40 for `react` and `vue`), 100 oracle samples and K=2 census/name bands. It keeps existing assertions and anti-vacuity floors and validates test counts, effective environments and structured reports. It cannot substitute for a fresh release campaign. CI and the release workflow run the requested smoke automatically. A failure blocks verification. When both kinds of change occur, smoke runs in CI and the full release gate still applies.
 
 Dependency impact follows the historical lockfile, including transitive and linked workspace dependencies. Runtime and generator dependencies take priority even if also used by tools. Only known dev-only test tools and `@types/*` are excluded from the full graph; unknown engine dev dependencies remain significant. Stryker-only patches and unrelated overrides do not trigger soak. Patches affecting the engine/build graph still require full soak; patches affecting execution tools require smoke. Resolution policies are judged by the frozen lockfile's resolved graph. For `core`, `react` and `vue`, only the packages their legs import count, with everything those resolve to. Excluding an engine workspace or failing to resolve dependency impact requires full soak. Linked generator source changes are tracked even outside `packages/engine`. `corpus/documents` remains verification input, not documentation.
 
@@ -156,18 +172,20 @@ CI and release verification run `pnpm check:soak-coverage` even if neither campa
 
 Policy and control-test changes are checked by `pnpm test:soak-control`, rather than by running an algorithm campaign that does not exercise them. Worker, metadata and verification changes additionally require smoke. Sampling scripts, the shared soak contract, release profile and unknown soak scripts remain full-campaign inputs. Node pins are compared per engine verification job (including matrix pins); unrelated documentation jobs do not trigger smoke. Removed or renamed verification jobs require compatibility verification.
 
-CI displays **FULL required before release**, **SMOKE verified**, or **NOT REQUIRED**. Failed assessment or smoke fails the check. A successful assessment is not full-soak evidence. Missing prior train tags require an initial full campaign; invalid Git ranges fail the check. Publication still requires the existing human approval only when full soak is required.
+CI displays **FULL required before release**, **SMOKE verified**, or **NOT REQUIRED**. Failed assessment or smoke fails the check. A successful assessment is not full-soak evidence. Invalid explicit Git ranges fail the check. Publication still requires the existing human approval only when full soak is required.
 
 ## Manual release approval
 
-Start from a clean checkout of the exact candidate. For a tagged release the candidate must match the local release tag. For manual workflow recovery, check out the actual workflow commit and include `--workflow-sha SHA` in both commands. Replace `CHECK_ID` with the ID returned after a successful check.
+Start from a clean checkout of the exact candidate. For a tagged release the candidate must match the local release tag. For manual workflow recovery, check out the actual workflow commit and include `--workflow-sha SHA` in both commands. If a regular run on that recovery checkout required all suites and smoke because the base was ambiguous, local validation retains that requirement on the same commit. Replace `CHECK_ID` with the ID returned after a successful check.
 
 ```sh
 pnpm check:release-soak --tag "$RELEASE_TAG"
 pnpm check:release-soak --tag "$RELEASE_TAG" --check CHECK_ID
 ```
 
-The first check validates complete plans, outstanding issues and required smoke. A passing suite on an ancestor can count if the inputs it loads have stayed unchanged. After a React-only fix, for example, an unaffected engine plan may still count. Partial results from different runs cannot be combined within one suite. A green replay cannot clear a failure. The second check repeats validation before approval and rejects a stale summary.
+The first check starts required smoke only after all required suites pass and blockers are resolved. If the current smoke can continue, follow the suggested command (`pnpm soak resume RUN_ID` or `pnpm soak resume --batch BATCH_ID`) and check again. The second check only revalidates existing evidence and rejects a stale summary.
+
+Within the same release cycle, the latest plan for a suite may come from an ancestor if the candidate and every intervening recorded candidate preserve its inputs. Reverting an invalidating change cannot restore that plan. Each suite must pass in one plan. Replay alone cannot clear a failure.
 
 When the release workflow requests `soak-approval`, compare the candidate, baseline and required suites in its summary with the checked result. Include the tested SHA, check ID, run IDs and evidence location or summary in the approval comment. The reviewer inspects the local evidence. CI cannot read files on the controller. Reject the job if validation fails. Missing, rejected or cancelled required approval blocks publication.
 
