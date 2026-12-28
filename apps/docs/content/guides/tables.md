@@ -14,8 +14,6 @@
 
 Register the component under `table`.
 
-Skip the install command if you already have `@ai-markdown/styles`. When adding it to an existing app, [match your React or Vue adapter version](troubleshooting.md#the-build-cannot-find-ai-markdownstyles).
-
 <!-- framework-tabs -->
 
 **React**

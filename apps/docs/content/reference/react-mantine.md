@@ -18,8 +18,8 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 ```
 
 - Check the React requirements of your Mantine version. For example, Mantine 9.9.1 requires React and React DOM `^19.2.0`.
-- Match `@mantine/hooks` and `@mantine/code-highlight` to your `@mantine/core` version. Match `@ai-markdown/react-mantine` to `@ai-markdown/react`.
-- For [tables and images](#custom-components) or a [custom language renderer](../guides/code-blocks.md?framework=mantine#custom-rendering-for-a-language), add `@ai-markdown/styles` at the same version as `@ai-markdown/react`.
+- For an existing app, check the [package versions](../guides/getting-started.md#versions) before adding dependencies.
+- For [tables and images](#custom-components) or a [custom language renderer](../guides/code-blocks.md?framework=mantine#custom-rendering-for-a-language), add `@ai-markdown/styles`.
 
 ### Peer dependencies
 
@@ -235,7 +235,7 @@ Without `colorScheme`, the component follows `MantineProvider`. Under `auto` it 
 
 ## Custom components
 
-Tables and images can be [registered](../guides/optional-components.md) too. They use the React components. [Match the version](../guides/troubleshooting.md#the-build-cannot-find-ai-markdownstyles) of `@ai-markdown/styles` to `@ai-markdown/react`.
+You can also [register the React table and image components](../guides/optional-components.md). Their styles come from `@ai-markdown/styles`.
 
 ```bash
 pnpm add @ai-markdown/styles

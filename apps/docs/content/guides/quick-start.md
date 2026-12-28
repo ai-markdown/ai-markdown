@@ -11,6 +11,7 @@ To parse Markdown or generate HTML in Node.js, start with [Engine and Core witho
 - Install KaTeX even if your content has no formulas.
 - Servers and build tools need Node `>=22.12.0`.
 - With npm, pass the same package list to `npm install`.
+- If you already use AI Markdown or Mantine, [check which packages need matching versions](getting-started.md#versions).
 
 <!-- framework-tabs -->
 
@@ -45,8 +46,6 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 ```
 
 - Mantine 9.9.1, for example, requires React and React DOM `^19.2.0`.
-- If you already use Mantine, add only the missing Mantine packages at the same version as `@mantine/core`.
-- Keep `@ai-markdown/react-mantine` and `@ai-markdown/react` on the same version.
 - Install `mermaid` for the default entry. Without it, some bundlers fail while Vite builds the app without working diagrams. See [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out).
 
 <!-- /framework-tabs -->

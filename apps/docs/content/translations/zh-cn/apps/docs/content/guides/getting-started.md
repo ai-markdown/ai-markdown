@@ -54,6 +54,8 @@ AI Markdown 由九个包组成。大多数应用只需按[快速开始](quick-st
 
 ## 安装
 
+以下命令适用于已有的 React 或 Vue 项目。已使用 AI Markdown 或 Mantine 的项目只需补装缺少的包，安装前请[核对版本](#versions)。
+
 <!-- framework-tabs -->
 
 **React**
@@ -93,7 +95,6 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   highlight.js katex mermaid@^12.4.1
 ```
 
-- 所有 `@mantine/*` 包的版本都要与 `@mantine/core` 一致。已使用 Mantine 的项目只需补装缺少的包。
 - Mantine 使用其他高亮器时，可以不安装 `highlight.js`。
 - 使用[独立入口](#default-and-independent-entries)时，可以不安装 `mermaid`。
 - 使用[表格](tables.md)、[图片](images.md)组件或[自定义语言预览](code-blocks.md?framework=mantine#custom-rendering-for-a-language)的工具栏时，另需安装 `@ai-markdown/styles`。
@@ -172,12 +173,18 @@ pnpm add @ai-markdown/code-language-detector
 
 本指南针对 `3.13.4` 版本系列。该版本之后合并、尚未发布的改动见[未发布](release-highlights.md#unreleased)。
 
-有些包管理器会等新版本发布一段时间后才允许安装。省略版本号时，你可能会装到较早的版本。需要可复现的构建时，请固定版本并保留锁文件。可以用以下命令对比已安装版本和 npm 的 `latest`，并查看对等依赖要求。
+- **统一发布的包**　在 `@ai-markdown` 下，`react`、`vue`、`react-mantine`、`styles`、`core` 和 `engine` 统一发布。补装其中任何一个包时，版本号须与已安装的包完全一致。
+- **独立包** `rehype-katex`、`remark-mark-highlight` 和 `code-language-detector` 各自维护版本号。
+- **Mantine** 的 `@mantine/hooks`、`@mantine/code-highlight` 等 `@mantine/*` 包都要与已安装的 `@mantine/core` 版本一致。
+
+用下面的命令对比已安装版本和 npm 上的版本。第二条命令以 Vue 适配器为例，查看最新版本及其对等依赖要求。
 
 ```bash
-pnpm list "@ai-markdown/*"
+pnpm list "@ai-markdown/*" "@mantine/*"
 pnpm view @ai-markdown/vue dist-tags.latest peerDependencies
 ```
+
+要复现构建结果，请固定版本并保留锁文件。安装时遇到对等依赖冲突，见[包版本冲突](troubleshooting.md#package-version-conflicts)。
 
 <span id="notes-for-vue"></span>
 <span id="published-release-and-main"></span>
@@ -195,13 +202,11 @@ pnpm view @ai-markdown/vue dist-tags.latest peerDependencies
 
 ### 升级
 
+升级前先看[版本更新](release-highlights.md)，次版本也可能需要调整代码。统一发布的包要一起升级。以下命令也会升级项目中已安装的独立包。
+
 ```bash
 pnpm update --latest "@ai-markdown/*"
 ```
-
-- **统一发布**：`styles`、`engine`、`core`、`react`、`vue` 和 `react-mantine` 使用同一版本号，已安装的包需要一起升级。
-- **独立版本**：`rehype-katex`、`remark-mark-highlight` 和 `code-language-detector` 可以单独升级。
-- 升级前请查看[版本更新](release-highlights.md)，次版本也可能需要调整代码。
 
 <span id="runtime-requirements"></span>
 

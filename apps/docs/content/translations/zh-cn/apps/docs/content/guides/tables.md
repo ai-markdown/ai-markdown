@@ -18,8 +18,6 @@
 
 把组件注册到 `table`。
 
-已安装 `@ai-markdown/styles` 的项目可以跳过安装命令。补装时，请[选择与 React 或 Vue 适配器相同的版本](troubleshooting.md#the-build-cannot-find-ai-markdownstyles)。
-
 <!-- framework-tabs -->
 
 **React**

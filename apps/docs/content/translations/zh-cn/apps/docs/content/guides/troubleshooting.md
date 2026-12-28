@@ -9,10 +9,10 @@
 
 ## 基本检查
 
-检查项目用到的这些包是否版本一致。
+先查看已安装的包，对照[版本要求](getting-started.md#versions)检查。
 
 ```sh
-pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/react-mantine @ai-markdown/styles
+pnpm list "@ai-markdown/*" "@mantine/*"
 ```
 
 然后在出现问题的位置渲染一条固定消息：
@@ -25,6 +25,21 @@ It is **raining**. See the [forecast](https://example.com/forecast).
 - 显示不正常时，检查样式表、自定义组件和安装。
 
 升级后出现错误，见[迁移](framework-transition.md#look-up-an-error)。
+
+<span id="package-version-conflicts"></span>
+
+## 包版本冲突
+
+遇到 npm 的 `ERESOLVE` 或 pnpm 的对等依赖警告时，先[检查已安装的版本](#basic-check)。省略版本号时，包管理器可能选中比项目当前版本更新或更旧的版本。例如，[pnpm 11](https://pnpm.io/blog/releases/11.0) 默认会跳过发布未满 24 小时的版本（`minimumReleaseAge`）。
+
+- **AI Markdown**　补装 `styles` 或 `core` 时，版本要与 React 或 Vue 适配器一致。补装 `react-mantine` 时，版本要与 `@ai-markdown/react` 一致。参见[样式包示例](#the-build-cannot-find-ai-markdownstyles)或[一起升级](getting-started.md#upgrading)。
+- **Mantine**　如果 `@mantine/core` 和 `@mantine/hooks` 都是 `9.9.1`，可以用下面的命令补装代码高亮包。请将版本号替换为项目中 `@mantine/core` 的实际版本。
+
+```sh
+pnpm add --save-exact @mantine/code-highlight@9.9.1
+```
+
+如果冲突的包已经写入 `package.json`，请把它改为不带 `^` 或 `~` 的精确版本，再运行 `pnpm install`。使用 pnpm 11 时，可运行 `pnpm peers check` 确认冲突是否已解决。
 
 <span id="repeated-or-mixed-text"></span>
 <span id="文字重复或串到别的回答"></span>

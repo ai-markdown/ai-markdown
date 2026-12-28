@@ -90,7 +90,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   highlight.js katex mermaid@^12.4.1
 ```
 
-Match `@ai-markdown/react-mantine` to `@ai-markdown/react`. If you already use Mantine, add only the missing Mantine packages at the same version as `@mantine/core`. Follow the [Mantine quick start](https://ai-markdown.github.io/docs/guides/quick-start/?framework=mantine) for providers and CSS import order.
+Follow the [Mantine quick start](https://ai-markdown.github.io/docs/guides/quick-start/?framework=mantine) for providers and CSS import order.
 
 [Streaming chat](https://ai-markdown.github.io/docs/guides/chat/?framework=mantine) · [Code blocks](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine) · [Mantine props](https://ai-markdown.github.io/docs/react/mantine/#props)
 

@@ -22,7 +22,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   highlight.js katex mermaid@^12.4.1
 ```
 
-Match `@ai-markdown/react-mantine` to `@ai-markdown/react`. In an existing Mantine app, add only missing Mantine packages at the same version as `@mantine/core`. For Shiki or an entry without Mermaid, see [Compatibility](#compatibility).
+In an existing app, check the [package versions](https://ai-markdown.github.io/docs/guides/getting-started/#versions) before adding dependencies. For Shiki or an entry without Mermaid, see [Compatibility](#compatibility).
 
 ## Quick Start
 

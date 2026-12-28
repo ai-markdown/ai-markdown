@@ -23,8 +23,6 @@ Add the package name in front, such as `@ai-markdown/react/components/table` or 
 
 ## Register all components
 
-Omit `@ai-markdown/styles` if already installed. If your adapter is on an older release, [install the matching version of the styles package](troubleshooting.md#the-build-cannot-find-ai-markdownstyles) separately.
-
 <!-- framework-tabs -->
 
 **React**

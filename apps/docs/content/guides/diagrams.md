@@ -16,8 +16,6 @@ The code block component draws `mermaid` fences as diagrams. Mantine includes it
 
 ## Render a Mermaid diagram
 
-Omit `@ai-markdown/styles` if already installed. If your adapter is on an older release, [install the matching version of the styles package](troubleshooting.md#the-build-cannot-find-ai-markdownstyles) separately.
-
 <!-- framework-tabs -->
 
 **React**
