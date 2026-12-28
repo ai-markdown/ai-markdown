@@ -5,7 +5,7 @@
  * `pnpm --filter @bench/corpus validate` fails if this file and the
  * installed KaTeX have drifted apart.
  *
- * Derived from KaTeX 0.18.2's own tables and then filtered by
+ * Derived from KaTeX 0.18.10's own tables and then filtered by
  * rendering every candidate with `throwOnError`. Coverage below is what
  * survived out of the distinct public names; `excluded.json` lists what
  * is left out: private names, and four commands that show nothing. The gate
@@ -13,13 +13,13 @@
  *
  *   math symbols    468 of  468
  *   text symbols     68 of   68
- *   characters     2513 of 2513
- *   functions       273 of  273
- *   macros          283 of  283
+ *   characters     2514 of 2514
+ *   functions       275 of  275
+ *   macros          284 of  284
  *   environments     33 of   33
  */
 
-export const KATEX_VERSION = '0.18.2';
+export const KATEX_VERSION = '0.18.10';
 
 /** Every math-mode symbol KaTeX defines, grouped into inline formulas. */
 export const MATH_SYMBOLS: readonly string[] = [
@@ -112,8 +112,8 @@ export const LITERAL_CHARS: readonly string[] = [
   `x = ŘṘŚṤŠṦŜṠŤṪÚÙÜǗǛǕǙŨṸŪṺŬǓÛŮṼẂẀẄŴẆẌ`,
   `x = ẊÝỲŸỸȲŶẎŹŽẐŻάὰᾱᾰέὲήὴίὶϊΐῒῑῐόὸύὺϋ`,
   `x = ΰῢῡῠώὼΎῪΫῩῨΏῺℬℰℱℋℐℒℳℛℭℌℨ≠∉≘≙≚≛≝≞`,
-  `x = ≟⟂‼∌⌜⌝⌞⌟©®⋮∷∹≔≕⩴⟦⟧⦃⦄⦵∏∐∑⋀⋁⋂⋃⨀⨁⨂⨄`,
-  `x = ⨆∫∬∭∮∯∰`,
+  `x = ≟⟂‼∌⌜⌝⌞⌟©®⋮∷∹≔≕⩴⟦⟧↤⦃⦄⦵∏∐∑⋀⋁⋂⋃⨀⨁⨂`,
+  `x = ⨄⨆∫∬∭∮∯∰`,
   `\\text{0123456789·ð¥…ıȷßæœøÆŒØ–—‘’“”°£A}`,
   `\\text{BCDEFGHIJKLMNOPQRSTUVWXYZabcdefg}`,
   `\\text{hijklmnopqrstuvwxyzℂℍℕℙℚℝℤℎ𝐀𝐴𝑨𝔄𝕬}`,
@@ -194,11 +194,12 @@ export const MATH_FUNCTIONS: readonly string[] = [
   `{\\sin} \\quad {\\sinh} \\quad {\\sh} \\quad {\\tan} \\quad {\\tanh} \\quad {\\tg} \\quad {\\th} \\quad {\\det}`,
   `{\\gcd} \\quad {\\inf} \\quad {\\lim} \\quad {\\max} \\quad {\\min} \\quad {\\Pr} \\quad {\\sup} \\quad {\\int}`,
   `{\\iint} \\quad {\\iiint} \\quad {\\oint} \\quad {\\oiint} \\quad {\\oiiint} \\quad {\\operatornamewithlimits{x}} \\quad {\\overline{x}} \\quad {\\phantom{x} x}`,
-  `{\\vphantom{x} x} \\quad {\\pmb{x}} \\quad {\\raisebox{1em}{x}} \\quad {x \\relax} \\quad {\\rule{1em}{1em} x} \\quad {\\smash{x}} \\quad {\\sqrt{x}} \\quad {\\displaystyle x}`,
-  `{\\textstyle x} \\quad {\\scriptstyle x} \\quad {\\scriptscriptstyle x} \\quad {\\text{x}} \\quad {\\textrm{x}} \\quad {\\textsf{x}} \\quad {\\texttt{x}} \\quad {\\textnormal{x}}`,
-  `{\\textbf{x}} \\quad {\\textmd{x}} \\quad {\\textit{x}} \\quad {\\textup{x}} \\quad {\\emph{x}} \\quad {\\underline{x}} \\quad {\\vcenter{x}} \\quad {\\verb|x|}`,
-  `{\\"{x}} \\quad {\\c{x}} \\quad {\\r{x}} \\quad {\\H{x}} \\quad {\\v{x}} \\quad {\\textcircled{x}} \\quad {\\tiny x} \\quad {\\sixptsize x}`,
-  `{\\scriptsize x} \\quad {\\footnotesize x} \\quad {\\small x} \\quad {\\normalsize x} \\quad {\\large x} \\quad {\\Large x} \\quad {\\LARGE x} \\quad {\\huge x} \\quad {\\Huge x}`,
+  `{\\vphantom{x} x} \\quad {\\pmb{x}} \\quad {\\raisebox{1em}{x}} \\quad {\\reflectbox{x}} \\quad {\\mathreflectbox{x}} \\quad {x \\relax} \\quad {\\rule{1em}{1em} x} \\quad {\\smash{x}}`,
+  `{\\sqrt{x}} \\quad {\\displaystyle x} \\quad {\\textstyle x} \\quad {\\scriptstyle x} \\quad {\\scriptscriptstyle x} \\quad {\\text{x}} \\quad {\\textrm{x}} \\quad {\\textsf{x}}`,
+  `{\\texttt{x}} \\quad {\\textnormal{x}} \\quad {\\textbf{x}} \\quad {\\textmd{x}} \\quad {\\textit{x}} \\quad {\\textup{x}} \\quad {\\emph{x}} \\quad {\\underline{x}}`,
+  `{\\vcenter{x}} \\quad {\\verb|x|} \\quad {\\"{x}} \\quad {\\c{x}} \\quad {\\r{x}} \\quad {\\H{x}} \\quad {\\v{x}} \\quad {\\textcircled{x}}`,
+  `{\\tiny x} \\quad {\\sixptsize x} \\quad {\\scriptsize x} \\quad {\\footnotesize x} \\quad {\\small x} \\quad {\\normalsize x} \\quad {\\large x} \\quad {\\Large x}`,
+  `{\\LARGE x} \\quad {\\huge x} \\quad {\\Huge x}`,
 ];
 
 /** Every macro that renders standalone. */
@@ -218,20 +219,20 @@ export const MATH_MACROS: readonly string[] = [
   `{\\approxcoloncolon} \\quad {\\notni} \\quad {\\limsup} \\quad {\\liminf} \\quad {\\injlim} \\quad {\\projlim} \\quad {\\varlimsup} \\quad {\\varliminf} \\quad {\\varinjlim} \\quad {\\varprojlim}`,
   `{\\gvertneqq} \\quad {\\lvertneqq} \\quad {\\ngeqq} \\quad {\\ngeqslant} \\quad {\\nleqq} \\quad {\\nleqslant} \\quad {\\nshortmid} \\quad {\\nshortparallel} \\quad {\\nsubseteqq} \\quad {\\nsupseteqq}`,
   `{\\varsubsetneq} \\quad {\\varsubsetneqq} \\quad {\\varsupsetneq} \\quad {\\varsupsetneqq} \\quad {\\imath} \\quad {\\jmath} \\quad {\\llbracket} \\quad {\\rrbracket} \\quad {\\lBrace} \\quad {\\rBrace}`,
-  `{\\minuso} \\quad {\\darr} \\quad {\\dArr} \\quad {\\Darr} \\quad {\\lang} \\quad {\\rang} \\quad {\\uarr} \\quad {\\uArr} \\quad {\\Uarr} \\quad {\\N}`,
-  `{\\R} \\quad {\\Z} \\quad {\\alef} \\quad {\\alefsym} \\quad {\\Alpha} \\quad {\\Beta} \\quad {\\bull} \\quad {\\Chi} \\quad {\\clubs} \\quad {\\cnums}`,
-  `{\\Complex} \\quad {\\Dagger} \\quad {\\diamonds} \\quad {\\empty} \\quad {\\Epsilon} \\quad {\\Eta} \\quad {\\exist} \\quad {\\harr} \\quad {\\hArr} \\quad {\\Harr}`,
-  `{\\hearts} \\quad {\\image} \\quad {\\infin} \\quad {\\Iota} \\quad {\\isin} \\quad {\\Kappa} \\quad {\\larr} \\quad {\\lArr} \\quad {\\Larr} \\quad {\\lrarr}`,
-  `{\\lrArr} \\quad {\\Lrarr} \\quad {\\Mu} \\quad {\\natnums} \\quad {\\Nu} \\quad {\\Omicron} \\quad {\\plusmn} \\quad {\\rarr} \\quad {\\rArr} \\quad {\\Rarr}`,
-  `{\\real} \\quad {\\reals} \\quad {\\Reals} \\quad {\\Rho} \\quad {\\sdot} \\quad {\\sect} \\quad {\\spades} \\quad {\\sub} \\quad {\\sube} \\quad {\\supe}`,
-  `{\\Tau} \\quad {\\thetasym} \\quad {\\weierp} \\quad {\\Zeta} \\quad {\\argmin} \\quad {\\argmax} \\quad {\\plim} \\quad {\\bra{x}} \\quad {\\ket{x}} \\quad {\\braket{x}}`,
-  `{\\Bra{x}} \\quad {\\Ket{x}} \\quad {\\Braket{x}} \\quad {\\Set{x}} \\quad {\\set{x}} \\quad {\\angln} \\quad {\\blue{x}} \\quad {\\orange{x}} \\quad {\\pink{x}} \\quad {\\red{x}}`,
-  `{\\green{x}} \\quad {\\gray{x}} \\quad {\\purple{x}} \\quad {\\blueA{x}} \\quad {\\blueB{x}} \\quad {\\blueC{x}} \\quad {\\blueD{x}} \\quad {\\blueE{x}} \\quad {\\tealA{x}} \\quad {\\tealB{x}}`,
-  `{\\tealC{x}} \\quad {\\tealD{x}} \\quad {\\tealE{x}} \\quad {\\greenA{x}} \\quad {\\greenB{x}} \\quad {\\greenC{x}} \\quad {\\greenD{x}} \\quad {\\greenE{x}} \\quad {\\goldA{x}} \\quad {\\goldB{x}}`,
-  `{\\goldC{x}} \\quad {\\goldD{x}} \\quad {\\goldE{x}} \\quad {\\redA{x}} \\quad {\\redB{x}} \\quad {\\redC{x}} \\quad {\\redD{x}} \\quad {\\redE{x}} \\quad {\\maroonA{x}} \\quad {\\maroonB{x}}`,
-  `{\\maroonC{x}} \\quad {\\maroonD{x}} \\quad {\\maroonE{x}} \\quad {\\purpleA{x}} \\quad {\\purpleB{x}} \\quad {\\purpleC{x}} \\quad {\\purpleD{x}} \\quad {\\purpleE{x}} \\quad {\\mintA{x}} \\quad {\\mintB{x}}`,
-  `{\\mintC{x}} \\quad {\\grayA{x}} \\quad {\\grayB{x}} \\quad {\\grayC{x}} \\quad {\\grayD{x}} \\quad {\\grayE{x}} \\quad {\\grayF{x}} \\quad {\\grayG{x}} \\quad {\\grayH{x}} \\quad {\\grayI{x}}`,
-  `{\\kaBlue{x}} \\quad {\\kaGreen{x}}`,
+  `{\\mapsfrom} \\quad {\\minuso} \\quad {\\darr} \\quad {\\dArr} \\quad {\\Darr} \\quad {\\lang} \\quad {\\rang} \\quad {\\uarr} \\quad {\\uArr} \\quad {\\Uarr}`,
+  `{\\N} \\quad {\\R} \\quad {\\Z} \\quad {\\alef} \\quad {\\alefsym} \\quad {\\Alpha} \\quad {\\Beta} \\quad {\\bull} \\quad {\\Chi} \\quad {\\clubs}`,
+  `{\\cnums} \\quad {\\Complex} \\quad {\\Dagger} \\quad {\\diamonds} \\quad {\\empty} \\quad {\\Epsilon} \\quad {\\Eta} \\quad {\\exist} \\quad {\\harr} \\quad {\\hArr}`,
+  `{\\Harr} \\quad {\\hearts} \\quad {\\image} \\quad {\\infin} \\quad {\\Iota} \\quad {\\isin} \\quad {\\Kappa} \\quad {\\larr} \\quad {\\lArr} \\quad {\\Larr}`,
+  `{\\lrarr} \\quad {\\lrArr} \\quad {\\Lrarr} \\quad {\\Mu} \\quad {\\natnums} \\quad {\\Nu} \\quad {\\Omicron} \\quad {\\plusmn} \\quad {\\rarr} \\quad {\\rArr}`,
+  `{\\Rarr} \\quad {\\real} \\quad {\\reals} \\quad {\\Reals} \\quad {\\Rho} \\quad {\\sdot} \\quad {\\sect} \\quad {\\spades} \\quad {\\sub} \\quad {\\sube}`,
+  `{\\supe} \\quad {\\Tau} \\quad {\\thetasym} \\quad {\\weierp} \\quad {\\Zeta} \\quad {\\argmin} \\quad {\\argmax} \\quad {\\plim} \\quad {\\bra{x}} \\quad {\\ket{x}}`,
+  `{\\braket{x}} \\quad {\\Bra{x}} \\quad {\\Ket{x}} \\quad {\\Braket{x}} \\quad {\\Set{x}} \\quad {\\set{x}} \\quad {\\angln} \\quad {\\blue{x}} \\quad {\\orange{x}} \\quad {\\pink{x}}`,
+  `{\\red{x}} \\quad {\\green{x}} \\quad {\\gray{x}} \\quad {\\purple{x}} \\quad {\\blueA{x}} \\quad {\\blueB{x}} \\quad {\\blueC{x}} \\quad {\\blueD{x}} \\quad {\\blueE{x}} \\quad {\\tealA{x}}`,
+  `{\\tealB{x}} \\quad {\\tealC{x}} \\quad {\\tealD{x}} \\quad {\\tealE{x}} \\quad {\\greenA{x}} \\quad {\\greenB{x}} \\quad {\\greenC{x}} \\quad {\\greenD{x}} \\quad {\\greenE{x}} \\quad {\\goldA{x}}`,
+  `{\\goldB{x}} \\quad {\\goldC{x}} \\quad {\\goldD{x}} \\quad {\\goldE{x}} \\quad {\\redA{x}} \\quad {\\redB{x}} \\quad {\\redC{x}} \\quad {\\redD{x}} \\quad {\\redE{x}} \\quad {\\maroonA{x}}`,
+  `{\\maroonB{x}} \\quad {\\maroonC{x}} \\quad {\\maroonD{x}} \\quad {\\maroonE{x}} \\quad {\\purpleA{x}} \\quad {\\purpleB{x}} \\quad {\\purpleC{x}} \\quad {\\purpleD{x}} \\quad {\\purpleE{x}} \\quad {\\mintA{x}}`,
+  `{\\mintB{x}} \\quad {\\mintC{x}} \\quad {\\grayA{x}} \\quad {\\grayB{x}} \\quad {\\grayC{x}} \\quad {\\grayD{x}} \\quad {\\grayE{x}} \\quad {\\grayF{x}} \\quad {\\grayG{x}} \\quad {\\grayH{x}}`,
+  `{\\grayI{x}} \\quad {\\kaBlue{x}} \\quad {\\kaGreen{x}}`,
 ];
 
 /** Every environment, with a body shaped to fit it. One per entry — these are
@@ -282,7 +283,7 @@ export const DISPLAY_ONLY: readonly string[] = [
 ];
 
 /** Total distinct KaTeX identifiers exercised by the lists above. */
-export const GENERATED_IDENTIFIER_COUNT = 1125;
+export const GENERATED_IDENTIFIER_COUNT = 1128;
 
 /** Total characters in LITERAL_CHARS, math and text counted apart. */
-export const GENERATED_CHARACTER_COUNT = 2513;
+export const GENERATED_CHARACTER_COUNT = 2514;
