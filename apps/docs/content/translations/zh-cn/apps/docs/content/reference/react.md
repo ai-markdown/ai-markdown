@@ -16,8 +16,10 @@
 
 ## 安装
 
+需要 React 19 和 React DOM 19。
+
 ```bash
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 - `core` 和 `engine` 会自动安装为相同版本。

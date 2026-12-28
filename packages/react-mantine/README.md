@@ -14,14 +14,15 @@ Render streaming Markdown in a Mantine 9 app. This React integration uses your M
 
 ## Installation
 
+Use Mantine 9 with compatible versions of React 19 and React DOM 19.
+
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19.2.0 react-dom@^19.2.0 \
-  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex mermaid@^12.4.1
+  @mantine/core @mantine/hooks @mantine/code-highlight \
+  highlight.js katex mermaid@^12.4.1
 ```
 
-Keep the three Mantine packages on one version. Match `@ai-markdown/react-mantine` to `@ai-markdown/react`. If you already use Shiki or want to omit Mermaid, see [Compatibility](#compatibility).
+In an existing app, check the [package versions](https://ai-markdown.github.io/docs/guides/getting-started/#versions) before adding dependencies. For Shiki or an entry without Mermaid, see [Compatibility](#compatibility).
 
 ## Quick Start
 

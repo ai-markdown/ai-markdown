@@ -262,7 +262,7 @@ defineProps<{ content: string }>();
 
 **React + Mantine**
 
-Install the image and table styles at the same version as `@ai-markdown/react`.
+Add the styles for images and tables.
 
 ```bash
 pnpm add @ai-markdown/styles
@@ -567,7 +567,7 @@ In the diagram source view, the copy button uses the theme's `copyLabel` and `co
 
 ### Default objects
 
-The defaults can also be imported, for example to check a translation for completeness:
+To check a translation for completeness, import the defaults from `@ai-markdown/core`.
 
 ```bash
 pnpm add @ai-markdown/core
@@ -582,7 +582,7 @@ import {
 } from '@ai-markdown/core/components';
 ```
 
-- Install `@ai-markdown/core` at the same version as the framework package. The framework packages do not export these objects.
+- The React and Vue packages do not export these objects.
 - Mantine exports `defaultMantineCodeBlockLabels` and `defaultMantineMermaidLabels` from `@ai-markdown/react-mantine`.
 
 ## Switch languages at runtime

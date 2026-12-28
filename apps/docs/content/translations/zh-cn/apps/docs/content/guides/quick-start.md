@@ -13,39 +13,41 @@
 - 即使没有公式，也需要安装 KaTeX。
 - 服务端和构建工具需要 Node `>=22.12.0`。
 - 使用 npm 时，把同样的包名传给 `npm install`。
+- 已使用 AI Markdown 或 Mantine 的项目，补装前请[核对包版本](getting-started.md#versions)。
 
 <!-- framework-tabs -->
 
 **React**
 
-```bash
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
-```
+需要 React 19 和 React DOM 19。
 
-需要 React 和 React DOM 19。
+```bash
+pnpm add @ai-markdown/react @ai-markdown/styles katex
+```
 
 **Vue**
 
+需要 Vue 3.5.13 或更高的 3.x 版本。
+
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles katex
 ```
 
-需要 Vue 3.5.13 或更高的 Vue 3 版本。`@ai-markdown/vue@3.13.2` 也接受更早的 3.5 补丁版本，但卸载平滑输出组件时可能报错。
+`@ai-markdown/vue@3.13.2` 允许使用更早的 Vue 3.5 补丁版本，但在这些版本上卸载平滑输出组件时可能报错。
 
 从 `3.10.0` 或更早版本升级，见 [Vue 迁移](framework-transition.md#vue-adapter-migration)。
 
 **React + Mantine**
 
+需要 Mantine 9，以及与之兼容的 React 19 和 React DOM 19。
+
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19.2.0 react-dom@^19.2.0 \
-  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex mermaid@^12.4.1
+  @mantine/core @mantine/hooks @mantine/code-highlight \
+  highlight.js katex mermaid@^12.4.1
 ```
 
-- 如果应用已使用 Mantine 9，请核对当前版本的对等依赖。例如，Mantine 9.9.1 要求 React 和 React DOM 为 `^19.2.0`。
-- `@mantine/core`、`@mantine/hooks` 和 `@mantine/code-highlight` 必须使用相同版本。
-- `@ai-markdown/react-mantine` 与 `@ai-markdown/react` 必须使用相同版本。
+- 例如，Mantine 9.9.1 要求 React 和 React DOM 为 `^19.2.0`。
 - 默认入口请安装 `mermaid`。缺少它时，部分打包工具会报错，Vite 能构建但无法显示图表。参见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。
 
 <!-- /framework-tabs -->

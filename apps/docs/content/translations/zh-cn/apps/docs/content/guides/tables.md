@@ -16,7 +16,7 @@
 
 ## 复制与下载
 
-把组件注册到 `table`：
+把组件注册到 `table`。
 
 <!-- framework-tabs -->
 
@@ -83,7 +83,7 @@ export function Routes() {
 
 <!-- /framework-tabs -->
 
-`@ai-markdown/styles` 的版本要与框架包相同。下载的文件内容为：
+下载的文件内容为：
 
 ```text
 Route,Minutes

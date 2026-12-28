@@ -9,12 +9,14 @@
 
 [![React 19](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)](#compatibility)
 
-Render Markdown as it arrives in a React 19 app. `AIMarkdown` previews unfinished formulas and reuses finished blocks. It supports GFM, KaTeX and CJK typography.
+Render Markdown as it arrives in a React app. `AIMarkdown` previews unfinished formulas and reuses finished blocks. It supports GFM, KaTeX and CJK typography.
 
 ## Installation
 
+Requires React 19 and React DOM 19.
+
 ```bash
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 Install `katex` even for messages without math. Only formulas need its stylesheet. Use the same version of `@ai-markdown/styles` and `@ai-markdown/react` for the default typography.

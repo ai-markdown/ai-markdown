@@ -266,7 +266,7 @@ defineProps<{ content: string }>();
 
 **React + Mantine**
 
-图片和表格的样式包与 `@ai-markdown/react` 使用相同版本。
+为图片和表格添加样式。
 
 ```bash
 pnpm add @ai-markdown/styles
@@ -585,7 +585,7 @@ export const appComponents = {
 
 ### 默认文字对象
 
-默认文字也可以导入，例如用来检查译文是否完整：
+可以从 `@ai-markdown/core` 导入默认文字，检查译文是否完整。
 
 ```bash
 pnpm add @ai-markdown/core
@@ -600,7 +600,7 @@ import {
 } from '@ai-markdown/core/components';
 ```
 
-- `@ai-markdown/core` 的版本要与框架包相同。框架包不导出这些对象。
+- React 和 Vue 包不导出这些对象。
 - Mantine 从 `@ai-markdown/react-mantine` 导出 `defaultMantineCodeBlockLabels` 和 `defaultMantineMermaidLabels`。
 
 <span id="switch-languages-at-runtime"></span>

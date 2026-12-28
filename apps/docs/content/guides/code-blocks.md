@@ -16,7 +16,7 @@
 
 ## Highlighting and copying
 
-Install a highlighter and register the component under `pre`. This example uses highlight.js:
+Install a highlighter and register the component under `pre`. This example uses highlight.js.
 
 <!-- framework-tabs -->
 
@@ -806,7 +806,7 @@ export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { status: Statu
 
 **React + Mantine**
 
-Custom language previews use the React toolbar. Keep the providers and styles from the [quick start](quick-start.md?framework=mantine) and add `@ai-markdown/styles` at the same version as `@ai-markdown/react`.
+Custom language previews use the React toolbar. Keep the providers and styles from the [quick start](quick-start.md?framework=mantine) and add the toolbar styles.
 
 ```bash
 pnpm add @ai-markdown/styles

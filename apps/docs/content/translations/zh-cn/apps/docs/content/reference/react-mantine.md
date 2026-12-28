@@ -12,15 +12,17 @@
 
 ## 安装
 
+需要 Mantine 9，以及与之兼容的 React 19 和 React DOM 19。
+
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19.2.0 react-dom@^19.2.0 \
-  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex mermaid@^12.4.1
+  @mantine/core @mantine/hooks @mantine/code-highlight \
+  highlight.js katex mermaid@^12.4.1
 ```
 
-- 三个 Mantine 包须使用相同版本，并满足该版本对 React 的要求。例如，Mantine 9.9.1 要求 React 和 React DOM 均为 `^19.2.0`。
-- 使用[表格和图片组件](#custom-components)或[自定义某种语言的渲染](../guides/code-blocks.md?framework=mantine#custom-rendering-for-a-language)时，另需安装与 `@ai-markdown/react` 同版本的 `@ai-markdown/styles`。
+- 检查 Mantine 对 React 的版本要求。例如，Mantine 9.9.1 要求 React 和 React DOM 均为 `^19.2.0`。
+- 已有项目补装依赖前，请先[核对包版本](../guides/getting-started.md#versions)。
+- 使用[表格和图片组件](#custom-components)或[自定义某种语言的渲染](../guides/code-blocks.md?framework=mantine#custom-rendering-for-a-language)时，另需安装 `@ai-markdown/styles`。
 
 <span id="peer-dependencies"></span>
 
@@ -270,7 +272,7 @@ function CodeStatus() {
 
 ## 自定义组件
 
-表格和图片组件也可以[注册](../guides/optional-components.md)使用。它们来自 React 包，样式来自 `@ai-markdown/styles`：
+还可以[注册 React 的表格和图片组件](../guides/optional-components.md)。它们的样式来自 `@ai-markdown/styles`。
 
 ```bash
 pnpm add @ai-markdown/styles

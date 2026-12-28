@@ -81,8 +81,6 @@ export function Photos() {
 
 <!-- /framework-tabs -->
 
-Keep `@ai-markdown/styles` at the same version as the framework package.
-
 | Action         | Mouse and touch                       | Keyboard                         |
 | -------------- | ------------------------------------- | -------------------------------- |
 | Open           | Click or tap a thumbnail              | Tab to the thumbnail, then Enter |

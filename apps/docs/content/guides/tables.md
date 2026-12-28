@@ -12,7 +12,7 @@
 
 ## Copy and download
 
-Register the component under `table`:
+Register the component under `table`.
 
 <!-- framework-tabs -->
 
@@ -79,7 +79,7 @@ export function Routes() {
 
 <!-- /framework-tabs -->
 
-Keep `@ai-markdown/styles` at the same version as the framework package. The downloaded file contains:
+The downloaded file contains:
 
 ```text
 Route,Minutes

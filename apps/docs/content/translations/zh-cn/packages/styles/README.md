@@ -14,11 +14,13 @@ React 和 Vue 共用一套 Markdown 排版和可选组件样式。这个包只�
 
 ## 安装
 
+`@ai-markdown/react` 和 `@ai-markdown/vue` 都将样式包列为可选的对等依赖。如果样式全部自己写，可以跳过这个包。
+
 ```bash
 pnpm add @ai-markdown/styles
 ```
 
-版本要与 `@ai-markdown/react` 或 `@ai-markdown/vue` 一致。两者都将它列为可选的对等依赖，需自行安装。如果样式全部自己写，可以跳过这个包。
+已有项目补装样式时，请[选择与 React 或 Vue 适配器完全相同的版本](https://ai-markdown.github.io/zh-cn/docs/guides/troubleshooting/#the-build-cannot-find-ai-markdownstyles)。
 
 <span id="usage"></span>
 <span id="table-example"></span>

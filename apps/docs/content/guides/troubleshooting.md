@@ -7,10 +7,10 @@ Find the symptom below, or try a fixed message to check basic formatting and lin
 
 ## Basic check
 
-Check that the packages you use have the same version.
+Check the installed packages against the [version requirements](getting-started.md#versions).
 
 ```sh
-pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/react-mantine @ai-markdown/styles
+pnpm list "@ai-markdown/*" "@mantine/*"
 ```
 
 Then render a fixed message in the place where the problem appears:
@@ -23,6 +23,19 @@ It is **raining**. See the [forecast](https://example.com/forecast).
 - If it looks wrong, check the stylesheets, custom components and installation.
 
 For errors after an upgrade, see [Migration](framework-transition.md#look-up-an-error).
+
+## Package version conflicts
+
+If npm reports `ERESOLVE` or pnpm warns about unmet peers, [check the installed versions](#basic-check). An unversioned install may select a newer or older version than your app uses. For example, [pnpm 11](https://pnpm.io/blog/releases/11.0) skips releases less than 24 hours old by default (`minimumReleaseAge`).
+
+- **AI Markdown** - Match `styles` or `core` to the installed React or Vue adapter. Match `react-mantine` to `@ai-markdown/react`. See the [styles example](#the-build-cannot-find-ai-markdownstyles) or [upgrade the packages together](getting-started.md#upgrading).
+- **Mantine** - If `@mantine/core` and `@mantine/hooks` are both at `9.9.1`, add the missing highlighter with the command below. Substitute your installed `@mantine/core` version.
+
+```sh
+pnpm add --save-exact @mantine/code-highlight@9.9.1
+```
+
+If the conflicting package is already in `package.json`, set it to the exact version without `^` or `~` and run `pnpm install`. Run `pnpm list` again to compare installed versions. On pnpm 11, `pnpm peers check` reports missing or incompatible peer dependencies.
 
 ## Repeated or mixed text
 

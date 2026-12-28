@@ -16,7 +16,7 @@ AI Markdown already includes this plugin for React, Vue and Mantine. See [Math](
 For the complete Markdown-to-HTML example, install the parser, math syntax, HTML converter and serializer together.
 
 ```bash
-pnpm add @ai-markdown/rehype-katex katex@^0.19 \
+pnpm add @ai-markdown/rehype-katex katex \
   unified remark-parse remark-math remark-rehype rehype-stringify
 ```
 

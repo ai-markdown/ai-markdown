@@ -6,6 +6,8 @@ import { resolve } from 'node:path';
 import ts from 'typescript';
 import { INDEPENDENT, TRAIN } from '../../../scripts/release-packages.mjs';
 import { pages, root, syncContent } from './content.mjs';
+import { pageMarkdown } from './markdown-pages.mjs';
+import { packageDocs } from './navigation.mjs';
 
 // The public API check validates these snapshots against the packages.
 // Reading them here keeps docs CI independent of renderer builds.
@@ -71,6 +73,43 @@ test('public package lists match the release manifest in every language', () => 
     if (canonicalSource === 'apps/docs/content/guides/architecture.md') {
       // The module layout names each package in a heading or in the list below.
       check(source, /`packages\/([\w-]+)(?:\/src)?`/g);
+    }
+  }
+});
+
+test('adapter install commands agree across READMEs and guides in every language', () => {
+  const read = (source) => readFileSync(resolve(root, source), 'utf8').replaceAll('\r\n', '\n');
+  const { mermaid } = JSON.parse(read('packages/react-mantine/package.json')).peerDependencies;
+  const examples = {
+    react: '@ai-markdown/styles katex',
+    vue: '@ai-markdown/styles katex',
+    'react-mantine': `@ai-markdown/react @mantine/core @mantine/hooks @mantine/code-highlight highlight.js katex mermaid@${mermaid}`,
+  };
+  const guides = ['apps/docs/content/guides/quick-start.md', 'apps/docs/content/guides/getting-started.md'];
+  const entries = pages();
+  const sections = read('README.md').split(/^### /m);
+  for (const [adapter, dependencies] of Object.entries(examples)) {
+    const { framework } = packageDocs.find(({ name }) => name === adapter);
+    const check = (source, markdown) => {
+      const command = markdown.replace(/\\\n/g, '').match(/^```bash\n(pnpm add .+)$/m)?.[1];
+      assert.equal(
+        command?.replace(/[ \t]+/g, ' '),
+        `pnpm add @ai-markdown/${adapter} ${dependencies}`,
+        `${source} (${framework})`
+      );
+    };
+    const heading = adapter === 'react-mantine' ? 'Mantine' : framework;
+    check('README.md', sections.find((section) => section.startsWith(heading + '\n')) ?? '');
+    const readme = `packages/${adapter}/README.md`;
+    check(readme, read(readme));
+    for (const { source, canonicalSource = source } of entries) {
+      if (canonicalSource === `apps/docs/content/reference/${adapter}.md`) check(source, read(source));
+      // Use the same panel selection as the per-framework Markdown exports.
+      if (guides.includes(canonicalSource))
+        check(
+          source,
+          pageMarkdown(read(source), (url) => url, framework)
+        );
     }
   }
 });

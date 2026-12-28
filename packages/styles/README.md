@@ -12,11 +12,13 @@ React and Vue share the same CSS for Markdown typography and optional components
 
 ## Install
 
+Both `@ai-markdown/react` and `@ai-markdown/vue` list the styles as an optional peer. Skip this package if you write all your own CSS.
+
 ```bash
 pnpm add @ai-markdown/styles
 ```
 
-Use the same version as `@ai-markdown/react` or `@ai-markdown/vue`. Both list it as an optional peer. Skip this package if you write all your own CSS.
+In an existing app, [install the version of `@ai-markdown/styles`](https://ai-markdown.github.io/docs/guides/troubleshooting/#the-build-cannot-find-ai-markdownstyles) that matches `@ai-markdown/react` or `@ai-markdown/vue` exactly.
 
 ## Usage
 

@@ -13,11 +13,13 @@ Render Markdown as it arrives in a Vue 3 app. `AIMarkdown` previews unfinished f
 
 ## Installation
 
+Requires Vue 3.5.13 or a later 3.x release.
+
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles katex
 ```
 
-Use Vue 3.5.13 or later in the 3.x series. Install `katex` even for messages without math. Only formulas need its stylesheet. Match `@ai-markdown/styles` to your `@ai-markdown/vue` version.
+Install `katex` even for messages without math. Only formulas need its stylesheet. Match `@ai-markdown/styles` to your `@ai-markdown/vue` version.
 
 ## Minimal component
 
