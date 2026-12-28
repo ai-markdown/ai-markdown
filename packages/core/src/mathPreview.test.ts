@@ -288,6 +288,68 @@ test.each([false, true])('a relocated math fence keeps its own preview and foote
   expect(JSON.stringify(formal.hast)).toBe(before);
 });
 
+// The last span is an earlier, complete formula if HTML swallowed the open fence.
+test.each(['<iframe>w', '<title>w', '<select>w', '<template>w'])(
+  'a fence lost inside %s leaves earlier math alone',
+  (tag) => {
+    const raw = '```math\np + q\n```\n\n' + tag + '\n\n```math\n\\frac{a';
+    const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+    if (!tail?.marker) throw new Error('Expected an open fence');
+    const options = { ...config(), content: text };
+    const formal = createPipelineSession().parse(options);
+    expect(find(formal.hast, 'katex-mathml')).toHaveLength(1);
+    const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+    expect(preview.project(options, formal, tail)).toBe(formal.hast);
+    expect(preview.project(options, formal, tail, tail)).toBe(formal.hast);
+  }
+);
+
+// HTML repair moves the fence (and sometimes the footer) before the open table.
+test.each(['<table>', '- <table> row\n- next', '<table><tr><td>A</td></tr>'])(
+  'an open fence keeps its own place before %s',
+  (table) => {
+    const prefix = 'Keep $x_i$ [^a].\n\n[^a]: note\n\n' + table + '\n\n```math\n';
+    const { text, tail } = preprocessAIMDFrame(prefix + '\\frac{a', { streaming: true });
+    if (!tail?.marker) throw new Error('Expected an open fence');
+    const options = { ...config(), content: text };
+    const formal = createPipelineSession().parse(options);
+    const before = JSON.stringify(formal.hast);
+    const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+    const waiting = preview.project(options, formal, tail);
+    expect(textContent(waiting)).toContain('\\frac{a');
+    const drawn = preview.project(options, formal, tail, tail);
+    for (const view of [waiting, drawn]) {
+      expect(find(view, 'katex-error')).toHaveLength(0);
+      expect(find(view, 'katex-mathml')).toEqual(find(formal.hast, 'katex-mathml'));
+      expect(find(view, 'footnotes')).toEqual(find(formal.hast, 'footnotes'));
+    }
+    expect(find(waiting, 'katex-html')).toHaveLength(1);
+    expect(find(drawn, 'katex-html')).toHaveLength(2);
+    expect(JSON.stringify(formal.hast)).toBe(before);
+  }
+);
+
+// HTML repair wrapped the code inside the pre. The matched slot can
+// show the literal, but must not enable drawing in a link or code block.
+test.each(['<a>w<table>', '<b>w<table>', 'See [^a]\n\n[^a]: note\n\n<p>w<b>'])(
+  'a wrapped fence stays literal after %s',
+  (prefix) => {
+    for (const body of ['\\frac{a', 'x + y']) {
+      const { text, tail } = preprocessAIMDFrame(prefix + '\n\n```math\n' + body, { streaming: true });
+      if (!tail?.marker) throw new Error('Expected an open fence');
+      const options = { ...config(), content: text };
+      const formal = createPipelineSession().parse(options);
+      const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+      for (const ready of [undefined, tail]) {
+        const view = preview.project(options, formal, tail, ready);
+        expect(textContent(view)).toContain(body);
+        expect(find(view, 'katex-error')).toHaveLength(0);
+        expect(find(view, 'katex')).toHaveLength(0);
+      }
+    }
+  }
+);
+
 test.each(['details', 'select', 'table'])('a fence moved past </%s> stays protected before a trailing gap', (tag) => {
   const raw = 'Before <' + tag + '> w\n\n- [a] </' + tag + '>\n    ```math\n    x';
   const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
