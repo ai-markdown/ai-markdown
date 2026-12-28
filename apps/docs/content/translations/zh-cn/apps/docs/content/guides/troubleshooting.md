@@ -39,7 +39,7 @@ It is **raining**. See the [forecast](https://example.com/forecast).
 pnpm add --save-exact @mantine/code-highlight@9.9.1
 ```
 
-如果冲突的包已经写入 `package.json`，请把它改为不带 `^` 或 `~` 的精确版本，再运行 `pnpm install`。使用 pnpm 11 时，可运行 `pnpm peers check` 确认冲突是否已解决。
+如果冲突的包已经写入 `package.json`，请把它改为不带 `^` 或 `~` 的精确版本，再运行 `pnpm install`。用 `pnpm list` 重新核对已安装的版本。使用 pnpm 11 时，还可以用 `pnpm peers check` 检查对等依赖是否缺失或版本不兼容。
 
 <span id="repeated-or-mixed-text"></span>
 <span id="文字重复或串到别的回答"></span>

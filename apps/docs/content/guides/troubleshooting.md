@@ -35,7 +35,7 @@ If npm reports `ERESOLVE` or pnpm warns about unmet peers, [check the installed 
 pnpm add --save-exact @mantine/code-highlight@9.9.1
 ```
 
-If the conflicting package is already in `package.json`, set it to the exact version without `^` or `~` and run `pnpm install`. With pnpm 11, run `pnpm peers check` to verify the result.
+If the conflicting package is already in `package.json`, set it to the exact version without `^` or `~` and run `pnpm install`. Run `pnpm list` again to compare installed versions. On pnpm 11, `pnpm peers check` reports missing or incompatible peer dependencies.
 
 ## Repeated or mixed text
 
