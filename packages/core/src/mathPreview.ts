@@ -142,21 +142,30 @@ function crossesBoundary(
   return false;
 }
 
+interface Anchor {
+  tree: Root;
+  path: number[];
+  literalOnly: boolean;
+}
+
 // Locate an actual math code node *after* the configured sanitizer and
 // before KaTeX discards source positions. A sanitization policy removing
 // the code element or its math class must disable this preview too.
-function anchorPath(tree: Root, tail: MathPreviewTail, allowRelocation: boolean): number[] | null {
+function findAnchor(tree: Root, tail: MathPreviewTail, allowRelocation: boolean): Anchor | null {
   const path: number[] = [];
-  function find(parent: Root | Element): boolean {
+  function find(parent: Root | Element, literalOnly: boolean): Anchor | null {
     for (let i = parent.children.length - 1; i >= 0; --i) {
       const node = parent.children[i];
       if (node.type !== 'element' || isFootnoteSection(node)) continue;
-      const finished = (node.position?.end.offset ?? Infinity) <= tail.at;
-      if (finished && !allowRelocation) break;
+      // HTML repair may move a flow before a table or a wrapped footer.
+      // Only an existing flow permits looking past a finished sibling.
+      if (!allowRelocation && (node.position?.end.offset ?? Infinity) <= tail.at) break;
       path.push(i);
       if (node.position?.start.offset === tail.at && node.position.end.offset === tail.projection.length) {
-        const code = tail.kind === 'inline' ? node : node.tagName === 'pre' ? node.children[0] : undefined;
+        const wrapper = tail.kind !== 'inline' && node.tagName === 'pre';
+        const code = wrapper ? node.children[0] : node;
         if (
+          (tail.kind === 'inline' || wrapper || literalOnly) &&
           code?.type === 'element' &&
           code.tagName === 'code' &&
           classIs(code, 'language-math') &&
@@ -164,17 +173,20 @@ function anchorPath(tree: Root, tail: MathPreviewTail, allowRelocation: boolean)
           code.children[0].type === 'text' &&
           code.children[0].value.trim() === tail.marker
         )
-          return true;
+          return { tree, path, literalOnly };
       }
-      if (node.tagName !== 'a' && node.tagName !== 'code' && node.tagName !== 'pre' && find(node)) return true;
+      // A wrapper reconstructed inside a fence can separate pre from code.
+      // Its marker proves where to restore text, never permission to draw.
+      const blocked = literalOnly || node.tagName === 'a' || node.tagName === 'code' || node.tagName === 'pre';
+      if (!blocked || (allowRelocation && tail.kind === 'fence')) {
+        const found = find(node, blocked);
+        if (found) return found;
+      }
       path.pop();
-      // Raw HTML repair may have moved the marker under an earlier block.
-      // Inspect that last branch before pruning its finished siblings.
-      if (finished) break;
     }
-    return false;
+    return null;
   }
-  return find(tree) ? path : null;
+  return find(tree, false);
 }
 
 function bodyEnd(tree: Root | Element): number {
@@ -305,6 +317,13 @@ function graft(
   if (target.type !== 'element') return null;
   const end = bodyEnd(current);
   const final = depth === path.length - 1;
+  // The marker and the rendered flow agree on the exact slot. A table
+  // following that slot belongs to the page, not to the unfinished TeX.
+  if (final && opened && current.children[index] === opened && index < end - 1 && target.tagName === 'pre') {
+    const children = current.children.slice();
+    children[index] = value;
+    return children;
+  }
   // Keep the leading part of the text node containing the raw opener.
   // Its formatted value comes from the same remark plugins as the body.
   const before = template.children[index - 1];
@@ -395,46 +414,51 @@ function graft(
 // trial (or a failed marker lookup) cannot reveal the premature output.
 function protectFlow(
   tree: Root,
-  at: number,
+  tail: MathPreviewTail,
   literal: string,
-  locate: () => readonly number[] | undefined
+  locate: () => Anchor | null
 ): { tree: Root; flow?: Element } {
   let flow: Element | undefined;
-  const replace = (node: RootContent, displaced = false): RootContent | undefined => {
-    if (node.type !== 'element' || isFootnoteSection(node)) return;
-    if (node.tagName === 'span' && !node.position && (classIs(node, 'katex-display') || classIs(node, 'katex-error'))) {
-      if (displaced) {
-        // A source range mismatch needs independent proof that the marker
-        // would occupy precisely this span in the repaired HTML tree.
-        const path = locate();
-        if (!path) return;
-        let candidate: Root | RootContent = tree;
-        for (const index of path) {
-          if (candidate?.type !== 'root' && candidate?.type !== 'element') return;
-          candidate = candidate.children[index];
-        }
-        if (candidate !== node) return;
-      }
+  const replace = (
+    parent: Root | Element,
+    anchor?: Anchor,
+    depth = 0,
+    displaced = false
+  ): RootContent[] | undefined => {
+    const index = anchor ? anchor.path[depth] : lastBodyChild(parent);
+    const node = parent.children[index];
+    if (node?.type !== 'element' || isFootnoteSection(node)) return;
+    let replacement: ElementContent;
+    // A formatting tag between pre and code makes KaTeX emit an inline
+    // span. Only an exact marker match can identify that span as a fence.
+    if (
+      node.tagName === 'span' &&
+      !node.position &&
+      (classIs(node, 'katex-display') ||
+        classIs(node, 'katex-error') ||
+        (anchor?.literalOnly && classIs(node, 'katex')))
+    ) {
+      if (anchor ? depth + 1 !== anchor.path.length : displaced) return;
       flow = node;
-      return { type: 'text', value: literal };
+      replacement = { type: 'text', value: literal };
+    } else {
+      // A nested list item may still own the opener even if its wrapper ended early.
+      const next = replace(node, anchor, depth + 1, node.position ? !reaches(node, tail.at) : displaced);
+      if (!next) return;
+      replacement = withChildren(node, next as ElementContent[]);
     }
-    const index = lastBodyChild(node);
-    if (index < 0) return;
-    // A repaired outer wrapper can end early while a nested list item
-    // still has the exact source range. Use the nearest positioned owner.
-    const next = replace(node.children[index], node.position ? !reaches(node, at) : displaced);
-    if (!next) return;
-    const children = node.children.slice();
-    children[index] = next as ElementContent;
-    return withChildren(node, children);
+    const children = parent.children.slice();
+    children[index] = replacement;
+    return children;
   };
-  const index = lastBodyChild(tree);
-  if (index < 0) return { tree };
-  const node = replace(tree.children[index]);
-  if (!node || !flow) return { tree };
-  const children = tree.children.slice();
-  children[index] = node;
-  return { tree: { ...tree, children }, flow };
+  // HTML can move a fence or swallow it altogether. In either case the
+  // last body span may belong to an earlier formula. Require the marker.
+  let children = tail.kind === 'fence' && tail.projection.includes('<') ? undefined : replace(tree);
+  if (!children) {
+    const anchor = locate();
+    if (anchor) children = replace(tree, anchor);
+  }
+  return children && flow ? { tree: { ...tree, children }, flow } : { tree };
 }
 
 // Retain proven siblings before the first changed dollar, including
@@ -565,7 +589,7 @@ export function createMathPreviewSession(
   schema: SanitizeSchema = sanitizeSchema,
   clobberPrefix = ''
 ): MathPreviewSession {
-  let template: { key: unknown[]; anchor: { tree: Root; path: number[] } | null } | undefined;
+  let template: { key: unknown[]; anchor: Anchor | null } | undefined;
   let trial: { tex: string; display: boolean; value: Element | null } | undefined;
   let guard: { formal: PipelineTrees; content: string; trees: PipelineTrees } | undefined;
 
@@ -651,12 +675,12 @@ export function createMathPreviewSession(
           ];
           if (!template || !key.every((part, i) => template?.key[i] === part)) {
             const probe = shadow(options, false).parse(options, tail.projection);
-            const path = validAnchor(probe.mdast, tail) ? anchorPath(probe.hast, tail, allowRelocation) : null;
+            const anchor = validAnchor(probe.mdast, tail) ? findAnchor(probe.hast, tail, allowRelocation) : null;
             // Custom rules can be stateful (e.g. a global RegExp's lastIndex).
-            if (!path && (schema !== sanitizeSchema || isDepthFallback(probe))) return null;
+            if ((!anchor || anchor.literalOnly) && (schema !== sanitizeSchema || isDepthFallback(probe))) return anchor;
             // Cache only the anchor decision. Protection and the fallback
             // tree belong to this frame even when the template is unchanged.
-            template = { key, anchor: path ? { path, tree: probe.hast } : null };
+            template = { key, anchor };
           }
           return template.anchor;
         };
@@ -667,7 +691,7 @@ export function createMathPreviewSession(
           const rest = source.slice(auto.position?.end.offset).trim();
           // The final, empty quote marker may be outside the math node.
           if (rest && !(tail.continuation?.includes('>') && /^[>\s]+$/.test(rest))) return fallback;
-          ({ tree: fallback, flow } = protectFlow(base.hast, tail.at, auto.value || tail.source, () => locate()?.path));
+          ({ tree: fallback, flow } = protectFlow(base.hast, tail, auto.value || tail.source, locate));
           // A closed inline projection can have a different path from the
           // open display. Never append it beside an unidentified flow.
           if (!flow) return fallback;
@@ -686,7 +710,7 @@ export function createMathPreviewSession(
           return fallback;
 
         const anchor = locate();
-        if (!anchor) return fallback;
+        if (!anchor || anchor.literalOnly) return fallback;
         const display = tail.kind !== 'inline';
         if (trial?.tex !== ready.tex || trial.display !== display) {
           const result = renderMathPreview(ready.tex, display)?.children[0];

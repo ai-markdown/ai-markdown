@@ -119,13 +119,16 @@ const showsPreview = (roots: readonly Element[]) =>
 
 /** Whether some chunk shows a link whose address only another chunk's text
  * has. Both pages would agree if neither coordinated its chunks. */
-const borrowsLink = (roots: readonly Element[], chunks: readonly SessionChunk[]) => {
-  const texts = chunks.filter((chunk) => !chunk.hidden).map(({ content }) => content.toLowerCase());
+const borrowsLink = (roots: readonly Element[], visible: readonly SessionChunk[]) => {
+  const texts = visible.map(({ content }) => content.toLowerCase());
   return roots.some((root, i) =>
     Array.from(root.querySelectorAll('a[href]:not([href^="#"])')).some((link) => {
       // As the session's transforms leave it.
       const address = link.getAttribute('href')!.toLowerCase().replace('?v=1', '');
-      return !texts[i].includes(address) && texts.some((text) => text.includes(address));
+      return (
+        !texts[i].includes(address) &&
+        texts.some((text, j) => visible[j].documentId === visible[i].documentId && text.includes(address))
+      );
     })
   );
 };
@@ -153,8 +156,13 @@ function* pageStates(session: Session, turn: number): Generator<PageState & { wh
 }
 
 /** The blocks a counted component drew, by chunk. */
-const blocksOf = (container: HTMLElement) =>
-  shownRoots(container).map((root) => Array.from(root.children).filter((el) => el.hasAttribute('data-at')));
+const blocksOf = (roots: readonly Element[], visible: readonly SessionChunk[]) =>
+  new Map(
+    roots.map((root, i) => {
+      const blocks = Array.from(root.children).filter((el) => el.hasAttribute('data-at'));
+      return [visible[i].key, new Map(blocks.map((el) => [el, el.outerHTML]))];
+    })
+  );
 
 export function renderSessionTests(mount: (options: SessionPageOptions) => SessionPage) {
   const defects: string[] = [];
@@ -205,14 +213,11 @@ export function renderSessionTests(mount: (options: SessionPageOptions) => Sessi
           defects.length = 0;
           const { coordinated } = session;
           const page = mount({ documents: coordinated, reference: false });
+          let previous = blocksOf([], []);
           try {
             for (const { why, ...state } of pageStates(session, turn)) {
               const { chunks } = state;
-              const before = new Map(
-                blocksOf(page.container)
-                  .flat()
-                  .map((el) => [el, el.outerHTML])
-              );
+              const visible = chunks.filter((chunk) => !chunk.hidden);
               drawn.clear();
               await page.render(state);
               const redrawn = new Set(drawn);
@@ -220,7 +225,7 @@ export function renderSessionTests(mount: (options: SessionPageOptions) => Sessi
               const reference = mount({ documents: coordinated, reference: true });
               let want: string;
               try {
-                await reference.render({ ...state, chunks: chunks.filter((chunk) => !chunk.hidden) });
+                await reference.render({ ...state, chunks: visible });
                 want = markup(reference.container, !coordinated);
               } finally {
                 reference.unmount();
@@ -233,21 +238,34 @@ export function renderSessionTests(mount: (options: SessionPageOptions) => Sessi
               if (got !== want) fail('page differs from a fresh one');
               // Both pages would agree if neither shared its documents.
               const roots = shownRoots(page.container);
-              const documents = new Set(chunks.filter((chunk) => !chunk.hidden).map((chunk) => chunk.documentId));
-              if (coordinated && footers(roots) > documents.size) fail('a document has several footers');
+              if (roots.length !== visible.length) fail('expected one root per visible chunk');
+              const documents = [...Map.groupBy(roots, (_, i) => visible[i].documentId).values()];
+              if (coordinated && documents.some((group) => footers(group) > 1)) fail('a document has several footers');
 
               reached.states += 1;
-              if (page.container.querySelector('[data-footnotes] a') && chunks.length > 1) reached.footers += 1;
+              if (
+                coordinated &&
+                documents.some(
+                  (group) => group.length > 1 && group.some((root) => root.querySelector('section[data-footnotes] a'))
+                )
+              )
+                reached.footers += 1;
               if (showsPreview(roots)) reached.previews += 1;
-              if (borrowsLink(roots, chunks)) reached.borrowed += 1;
+              if (borrowsLink(roots, visible)) reached.borrowed += 1;
+              const before = previous;
+              previous = blocksOf(roots, visible);
               if (why === 'policy' || !TEXT_STEPS.includes(why)) continue;
-              const seen = new Set(before.values());
               let kept = 0;
-              for (const el of blocksOf(page.container).flat()) {
-                const old = before.get(el);
-                reached.blocks += 1;
-                if (old !== undefined && !redrawn.has(el)) kept += 1;
-                else if (old === el.outerHTML || (old === undefined && seen.has(el.outerHTML))) reached.wasted += 1;
+              for (const [key, blocks] of previous) {
+                // Another chunk can keep an identical block when this one is inserted.
+                const prior = before.get(key);
+                const seen = new Set(prior?.values());
+                for (const [el, html] of blocks) {
+                  const old = prior?.get(el);
+                  reached.blocks += 1;
+                  if (old !== undefined && !redrawn.has(el)) kept += 1;
+                  else if (old === html || (old === undefined && seen.has(html))) reached.wasted += 1;
+                }
               }
               reached.kept += kept;
               if (kept > 0) reached.after[why] = (reached.after[why] ?? 0) + 1;
@@ -255,6 +273,7 @@ export function renderSessionTests(mount: (options: SessionPageOptions) => Sessi
           } finally {
             page.unmount();
           }
+          if (defects.length) expect.fail(`reported after unmount: ${defects.join('\n')}`);
         }),
         soakParams('sessions', { numRuns: RUNS, seed: SEED }, () => reached)
       );
