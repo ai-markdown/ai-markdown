@@ -9,6 +9,8 @@ import {
   Suspense,
   use,
   useLayoutEffect,
+  type ComponentType,
+  type PropsWithChildren,
   type ReactNode,
 } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -270,8 +272,11 @@ test('swapping to a ref-less typography drops the removed anchor and warns once'
 test('Fragment typography warns once and falls back to mount order', async () => {
   const error = vi.spyOn(console, 'error');
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  await render(mountLate(false, Fragment));
-  await render(mountLate(true, Fragment));
+  // React 19.3 gives Fragment a non-DOM ref. AIMarkdown passes only children
+  // in this case, so keep the actual Fragment identity without its ref prop.
+  const ChildrenOnlyFragment: ComponentType<PropsWithChildren> = Fragment;
+  await render(mountLate(false, ChildrenOnlyFragment));
+  await render(mountLate(true, ChildrenOnlyFragment));
   expect(error).not.toHaveBeenCalled();
   expectDocument('a', 'c', 'b');
   expect(warn).toHaveBeenCalledTimes(1);

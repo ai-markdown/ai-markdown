@@ -1,6 +1,6 @@
 # Math corpus
 
-Three layers. The generated one below covers KaTeX 0.18.2's vocabulary
+Three layers. The generated one below covers KaTeX 0.18.10's vocabulary
 exhaustively, derived from its own tables; the authored one covers what a TeX
 corpus structurally cannot — the markdown seams the engine's preprocessor acts
 on, and formulas shaped the way a real answer shapes them. The chemistry one
@@ -380,11 +380,11 @@ x = ΰῢῡῠώὼΎῪΫῩῨΏῺℬℰℱℋℐℒℳℛℭℌℨ≠∉≘
 $$
 
 $$
-x = ≟⟂‼∌⌜⌝⌞⌟©®⋮∷∹≔≕⩴⟦⟧⦃⦄⦵∏∐∑⋀⋁⋂⋃⨀⨁⨂⨄
+x = ≟⟂‼∌⌜⌝⌞⌟©®⋮∷∹≔≕⩴⟦⟧↤⦃⦄⦵∏∐∑⋀⋁⋂⋃⨀⨁⨂
 $$
 
 $$
-x = ⨆∫∬∭∮∯∰
+x = ⨄⨆∫∬∭∮∯∰
 $$
 
 $$
@@ -654,23 +654,27 @@ $$
 $$
 
 $$
-{\vphantom{x} x} \quad {\pmb{x}} \quad {\raisebox{1em}{x}} \quad {x \relax} \quad {\rule{1em}{1em} x} \quad {\smash{x}} \quad {\sqrt{x}} \quad {\displaystyle x}
+{\vphantom{x} x} \quad {\pmb{x}} \quad {\raisebox{1em}{x}} \quad {\reflectbox{x}} \quad {\mathreflectbox{x}} \quad {x \relax} \quad {\rule{1em}{1em} x} \quad {\smash{x}}
 $$
 
 $$
-{\textstyle x} \quad {\scriptstyle x} \quad {\scriptscriptstyle x} \quad {\text{x}} \quad {\textrm{x}} \quad {\textsf{x}} \quad {\texttt{x}} \quad {\textnormal{x}}
+{\sqrt{x}} \quad {\displaystyle x} \quad {\textstyle x} \quad {\scriptstyle x} \quad {\scriptscriptstyle x} \quad {\text{x}} \quad {\textrm{x}} \quad {\textsf{x}}
 $$
 
 $$
-{\textbf{x}} \quad {\textmd{x}} \quad {\textit{x}} \quad {\textup{x}} \quad {\emph{x}} \quad {\underline{x}} \quad {\vcenter{x}} \quad {\verb|x|}
+{\texttt{x}} \quad {\textnormal{x}} \quad {\textbf{x}} \quad {\textmd{x}} \quad {\textit{x}} \quad {\textup{x}} \quad {\emph{x}} \quad {\underline{x}}
 $$
 
 $$
-{\"{x}} \quad {\c{x}} \quad {\r{x}} \quad {\H{x}} \quad {\v{x}} \quad {\textcircled{x}} \quad {\tiny x} \quad {\sixptsize x}
+{\vcenter{x}} \quad {\verb|x|} \quad {\"{x}} \quad {\c{x}} \quad {\r{x}} \quad {\H{x}} \quad {\v{x}} \quad {\textcircled{x}}
 $$
 
 $$
-{\scriptsize x} \quad {\footnotesize x} \quad {\small x} \quad {\normalsize x} \quad {\large x} \quad {\Large x} \quad {\LARGE x} \quad {\huge x} \quad {\Huge x}
+{\tiny x} \quad {\sixptsize x} \quad {\scriptsize x} \quad {\footnotesize x} \quad {\small x} \quad {\normalsize x} \quad {\large x} \quad {\Large x}
+$$
+
+$$
+{\LARGE x} \quad {\huge x} \quad {\Huge x}
 $$
 
 ## Generated: every macro
@@ -736,59 +740,59 @@ $$
 $$
 
 $$
-{\minuso} \quad {\darr} \quad {\dArr} \quad {\Darr} \quad {\lang} \quad {\rang} \quad {\uarr} \quad {\uArr} \quad {\Uarr} \quad {\N}
+{\mapsfrom} \quad {\minuso} \quad {\darr} \quad {\dArr} \quad {\Darr} \quad {\lang} \quad {\rang} \quad {\uarr} \quad {\uArr} \quad {\Uarr}
 $$
 
 $$
-{\R} \quad {\Z} \quad {\alef} \quad {\alefsym} \quad {\Alpha} \quad {\Beta} \quad {\bull} \quad {\Chi} \quad {\clubs} \quad {\cnums}
+{\N} \quad {\R} \quad {\Z} \quad {\alef} \quad {\alefsym} \quad {\Alpha} \quad {\Beta} \quad {\bull} \quad {\Chi} \quad {\clubs}
 $$
 
 $$
-{\Complex} \quad {\Dagger} \quad {\diamonds} \quad {\empty} \quad {\Epsilon} \quad {\Eta} \quad {\exist} \quad {\harr} \quad {\hArr} \quad {\Harr}
+{\cnums} \quad {\Complex} \quad {\Dagger} \quad {\diamonds} \quad {\empty} \quad {\Epsilon} \quad {\Eta} \quad {\exist} \quad {\harr} \quad {\hArr}
 $$
 
 $$
-{\hearts} \quad {\image} \quad {\infin} \quad {\Iota} \quad {\isin} \quad {\Kappa} \quad {\larr} \quad {\lArr} \quad {\Larr} \quad {\lrarr}
+{\Harr} \quad {\hearts} \quad {\image} \quad {\infin} \quad {\Iota} \quad {\isin} \quad {\Kappa} \quad {\larr} \quad {\lArr} \quad {\Larr}
 $$
 
 $$
-{\lrArr} \quad {\Lrarr} \quad {\Mu} \quad {\natnums} \quad {\Nu} \quad {\Omicron} \quad {\plusmn} \quad {\rarr} \quad {\rArr} \quad {\Rarr}
+{\lrarr} \quad {\lrArr} \quad {\Lrarr} \quad {\Mu} \quad {\natnums} \quad {\Nu} \quad {\Omicron} \quad {\plusmn} \quad {\rarr} \quad {\rArr}
 $$
 
 $$
-{\real} \quad {\reals} \quad {\Reals} \quad {\Rho} \quad {\sdot} \quad {\sect} \quad {\spades} \quad {\sub} \quad {\sube} \quad {\supe}
+{\Rarr} \quad {\real} \quad {\reals} \quad {\Reals} \quad {\Rho} \quad {\sdot} \quad {\sect} \quad {\spades} \quad {\sub} \quad {\sube}
 $$
 
 $$
-{\Tau} \quad {\thetasym} \quad {\weierp} \quad {\Zeta} \quad {\argmin} \quad {\argmax} \quad {\plim} \quad {\bra{x}} \quad {\ket{x}} \quad {\braket{x}}
+{\supe} \quad {\Tau} \quad {\thetasym} \quad {\weierp} \quad {\Zeta} \quad {\argmin} \quad {\argmax} \quad {\plim} \quad {\bra{x}} \quad {\ket{x}}
 $$
 
 $$
-{\Bra{x}} \quad {\Ket{x}} \quad {\Braket{x}} \quad {\Set{x}} \quad {\set{x}} \quad {\angln} \quad {\blue{x}} \quad {\orange{x}} \quad {\pink{x}} \quad {\red{x}}
+{\braket{x}} \quad {\Bra{x}} \quad {\Ket{x}} \quad {\Braket{x}} \quad {\Set{x}} \quad {\set{x}} \quad {\angln} \quad {\blue{x}} \quad {\orange{x}} \quad {\pink{x}}
 $$
 
 $$
-{\green{x}} \quad {\gray{x}} \quad {\purple{x}} \quad {\blueA{x}} \quad {\blueB{x}} \quad {\blueC{x}} \quad {\blueD{x}} \quad {\blueE{x}} \quad {\tealA{x}} \quad {\tealB{x}}
+{\red{x}} \quad {\green{x}} \quad {\gray{x}} \quad {\purple{x}} \quad {\blueA{x}} \quad {\blueB{x}} \quad {\blueC{x}} \quad {\blueD{x}} \quad {\blueE{x}} \quad {\tealA{x}}
 $$
 
 $$
-{\tealC{x}} \quad {\tealD{x}} \quad {\tealE{x}} \quad {\greenA{x}} \quad {\greenB{x}} \quad {\greenC{x}} \quad {\greenD{x}} \quad {\greenE{x}} \quad {\goldA{x}} \quad {\goldB{x}}
+{\tealB{x}} \quad {\tealC{x}} \quad {\tealD{x}} \quad {\tealE{x}} \quad {\greenA{x}} \quad {\greenB{x}} \quad {\greenC{x}} \quad {\greenD{x}} \quad {\greenE{x}} \quad {\goldA{x}}
 $$
 
 $$
-{\goldC{x}} \quad {\goldD{x}} \quad {\goldE{x}} \quad {\redA{x}} \quad {\redB{x}} \quad {\redC{x}} \quad {\redD{x}} \quad {\redE{x}} \quad {\maroonA{x}} \quad {\maroonB{x}}
+{\goldB{x}} \quad {\goldC{x}} \quad {\goldD{x}} \quad {\goldE{x}} \quad {\redA{x}} \quad {\redB{x}} \quad {\redC{x}} \quad {\redD{x}} \quad {\redE{x}} \quad {\maroonA{x}}
 $$
 
 $$
-{\maroonC{x}} \quad {\maroonD{x}} \quad {\maroonE{x}} \quad {\purpleA{x}} \quad {\purpleB{x}} \quad {\purpleC{x}} \quad {\purpleD{x}} \quad {\purpleE{x}} \quad {\mintA{x}} \quad {\mintB{x}}
+{\maroonB{x}} \quad {\maroonC{x}} \quad {\maroonD{x}} \quad {\maroonE{x}} \quad {\purpleA{x}} \quad {\purpleB{x}} \quad {\purpleC{x}} \quad {\purpleD{x}} \quad {\purpleE{x}} \quad {\mintA{x}}
 $$
 
 $$
-{\mintC{x}} \quad {\grayA{x}} \quad {\grayB{x}} \quad {\grayC{x}} \quad {\grayD{x}} \quad {\grayE{x}} \quad {\grayF{x}} \quad {\grayG{x}} \quad {\grayH{x}} \quad {\grayI{x}}
+{\mintB{x}} \quad {\mintC{x}} \quad {\grayA{x}} \quad {\grayB{x}} \quad {\grayC{x}} \quad {\grayD{x}} \quad {\grayE{x}} \quad {\grayF{x}} \quad {\grayG{x}} \quad {\grayH{x}}
 $$
 
 $$
-{\kaBlue{x}} \quad {\kaGreen{x}}
+{\grayI{x}} \quad {\kaBlue{x}} \quad {\kaGreen{x}}
 $$
 
 ## Generated: every environment

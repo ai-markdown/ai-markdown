@@ -96,7 +96,7 @@ export const VERB_RE = /\\verb(?:\*([^\r\n]).*?\1|([^*a-zA-Z\r\n]).*?\2)/y;
 /** Commands whose last argument KaTeX reads in text mode or as chemistry,
  *  where a `$…$` is math nested in the formula. So is `\(…\)` in text. Group 1
  *  marks chemistry, which has no `\(` and holds no prices. */
-const NESTING_COMMAND = String.raw`\\(?:(ce|pu)|text(?:rm|sf|tt|normal|bf|md|it|up)?|emph|[hf]box|[lrc]lap|angl|underbar|tag\*?|(?:(?:color|raise)box|fcolorbox[ \t]*\{[^{}\r\n$]*\})[ \t]*\{[^{}\r\n$]*\})[ \t]*\{`;
+const NESTING_COMMAND = String.raw`\\(?:(ce|pu)|text(?:rm|sf|tt|normal|bf|md|it|up)?|emph|[hf]box|reflectbox|[lrc]lap|angl|underbar|tag\*?|(?:(?:color|raise)box|fcolorbox[ \t]*\{[^{}\r\n$]*\})[ \t]*\{[^{}\r\n$]*\})[ \t]*\{`;
 const NESTING_COMMAND_RE = new RegExp(NESTING_COMMAND, 'y');
 const AMOUNT = String.raw`\$\d+(?:,\d{3})*(?:\.\d+)?[KMBkmb]?(?![a-zA-Z\d])`;
 const AMOUNT_RE = new RegExp(AMOUNT, 'y');

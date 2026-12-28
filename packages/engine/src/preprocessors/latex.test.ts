@@ -2463,6 +2463,8 @@ describe('math nested in a text or chemistry argument', () => {
     ['prices', r`$f = \text{between $5 and $10}$ now`, r`$$f = \text{between \$5 and \$10}$$ now`],
     ['prose', r`\textbf{Let $x$ be}`, r`\textbf{Let $$x$$ be}`],
     ['a box', r`$y = \fbox{if $x_1$ ok}$`, r`$$y = \fbox{if $x_1$ ok}$$`],
+    ['a reflected text box', r`$\reflectbox{a $x_1$ b}$`, r`$$\reflectbox{a $x_1$ b}$$`],
+    ['a reflected math box', r`$\mathreflectbox{x_1}$`, r`$$\mathreflectbox{x_1}$$`],
     ['a colored box', r`$\fcolorbox{black}{red}{if $x$}$`, r`$$\fcolorbox{black}{red}{if $x$}$$`],
     ['a price, then math', r`$\text{costs $5 or $x$}$`, r`$$\text{costs \$5 or $x$}$$`],
     ['math, then a price', r`$\text{if $x$ costs $5}$`, r`$$\text{if $x$ costs \$5}$$`],

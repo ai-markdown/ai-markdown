@@ -1,5 +1,5 @@
 {
-  "katexVersion": "0.18.2",
+  "katexVersion": "0.18.10",
   "note": "Identifiers NOT in the corpus. `internals` is a decision (see INTERNALS and isPrivate in scripts/generate-math.mjs); `excluded` is everything no candidate shape could render, kept with the error, and the gate requires it to be empty. `untrusted` are in the corpus and show their name instead of a result, because the host does not trust the document.",
   "internals": [
     "\\@binrel",

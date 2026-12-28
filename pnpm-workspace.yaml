@@ -53,13 +53,17 @@ overrides:
   # Keep the upstream reference tests and workspace stylesheet on the same KaTeX.
   # Packed consumers verify the published plugin separately without overrides.
   # Pin: 0.18.11 was deprecated upstream for accidental breaking changes.
-  katex: 0.18.2
+  katex: 0.18.10
   source-map-js@>=1.0.0 <1.2.2: '>=1.2.2 <2'
   vite@>=8.2.0 <8.3.7: '>=8.3.7 <9'
+  semver@>=6.0.0 <6.3.2: '>=6.3.2 <7'
   semver@>=7.0.0 <7.8.6: '>=7.8.6 <8'
+  es-toolkit@>=1.26.0 <1.53.1: '>=1.53.1 <2'
   # SVGO and css-select still request 7.x. The fixed parser requires
   # Node 20.19+, below the workspace's minimum supported Node version.
   css-what@>=7.0.0 <8.1.0: '>=8.1.0 <9'
+  # SVGO's css-select 6 requests domutils 3. The fixes start in 4.1.
+  domutils@>=3.0.0 <4.1.0: '>=4.1.0 <5'
   zod@>=4.0.0 <4.6.6: '>=4.6.6 <5'
   # These tooling fixes are only available in the next major. The 11.0.10 floor
   # also covers the 11.x wildcard compile-time regression and escape() fix.
@@ -103,11 +107,11 @@ overrides:
   devalue@>=5.0.0 <5.9.3: '>=5.9.3 <6'
   # Docs site only (Astro, Starlight, expressive-code); none of these reaches
   # a published package.
+  # Starlight supplies markdown-satteri 0.4 to MDX. MDX 8.2 requires 0.5.
+  '@astrojs/starlight@0.43.3>@astrojs/mdx': ~8.1.6
   sharp@<0.35.5: '>=0.35.5 <0.36'
   smol-toml@<1.9.0: '>=1.9.0 <2'
-  # The fix exists only in 7.x. postcss-nested 6 (via expressive-code, docs
-  # site) declares `^6.1.1`, so this one does cross a major on purpose.
-  postcss-selector-parser@<7.1.6: '>=7.1.6 <8'
+  postcss-selector-parser@>=7.0.0 <7.1.8: '>=7.1.8 <8'
   # Keep the TS major out of 7: TS 7 has no programmatic JS API (arrives in
   # 7.1), which typescript-eslint and tsdown's `tsc` declaration generator
   # both require. The exposure is autoInstallPeers grabbing the latest for an
