@@ -153,6 +153,7 @@ interface Anchor {
 // the code element or its math class must disable this preview too.
 function findAnchor(tree: Root, tail: MathPreviewTail, allowRelocation: boolean): Anchor | null {
   const path: number[] = [];
+  const protectFence = allowRelocation && tail.kind === 'fence';
   function find(parent: Root | Element, literalOnly: boolean): Anchor | null {
     for (let i = parent.children.length - 1; i >= 0; --i) {
       const node = parent.children[i];
@@ -165,20 +166,22 @@ function findAnchor(tree: Root, tail: MathPreviewTail, allowRelocation: boolean)
         const wrapper = tail.kind !== 'inline' && node.tagName === 'pre';
         const code = wrapper ? node.children[0] : node;
         if (
-          (tail.kind === 'inline' || wrapper || literalOnly) &&
           code?.type === 'element' &&
           code.tagName === 'code' &&
-          classIs(code, 'language-math') &&
           code.children.length === 1 &&
           code.children[0].type === 'text' &&
           code.children[0].value.trim() === tail.marker
-        )
-          return { tree, path, literalOnly };
+        ) {
+          // A sanitizer may unwrap pre or filter the class. The exact marker
+          // still identifies an existing fence, but cannot authorize drawing.
+          const drawable = (tail.kind === 'inline' || wrapper) && classIs(code, 'language-math');
+          if (drawable || protectFence) return { tree, path, literalOnly: literalOnly || !drawable };
+        }
       }
       // A wrapper reconstructed inside a fence can separate pre from code.
       // Its marker proves where to restore text, never permission to draw.
       const blocked = literalOnly || node.tagName === 'a' || node.tagName === 'code' || node.tagName === 'pre';
-      if (!blocked || (allowRelocation && tail.kind === 'fence')) {
+      if (!blocked || protectFence) {
         const found = find(node, blocked);
         if (found) return found;
       }
@@ -457,6 +460,8 @@ function protectFlow(
   if (!children) {
     const anchor = locate();
     if (anchor) children = replace(tree, anchor);
+    // A stateful sanitizer can give a different answer on a second lookup.
+    if (children && anchor?.literalOnly) return { tree: { ...tree, children } };
   }
   return children && flow ? { tree: { ...tree, children }, flow } : { tree };
 }

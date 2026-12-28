@@ -350,6 +350,50 @@ test.each(['<a>w<table>', '<b>w<table>', 'See [^a]\n\n[^a]: note\n\n<p>w<b>'])(
   }
 );
 
+test.each(['a < b', '<span>AimdMathPreview</span>', '<table>'])(
+  'a sanitizer that unwraps pre keeps a fence literal after %s',
+  (prefix) => {
+    const schema = { ...sanitizeSchema, tagNames: sanitizeSchema.tagNames?.filter((tag) => tag !== 'pre') ?? [] };
+    for (const body of ['\\frac{a', 'x + y']) {
+      const raw = 'Keep $z_i$.\n\n' + prefix + '\n\n```math\n' + body;
+      const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+      if (!tail?.marker) throw new Error('Expected an open fence');
+      const options = {
+        ...config(),
+        content: text,
+        rehypePlugins: buildCoreRehypePlugins(schema, 'test-', { provenance: 'test' }),
+      };
+      const formal = createPipelineSession().parse(options);
+      const preview = createMathPreviewSession(schema, 'test-');
+      for (const ready of [undefined, tail]) {
+        const view = preview.project(options, formal, tail, ready);
+        expect(textContent(view)).toContain(body);
+        expect(find(view, 'katex-error')).toHaveLength(0);
+        expect(find(view, 'katex')).toEqual(find(formal.hast, 'katex').slice(0, 1));
+      }
+    }
+  }
+);
+
+test.each([false, true])('a filtered fence class permits only literal protection (ready=%s)', (ready) => {
+  const schema = extendSanitizeSchema((draft) => {
+    draft.attributes = { ...draft.attributes, code: [['className', /^language-math$/g]] };
+  });
+  const { text, tail } = preprocessAIMDFrame('a < b\n\n```math\n\\frac{a', { streaming: true });
+  if (!tail?.marker) throw new Error('Expected an open fence');
+  const options = {
+    ...config(),
+    content: text,
+    rehypePlugins: buildCoreRehypePlugins(schema, 'test-', { provenance: 'test' }),
+  };
+  const formal = createPipelineSession().parse(options);
+  expect(find(formal.hast, 'katex-error')).toHaveLength(1);
+  const preview = createMathPreviewSession(schema, 'test-');
+  const view = preview.project(options, formal, tail, ready ? tail : undefined);
+  expect(view.children.at(-1)).toEqual({ type: 'text', value: '\\frac{a' });
+  expect(find(preview.project(options, formal, tail, tail), 'katex-html')).toHaveLength(1);
+});
+
 test.each(['details', 'select', 'table'])('a fence moved past </%s> stays protected before a trailing gap', (tag) => {
   const raw = 'Before <' + tag + '> w\n\n- [a] </' + tag + '>\n    ```math\n    x';
   const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
