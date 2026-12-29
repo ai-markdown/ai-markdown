@@ -45,7 +45,8 @@ export interface CachedInjectionPlan extends PrefixInjectionPlan {
  * inside blockquotes/lists are document-scoped in CommonMark
  * (probe-confirmed A3 — a `> [a]: /url` def must resolve a later tail
  * ref). A nested link definition's position starts at its own `[`, so a
- * single-line slice is a valid standalone def line; a MULTI-LINE nested
+ * single-line slice normally stands alone (except for a link definition
+ * starting with `[^`, which could become a GFM footnote). A MULTI-LINE nested
  * slice would drag `> ` container prefixes into the injection text, so it
  * is flagged uninjectable instead (full-parse fallback).
  *
@@ -104,7 +105,10 @@ export function collectPrefixInjection(
         const slice = content.slice(start, end);
         // Any line ending — CR-only input too — would replay the nested
         // definition's later lines outside its container.
-        if (nested && /[\r\n]/.test(slice)) uninjectable = true;
+        // After another link definition, four spaces can keep `[^b]: /v`
+        // a link definition for `^b`. Replaying from `[` on its own would
+        // turn it into a GFM footnote for `b`, changing tail references.
+        if (slice.startsWith('[^') || (nested && /[\r\n]/.test(slice))) uninjectable = true;
         else events.push({ kind: 'def', source: slice });
       }
       return;
