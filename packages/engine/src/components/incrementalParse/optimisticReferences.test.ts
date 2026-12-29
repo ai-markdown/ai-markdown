@@ -24,7 +24,13 @@ import { codePointSnapshots } from './codePointSnapshots';
 import { phantomSuffixCloser } from '../remarkInjectPhantomDefs';
 import { sameDefinitions, signatureOfTree } from './referenceSignature';
 import { assertStreamEquivalenceFor, runCrossChunk, runFullWith, type FramePair } from './spliceArbiterHarness';
-import { ADAPTER_GRAMMAR, buildAdvanceOptions, buildCrossChunkAdvanceOptions, CATALOG } from './testPluginCatalog';
+import {
+  ADAPTER_GRAMMAR,
+  buildAdvanceOptions,
+  buildCrossChunkAdvanceOptions,
+  CATALOG,
+  MATH_OFF_CATALOG,
+} from './testPluginCatalog';
 
 const MODES = { l4: false, optimistic: true } as const;
 const CONFIGS = [CATALOG[0], CATALOG.find((config) => config.label === 'defaults-all-on')!];
@@ -258,6 +264,32 @@ describe('optimistic references — state lineage', () => {
 });
 
 describe('optimistic references — prefix injection and tail edge cases', () => {
+  // State sessions, seed 244222806. After another definition, four columns
+  // of indentation let a link label start with `^`. Three start a footnote.
+  test.each([
+    ['three spaces', '   ', '^b', 'footnoteReference'],
+    ['four spaces', '    ', '^b', 'linkReference'],
+    ['a tab', '\t', '^b', 'linkReference'],
+    ['a 999-character label', '    ', `^${'b'.repeat(998)}`, 'linkReference'],
+    ['an ordinary label', '    ', 'b', 'linkReference'],
+  ])('replays consecutive definitions with %s', (_, indent, label, type) => {
+    const options = {
+      ...buildCrossChunkAdvanceOptions(new Set(), new Set(), MATH_OFF_CATALOG[0]),
+      gfmTaskListItems: true,
+      optimisticReferences: true,
+    };
+    const prefix = `[a]: /u\n${indent}[${label}]: /v "Title"\n\nMiddle.\n\n`;
+    const first = advanceIncrementalParse(null, `${prefix}See`, options);
+    expect(first.nextState.stableBoundary).toBe(prefix.length);
+    const content = `${prefix}See [${label}]`;
+    const next = advanceIncrementalParse(first.nextState, content, options);
+    const full = runFullWith(content, options);
+    expect(next.mdast.children.at(-1)).toMatchObject({ children: [{ type: 'text' }, { type }] });
+    expect(next.mdast).toEqual(full.mdast);
+    expect(next.hast).toEqual(full.hast);
+    if (type === 'footnoteReference' || !label.startsWith('^')) expect(next.usedIncremental).toBe(true);
+  });
+
   // The adapters' own chain (no catalog plugins), in both reference modes.
   const chain = {
     remarkPlugins: buildCoreRemarkPlugins([]),
