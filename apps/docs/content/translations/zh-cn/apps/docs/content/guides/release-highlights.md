@@ -49,6 +49,16 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 ## 尚未发布
 
+暂无待发布的改动。
+
+<span id="3135--streaming-math-previews-and-nested-formulas"></span>
+
+## 3.13.5 — 流式公式预览与嵌套公式
+
+### 3.13.5
+
+**流式预览**　HTML 解析器移动尚未闭合的 `math` 代码块时，公式预览会跟随代码块移动。即使解析器丢弃了这个代码块，前面的公式也会保持原样。如果自定义清理规则移除了外层 `<pre>` 标签或公式的样式类，预览会以纯文本显示尚未写完的公式。
+
 **数学公式**　解析器现在会保留 `\reflectbox` 中的嵌套公式。例如，`$\reflectbox{a $x_1$ b}$` 中的内层美元符号只标记 `x_1`，外层美元符号仍包围整个公式。
 
 <span id="3134--streaming-math-and-vue-upgrade"></span>

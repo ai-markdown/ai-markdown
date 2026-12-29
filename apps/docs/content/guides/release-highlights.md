@@ -45,6 +45,14 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 ## Unreleased
 
+No pending changes.
+
+## 3.13.5 — Streaming math previews and nested formulas
+
+### 3.13.5
+
+**Streaming previews.** When the HTML parser moves an unfinished `math` fence, the preview follows it. If the parser drops the fence, earlier formulas stay intact. If a custom sanitizer strips the `<pre>` wrapper or the math class, the preview shows the unfinished formula as plain text.
+
 **Math.** The parser now preserves nested math inside `\reflectbox`. In `$\reflectbox{a $x_1$ b}$`, the inner dollar signs delimit `x_1` and the outer pair encloses the entire formula.
 
 ## 3.13.4 — Streaming math and Vue upgrade
