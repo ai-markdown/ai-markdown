@@ -55,6 +55,8 @@ No pending changes.
 
 **Math.** The parser now preserves nested math inside `\reflectbox`. In `$\reflectbox{a $x_1$ b}$`, the inner dollar signs delimit `x_1` and the outer pair encloses the entire formula.
 
+**Reference links.** When `[^b]: /v` is indented four spaces immediately after another link definition, `[^b]` now stays a link to `/v` as the message streams. Previously it could turn into a numbered footnote.
+
 ## 3.13.4 — Streaming math and Vue upgrade
 
 ### 3.13.4
