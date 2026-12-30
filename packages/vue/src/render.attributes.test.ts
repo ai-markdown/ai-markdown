@@ -215,6 +215,14 @@ describe('SSR attribute mapping matches the React adapter', () => {
       'data-foo-bar': 'baz',
     });
   });
+  it.each(['span', 'em'])('preserves allowed raw styles when rendering span as %s', async (span) => {
+    const source = '<span style="height:-1em;color:red">raw</span> <em style="height:-2em">native</em>';
+    const options = { sanitizeSchema: broad, customComponents: span === 'span' ? {} : { span } };
+    for (const html of [reactSSR(source, options), await vueSSR(source, options)]) {
+      expect(attributes(html, span)).toEqual({ style: 'height:-1em;color:red' });
+      expect(attributes(html, 'em', span === 'em' ? 1 : 0)).toEqual({ style: 'height:-2em' });
+    }
+  });
   it('normalizes a style declaration, lowercases tabIndex and keeps numeric colSpan/rowSpan', async () => {
     expect(await same('<input tabindex="2" style="color: red">', 'input', { sanitizeSchema: broad })).toEqual({
       disabled: '',
