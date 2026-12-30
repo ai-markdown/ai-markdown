@@ -154,7 +154,7 @@ pnpm add @ai-markdown/code-language-detector
 
 ## Versions
 
-This guide targets the `3.13.4` package train. See [Unreleased](release-highlights.md#unreleased) for any changes merged after that version.
+This guide targets the `3.13.5` package train. See [Unreleased](release-highlights.md#unreleased) for any changes merged after that version.
 
 - **AI Markdown** - Under `@ai-markdown`, the packages `react`, `vue`, `react-mantine`, `styles`, `core` and `engine` share one version. When adding one, match the installed version exactly.
 - **Independent packages** - `rehype-katex`, `remark-mark-highlight` and `code-language-detector` each have their own versions.

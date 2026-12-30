@@ -89,7 +89,7 @@ For overrides, fonts and deployment, see [`@ai-markdown/styles`](../../../../pac
 Starting with 3.8.0, install `@ai-markdown/styles` separately. Use the exact version of `@ai-markdown/react` or `@ai-markdown/vue` from the [basic check](#basic-check) in the command below. For older versions, see [Migration](framework-transition.md#look-up-an-error).
 
 ```sh
-pnpm add --save-exact @ai-markdown/styles@3.13.4
+pnpm add --save-exact @ai-markdown/styles@3.13.5
 ```
 
 Mantine needs this package for [optional components](optional-components.md) such as tables and images.

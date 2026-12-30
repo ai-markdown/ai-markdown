@@ -171,7 +171,7 @@ pnpm add @ai-markdown/code-language-detector
 
 ## 版本
 
-本指南针对 `3.13.4` 版本系列。该版本之后合并、尚未发布的改动见[未发布](release-highlights.md#unreleased)。
+本指南针对 `3.13.5` 版本系列。该版本之后合并、尚未发布的改动见[未发布](release-highlights.md#unreleased)。
 
 - **统一发布的包**　在 `@ai-markdown` 下，`react`、`vue`、`react-mantine`、`styles`、`core` 和 `engine` 统一发布。补装其中任何一个包时，版本号须与已安装的包完全一致。
 - **独立包** `rehype-katex`、`remark-mark-highlight` 和 `code-language-detector` 各自维护版本号。
