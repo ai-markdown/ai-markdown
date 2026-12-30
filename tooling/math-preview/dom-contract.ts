@@ -70,6 +70,30 @@ export function mathPreviewContract(create: (host: HTMLElement) => Adapter) {
       vi.restoreAllMocks();
     });
 
+    // When KaTeX emits a negative size, assigning it to a reused DOM element
+    // leaves its old value in place. A fresh element has no such declaration.
+    const array = (gap: number) => `\\begin{array}{c|c}a&b\\\\[${gap}em]c&d\\end{array}`;
+    test.each([
+      ['.msupsub .vlist', 'x_i', 'x_{}', ['height']],
+      ['.vertical-separator', array(0), array(-5), ['height']],
+      ['.katex-rule', '\\rule{2em}{0.5em}', '\\rule{-2em}{-0.5em}', ['borderRightWidth', 'borderTopWidth']],
+    ] as const)('clears stale KaTeX sizes on %s after an edit', async (selector, before, after, sizes) => {
+      const read = async (tex: string) => {
+        await settled(`$${tex}$`);
+        const box = host.querySelector<HTMLElement>('.katex-html ' + selector)!;
+        if (selector === '.msupsub .vlist') expect(parseFloat(box.querySelector('span')!.style.top)).toBeLessThan(0);
+        if (selector === '.vertical-separator') expect(parseFloat(box.style.marginLeft)).toBeLessThan(0);
+        if (selector === '.katex-rule') expect(parseFloat(box.style.bottom)).toBe(0);
+        return sizes.map((name) => box.style[name]);
+      };
+      const fresh = await read(after);
+      expect(fresh).toEqual(sizes.map(() => ''));
+      const valid = await read(before);
+      for (const value of valid) expect(parseFloat(value)).toBeGreaterThan(0);
+      expect(await read(after)).toEqual(fresh);
+      expect(await read(before)).toEqual(valid);
+    });
+
     test.each([
       ['text $', '$', false],
       ['text \\(', '\\)', false],

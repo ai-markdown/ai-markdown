@@ -38,6 +38,24 @@ function filterProperties(properties: Record<string, unknown>): void {
   }
 }
 
+// KaTeX can emit negative heights and rule widths. CSS ignores those
+// assignments on a reused span, so omit them to clear the old size.
+// Keep the HAST and any cached style object intact.
+function omitNegativeSizes(props: Props) {
+  const style = props.style as Record<string, string>;
+  let next: Record<string, string> | undefined;
+  for (const key of ['height', 'borderRightWidth', 'borderTopWidth']) {
+    const value = style[key];
+    if (typeof value === 'string' && /^-\d+(?:\.\d+)?em$/.test(value) && parseFloat(value) < 0) {
+      next ??= { ...style };
+      delete next[key];
+    }
+  }
+  if (!next) return;
+  if (Object.keys(next).length) props.style = next;
+  else delete props.style;
+}
+
 /** Attach a key to the output of a slot or built-in renderer. Text and
  * nothing cannot carry a key; a slot that returned several children is
  * wrapped in one keyed fragment. */
@@ -185,6 +203,7 @@ export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
           styles.set(node.properties.style, { ...properties.style });
         }
       }
+      if (node.tagName === 'span' && !node.position && properties.style) omitNegativeSizes(properties);
       // Every element is a named child of a Root or Element with passKeys enabled.
       const key = generatedKey!;
       const html = foreignChildren?.get(node);

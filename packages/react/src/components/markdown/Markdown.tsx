@@ -15,13 +15,45 @@
  * @module components/markdown/Markdown
  */
 
-import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
+import { toJsxRuntime, type Jsx, type Props } from 'hast-util-to-jsx-runtime';
 import type { Element, Root as HastRoot, RootContent } from 'hast';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { buildTransform, defaultUrlTransform, parseStage, transformStage, visitTree } from '@ai-markdown/engine';
 import { cloneHastForRender } from '../cloneHastForRender';
 import type { Options } from './types';
+
+// KaTeX can emit negative heights and rule widths. CSS ignores those
+// assignments on a reused span, so omit them to clear the old size.
+// Keep the HAST and any cached style object intact.
+function omitNegativeSizes(props: Props) {
+  const style = props.style as Record<string, string>;
+  let next: Record<string, string> | undefined;
+  for (const key of ['height', 'borderRightWidth', 'borderTopWidth']) {
+    const value = style[key];
+    if (typeof value === 'string' && /^-\d+(?:\.\d+)?em$/.test(value) && parseFloat(value) < 0) {
+      next ??= { ...style };
+      delete next[key];
+    }
+  }
+  if (!next) return;
+  if (Object.keys(next).length) props.style = next;
+  else delete props.style;
+}
+
+// passNode only includes the source element for component mappings. Resolve
+// this marker before React sees it, keeping the original component and key.
+const spanMarker = () => null;
+const withMathSizes =
+  (create: Jsx, span: unknown): Jsx =>
+  (type, props, key) => {
+    if (type === spanMarker) {
+      if (props.style && !props.node?.position) omitNegativeSizes(props);
+      if (typeof span === 'string' || span === Fragment) delete props.node;
+      type = span;
+    }
+    return create(type, props, key);
+  };
 
 /**
  * Stage 3: apply the hast visit transform (urlTransform, allow/disallow
@@ -84,12 +116,13 @@ export function renderHastSubtree(
     })
   );
 
+  const span = options.components?.span ?? 'span';
   return toJsxRuntime(root, {
     Fragment,
-    components: options.components,
+    components: { ...options.components, span: spanMarker },
     ignoreInvalidStyle: true,
-    jsx,
-    jsxs,
+    jsx: withMathSizes(jsx, span),
+    jsxs: withMathSizes(jsxs, span),
     passKeys: true,
     passNode: true,
   });
