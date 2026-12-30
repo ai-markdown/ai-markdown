@@ -61,6 +61,8 @@ pnpm view @ai-markdown/vue@3.13.2 peerDependencies
 
 **数学公式**　解析器现在会保留 `\reflectbox` 中的嵌套公式。例如，`$\reflectbox{a $x_1$ b}$` 中的内层美元符号只标记 `x_1`，外层美元符号仍包围整个公式。
 
+**编辑公式**　在 React、Vue 和 Mantine 中，将 `$x_i$` 改成 `$x_{}$` 后，渲染器会清除原下标的高度。数组分隔线和 `\rule` 方框此前也可能保留编辑前的尺寸，现在与重新渲染的结果一致。
+
 **引用式链接**　当 `[^b]: /v` 紧跟在另一条链接定义之后且缩进四个空格时，流式渲染过程中 `[^b]` 会一直保持为指向 `/v` 的链接。此前它可能变成脚注编号。
 
 <span id="3134--streaming-math-and-vue-upgrade"></span>
