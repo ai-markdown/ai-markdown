@@ -1,0 +1,439 @@
+.print {
+  padding: 1.16rem var(--x) 1.45rem;
+  min-width: 0;
+}
+.question {
+  background: #ebefdf;
+  padding: 0.58rem 1rem;
+  line-height: 1.42;
+  border-radius: 1rem 1rem 0.26rem 1rem;
+  width: fit-content;
+  max-width: 97%;
+  margin-left: auto;
+  font-size: max(13px, 0.976rem);
+  font-weight: 490;
+  color: #343e26;
+}
+#answer {
+  margin-top: 0.98rem;
+}
+.print .aimd-typography-root {
+  font-size: max(13.5px, 1.016rem) !important;
+  letter-spacing: -0.015em;
+  color: #414336;
+  overflow-wrap: anywhere;
+  font-weight: 420;
+}
+.print :lang(zh),
+.print :lang(ko),
+.print :lang(ja) {
+  letter-spacing: 0;
+}
+.print h2 {
+  font:
+    500 1.95rem/1.25 Playfair,
+    serif;
+  letter-spacing: -0.046em;
+  margin: 0 0 0.56rem;
+  color: #2c311e;
+}
+.print:not(:lang(en)) h2 {
+  font:
+    600 1.56rem/1.45 Inter,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.print p {
+  margin: 0;
+  line-height: 1.54;
+}
+.print strong {
+  color: #4b6327;
+  font-weight: 665;
+}
+.print a {
+  color: #455e27;
+  text-decoration: underline;
+  text-decoration-color: #849b68;
+  text-underline-offset: 0.18em;
+}
+.print a:focus-visible,
+.print :target {
+  outline: 2px solid #849b68;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.print .part0 {
+  position: relative;
+  --art: 8.65rem;
+}
+.folio:not([data-example='engineering']) .part0 {
+  min-height: 6.08rem;
+}
+.folio:not([data-example='engineering']) .part0 :is(h2, p:not(:has(.katex))) {
+  max-width: calc(100% - var(--art) - 0.65rem);
+}
+/* Leave the clause and its reference on the same line beside the moon. */
+[data-example='research'] .part0 p:lang(zh):not(:has(img, .aimd-image-generating)) {
+  width: 16.5em;
+}
+.print img,
+.print .aimd-image-generating {
+  position: absolute;
+  width: var(--art);
+  right: 0;
+  top: 0.1rem;
+}
+.print .aimd-image-generating {
+  aspect-ratio: 1.6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  gap: 0.25rem;
+  background: repeating-linear-gradient(120deg, #f6f7f0 0 4px, #eeefe4 4px 5px);
+  border: 1px solid #d4dabd;
+  color: #465530;
+  font-size: max(11.5px, 0.8rem);
+  border-radius: 0.6rem;
+}
+.print .aimd-image-generating svg {
+  height: 1.3rem;
+  width: 1.3rem;
+}
+.print p:has(> img:only-child),
+.print p:has(.aimd-image-generating:only-child) {
+  height: 0;
+  line-height: 0;
+  min-height: 0;
+}
+[data-example='research'] .print .part0 {
+  --art: 9.5rem;
+}
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.57rem 0.8rem;
+  border: 1px solid #dce1d1;
+  border-radius: 0.64rem;
+  margin: 0.86rem 0 0.85rem;
+  background: #f7f8f1;
+  color: #495d31;
+  font-size: max(12px, 0.89rem);
+  min-height: 2.5rem;
+}
+.tool b {
+  font-weight: 585;
+}
+.tool span {
+  margin-left: auto;
+  color: #565f47;
+  font-weight: 470;
+  font-size: 0.962em;
+}
+.tool svg {
+  width: 1.22rem;
+  height: 1.22rem;
+}
+.tool svg:last-child {
+  width: 1.05rem;
+  height: 1.05rem;
+  stroke-width: 2.2;
+}
+.print sup {
+  line-height: 0;
+}
+.print [data-footnote-ref] {
+  text-decoration: none;
+  font: 580 max(0.83rem, 11.5px) Inter;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1.4;
+  min-width: 1.2rem;
+  background: #ecf0df;
+  border-radius: 0.29rem;
+  margin-left: 0.22rem;
+}
+.footnotes {
+  border-top: 1px solid #dfe0d4;
+  color: #525846;
+  padding-top: 0.64rem;
+  margin-top: 0.95rem;
+}
+.footnotes hr {
+  display: none;
+}
+.footnotes ol {
+  padding: 0 0 0 1.3rem;
+  margin: 0;
+  font-size: max(0.91rem, 12px);
+}
+.footnotes p {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.footnotes [data-footnote-backref] {
+  display: inline-flex;
+  gap: 1px;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  text-decoration: none;
+  min-width: 1.96rem;
+  height: 1.86rem;
+  font-size: 1.1rem;
+  background: #f4f6ee;
+  border-radius: 0.42rem;
+}
+.footnotes [data-footnote-backref]:not([data-footnote-backref] + a) {
+  margin-left: auto;
+}
+.footnotes a sup {
+  font-size: 0.69rem;
+}
+.footnotes a:hover,
+.print [data-footnote-ref]:hover {
+  background: #e2ebce;
+}
+.print p:has(.katex) {
+  text-align: center;
+  color: #30331f;
+  font-size: 1.3rem;
+  line-height: 1.5;
+  margin: 1.03rem 0;
+}
+.print table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: max(13px, 0.98rem);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  table-layout: fixed;
+}
+.print td,
+.print th {
+  height: 2.33rem;
+  font-weight: 440;
+  padding: 0;
+  color: #373c2b;
+}
+.print tr {
+  border-top: 1px solid #e3e3d8;
+}
+.print tbody tr {
+  border-bottom: 1px solid #e3e3d8;
+}
+.print tr > *:first-child {
+  font:
+    italic 1.11rem KaTeX_Main,
+    serif;
+  text-align: left;
+  padding-left: 0.45rem;
+  width: 15.5%;
+  color: #586d33;
+}
+.print tr > *:last-child:not(:empty) {
+  background: #eff2e4;
+  color: #4d602c;
+  font-weight: 610;
+}
+.aimd-code {
+  border: 1px solid #e0e4d6;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  background: #f8f9f4;
+  margin-top: 0.9rem;
+}
+.aimd-toolbar {
+  position: relative;
+  background: #f0f2e8;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: max(0.815rem, 11.6px);
+  padding: 0.26rem 0.48rem;
+  color: #485638;
+}
+.aimd-toolbar span:first-child {
+  margin-right: auto;
+  font-weight: 640;
+  padding: 0 0.4rem;
+}
+.aimd-toolbar button {
+  font-size: inherit;
+  min-height: 1.83rem;
+  padding: 0 0.36rem;
+}
+.aimd-toolbar button:hover {
+  background: #fff;
+}
+.aimd-toolbar [role='status']:not(:empty) {
+  position: absolute;
+  right: 0.4rem;
+  top: calc(100% + 0.3rem);
+  background: #2e3926;
+  padding: 0.36rem 0.5rem;
+  color: #fff;
+  border-radius: 0.33rem;
+  z-index: 1;
+}
+.print pre {
+  font:
+    440 max(0.947rem, 12.4px)/1.47 ScriptMono,
+    monospace;
+  letter-spacing: 0;
+  margin: 0;
+  padding: 0.62rem 1rem;
+  max-height: 9.2rem;
+  overflow: auto;
+  white-space: pre;
+}
+.print pre code {
+  font: inherit;
+}
+.aimd-code-content[data-collapsed='true'] {
+  display: none;
+}
+.hljs-keyword {
+  color: #81412b;
+  font-weight: 620;
+}
+.hljs-number {
+  color: #5c52a2;
+}
+.hljs-title {
+  color: #426932;
+  font-weight: 630;
+}
+.aimd-diagram {
+  padding: 0.9rem 0.48rem;
+  display: grid;
+  align-content: center;
+  color: #526142;
+  min-height: 4.5rem;
+}
+.aimd-diagram-viewport svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  stroke: none;
+  fill: initial;
+}
+.folio .aimd-diagram-viewport svg text {
+  font-size: 18px !important;
+}
+.folio .aimd-diagram-viewport svg .nodeLabel {
+  font-size: 16px;
+}
+.aimd-toolbar {
+  flex-wrap: wrap;
+}
+.aimd-toolbar span {
+  line-height: 1.3;
+}
+.aimd-code {
+  margin: 0.66rem 0 0;
+}
+.aimd-diagram {
+  padding: 0.4rem 0.7rem;
+}
+.aimd-diagram-viewport svg {
+  height: 3.7rem;
+  max-width: 100%;
+  width: 100%;
+}
+.tool.code {
+  margin: 0.58rem 0;
+  padding: 0.48rem 0.75rem;
+}
+.tool.code span {
+  font:
+    450 max(12.5px, 0.905rem) ScriptMono,
+    monospace;
+}
+[data-example='engineering'] .print pre {
+  font-size: max(12.3px, 0.92rem);
+  padding: 0.54rem 0.8rem;
+  line-height: 1.47;
+}
+[data-example='engineering'] .print .aimd-typography-root {
+  font-size: max(13px, 0.965rem) !important;
+}
+[data-example='engineering'] .source {
+  line-height: 1.42;
+}
+[data-example='engineering'] .row {
+  min-height: 1.42em;
+}
+[data-example='engineering'] .row:before {
+  line-height: 1.67;
+}
+[data-aimd-streaming-cursor] {
+  color: #697f45;
+}
+.failure {
+  padding: 2rem 0;
+  text-align: center;
+}
+.failure button {
+  background: #394527;
+  color: white;
+  padding: 0.75rem 1.2rem;
+  margin-left: 1rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .waiting svg:last-child {
+    animation: rotate 1.05s linear infinite;
+  }
+  .folio[data-arrived='true'] :is([data-footnote-ref], .footnotes li, .part1 p > a) {
+    animation: resolved 1.4s ease-out;
+  }
+  .folio[data-state='playing'] .print img {
+    animation: arrive 0.25s ease-out;
+  }
+  .folio[data-state='playing'] .wire code:after {
+    content: '';
+    display: inline-block;
+    width: 1.75px;
+    height: 0.97em;
+    background: #536c36;
+    margin-left: 0.1em;
+    vertical-align: -0.11em;
+  }
+  @keyframes rotate {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes resolved {
+    0%,
+    38% {
+      background-color: #dce9bf;
+      box-shadow: 0 0 0 3px #dce9bf;
+    }
+    to {
+      box-shadow: 0 0 0 0 #dce9bf00;
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0.36;
+      transform: translateY(2px);
+    }
+    to {
+      transform: none;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover :is(a, button):active {
+    transform: none;
+  }
+  .cover .topics button::after,
+  :is(.tabset, .adapter-pair)::before {
+    transition: none;
+  }
+}

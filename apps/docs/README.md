@@ -6,6 +6,12 @@ This Astro Starlight app builds the [English](https://ai-markdown.github.io/docs
 
 From the repository root, run `pnpm install` and `pnpm dev:docs`. You can edit the docs without building the renderer packages.
 
+## Homepage
+
+Both homepage routes use [Home.astro](./src/components/Home.astro). The [homepage components](./src/components/home/) own the bilingual markup, demos, and artwork. The demos use the published React and Vue adapters. To update them, change the five matching `@ai-markdown/*` versions in this app's `package.json` together and refresh the pnpm lockfile. The version link reads the React dependency directly.
+
+The moon study compares each incremental parse with a full parse during the Astro build. For a browser check, open the production preview at `/` and `/zh-cn/`. Check that the initial answer needs no Mermaid requests. Then open `#try`, `#report`, and `#start` directly, switch frameworks, and verify that the setup code and guide links follow the selection.
+
 ## Find the source
 
 | Page                               | Edit                                                                                                                                                                                                          |

@@ -1,0 +1,83 @@
+---
+import { home } from './links';
+import starters from './starters.json';
+const { chinese } = Astro.props;
+const { t, docs } = home(chinese);
+---
+
+<section tabindex="-1" id="start" class="setup chapter" aria-labelledby="install-heading">
+  {/* Give shared recipe URLs a native scroll target while fonts and demos load. */}
+  {['research', 'reasoning', 'engineering', 'chat', 'report'].map((id) => (
+    <span class="recipe-anchor" id={`code-${id}`} aria-hidden="true"></span>
+  ))}
+  <div class="wrap starter" id="framework-title">
+    <div class="orientation">
+      <div class="eyeline"><span></span>{t('Quick start', '快速接入')}</div>
+      <h2 class="display" id="install-heading">{t('Add it to', '接入你的')} <br />{t('your app.', '应用')}</h2>
+      <div class="adapter-pair" role="group" aria-label={t('Quick start framework', '接入框架')}></div>
+      <p id="requirements"></p>
+      <div class="sample-list" role="group" aria-label={t('Code examples', '代码示例')}>
+        <button data-recipe="basic" aria-pressed="true"
+          ><svg aria-hidden="true"><use href="#symbol-basic"></use></svg>{t('Quick start', '快速接入')}</button
+        >
+        <button data-recipe="research"
+          ><svg aria-hidden="true"><use href="#symbol-research"></use></svg>{t('Research answer', '研究问答')}</button
+        >
+        <button data-recipe="reasoning"
+          ><svg aria-hidden="true"><use href="#symbol-math"></use></svg>{t('Math & tables', '公式与表格')}</button
+        >
+        <button data-recipe="engineering"
+          ><svg aria-hidden="true"><use href="#code"></use></svg>{t('Code & diagrams', '代码与图表')}</button
+        >
+        <button data-recipe="chat"
+          ><svg aria-hidden="true"><use href="#symbol-chat"></use></svg>{t('Streaming chat', '流式聊天')}</button
+        >
+        <button data-recipe="report"
+          ><svg aria-hidden="true"><use href="#symbol-report"></use></svg>{t('Technical report', '技术报告')}</button
+        >
+      </div>
+    </div>
+    <div class="code-column">
+      <p id="brief"></p>
+      <div class="manual">
+        <div class="terminal">
+          <div class="recipe-line">
+            <div class="managers" role="group" aria-label={t('Package manager', '包管理器')}>
+              <button aria-pressed="true">pnpm</button><button aria-pressed="false">npm</button><button
+                aria-pressed="false">yarn</button
+              ><button aria-pressed="false">bun</button>
+            </div>
+            <button class="copy-it" data-copy="install" aria-label={t('Copy install command', '复制安装命令')}
+              ><svg><use href="#copy"></use></svg><span>{t('Copy', '复制')}</span></button
+            >
+          </div>
+          <div class="cmd"><span aria-hidden="true">$</span><code id="install">{starters.React.install}</code></div>
+        </div>
+        <div class="recipe">
+          <div class="recipe-line">
+            <span class="filename"></span><button
+              class="expand-code"
+              aria-controls="usage-box"
+              aria-expanded="false"
+              hidden>{t('Expand', '展开全部')}</button
+            ><button class="copy-it" data-copy="usage" aria-label={t('Copy component', '复制组件代码')}
+              ><svg><use href="#copy"></use></svg><span>{t('Copy', '复制')}</span></button>
+          </div>
+          <pre
+            id="usage-box"
+            tabindex="0"
+            aria-label={t('Component code', '组件代码')}><code id="usage">{starters.React.code}</code></pre>
+        </div>
+        <span role="status" class="copy-status"></span>
+      </div>
+      <div class="next-guides">
+        <a class="route quick" href={docs + 'guides/quick-start/'}
+          ><span>{t('Quick start', '快速接入')}</span> <svg><use href="#external"></use></svg></a
+        >
+        <a class="route related" href={docs + 'guides/custom-components/'}
+          >{t('Use your own components', '换成自己的组件')}</a
+        >
+      </div>
+    </div>
+  </div>
+</section>

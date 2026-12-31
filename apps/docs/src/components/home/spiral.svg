@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 136 86" fill="none">
+<defs>
+<pattern id="grain" width="2.75" height="2.75" patternUnits="userSpaceOnUse" patternTransform="rotate(34)"><path d="M0 0v3" stroke="#718151" stroke-width=".55"/></pattern>
+<linearGradient id="paper" x2=".25" y2="1"><stop stop-color="#d3ddae"/><stop offset="1" stop-color="#f6f7eb"/></linearGradient></defs>
+<path d="M0 80A80 80 0 0 1 80 0a50 50 0 0 1 50 50a30 30 0 0 1-30 30a20 20 0 0 1-20-20a10 10 0 1 1 20 0L80 80Z" fill="url(#paper)"/>
+<path d="M80 0a50 50 0 0 1 50 50a30 30 0 0 1-30 30a20 20 0 0 1-20-20a10 10 0 1 1 20 0L80 80Z" fill="#b4c48a" opacity=".66"/>
+<path d="M0 80A80 80 0 0 1 80 0L80 80Z" fill="url(#grain)" opacity=".7"/>
+<path d="M0 0H130V80H0ZM80 0V80M80 50H130M100 50V80M80 60H100M90 50V60" stroke="#809156" stroke-width=".75"/>
+<path d="M0 80A80 80 0 0 1 80 0a50 50 0 0 1 50 50a30 30 0 0 1-30 30a20 20 0 0 1-20-20a10 10 0 1 1 20 0" stroke="#4f6627" stroke-width="1.7" stroke-linecap="round"/>
+<g fill="#41551e"><circle cy="80" r="2"/><circle cx="80" r="1.8"/><circle cx="130" cy="50" r="1.8"/><circle cx="100" cy="80" r="1.7"/><circle cx="100" cy="60" r="1.45"/></g>
+</svg>

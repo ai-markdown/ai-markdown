@@ -1,0 +1,94 @@
+---
+import { home } from './links';
+
+const { chinese } = Astro.props;
+const { t } = home(chinese);
+---
+
+<section id="try" class="studio chapter" aria-labelledby="lab-heading">
+  <div class="wrap">
+    <div class="lab-intro">
+      <div>
+        <div class="eyeline"><span></span>{t('Playground', '试写')}</div><h2 id="lab-heading" class="display">
+          {t('Try your own Markdown.', '试试你的 Markdown')}
+        </h2>
+      </div>
+      <p>
+        {
+          t(
+            'Paste a reply. Compare immediate and smooth output as the same bursts of text arrive.',
+            '粘贴一条回答。让同一批文字分段到达，看看直接显示与平滑输出有何区别。'
+          )
+        }
+      </p>
+    </div>
+    <div class="spread">
+      <div class="benchbar">
+        <div class="sample-switch" role="group" aria-label={t('Choose a sample', '选择样例')}></div>
+        <div class="adapter-pair" role="group" aria-label={t('Playground framework', '试写框架')}></div>
+      </div>
+      <div class="desk">
+        <div class="editor-panel">
+          <div class="desk-label">
+            <label for="draft"><svg><use href="#code"></use></svg>Markdown</label><button
+              class="undo"
+              title={t('Reset the current sample', '重置当前样例')}
+              ><svg><use href="#reset"></use></svg>{t('Reset', '重置')}</button>
+          </div>
+          <textarea id="draft" aria-describedby="local-note" spellcheck="false" rows="8" maxlength="24000"></textarea>
+        </div>
+        <div class="result-panel">
+          <div class="desk-label">
+            <span><svg><use href="#eye"></use></svg>{t('Preview', '预览')}</span><span class="lab-status" role="status"
+            ></span>
+          </div>
+          <div
+            class="preview-scroll"
+            tabindex="0"
+            role="region"
+            aria-label={t('Rendered Markdown', '渲染后的 Markdown')}
+          >
+            <div id="live-result"></div><div class="empty" hidden>
+              {t('Add some Markdown to see it here.', '在编辑器中输入 Markdown 即可预览。')}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="duet" hidden>
+        <div>
+          <div class="meter-head"><strong>{t('As received', '即时显示')}</strong><output id="received"></output></div>
+          <div class="track"><span></span></div><div class="preview-scroll" tabindex="0">
+            <div id="immediate"></div>
+          </div>
+        </div>
+        <div>
+          <div class="meter-head"><strong>{t('Smooth', '平滑显示')}</strong><output id="revealed"></output></div>
+          <div class="track"><span></span></div><div class="preview-scroll" tabindex="0"><div id="smooth"></div></div>
+        </div>
+      </div>
+      <div class="desk-base">
+        <span id="local-note"
+          ><svg viewBox="0 0 24 24"
+            ><path d="M7 10V7a5 5 0 1 1 10 0v3"></path><rect x="4" y="10" width="16" height="11" rx="2"></rect><path
+              d="M12 14v3"></path></svg
+          ><span>{t('Local preview', '本地预览')}</span>
+          <span class="long-note">{t('External images off', '不加载外部图片')}</span></span
+        >
+        <span class="play-state" role="status"></span>
+        <div class="perform">
+          <button class="edit-input" hidden>{t('Edit', '编辑')}</button><button class="all-text" hidden
+            >{t('Show full reply', '显示全文')}</button
+          ><button class="cancel-input" hidden>{t('Stop input', '停止接收')}</button>
+          <button class="stream-draft"
+            ><svg><use href="#play"></use></svg><span>{t('Compare streams', '对比输出')}</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="studio-bottom">
+      <a class="route" href="#report">{t('Technical report', '技术报告')} <svg><use href="#arrow"></use></svg></a
+      ><button class="route" data-build="chat"
+        >{t('Streaming code', '流式接入代码')} <svg><use href="#code"></use></svg></button
+      ><span class="draft-info" role="status"></span>
+    </div>
+  </div>
+</section>

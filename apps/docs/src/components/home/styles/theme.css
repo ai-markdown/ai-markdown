@@ -1,0 +1,300 @@
+body {
+  margin: 0;
+}
+.skip-home {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 8;
+  padding: 0.75rem;
+  background: var(--paper);
+  transform: translateY(-180%);
+}
+.skip-home:focus-visible {
+  transform: none;
+}
+.preference {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 2.35em;
+  min-height: 2.35em;
+  border-radius: 0.42em;
+}
+.preference select {
+  cursor: pointer;
+  font: inherit;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.preference:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.preference:hover {
+  background: #636e4e1c;
+}
+header .git {
+  margin-left: 0.85rem;
+}
+@media (max-width: 550px) {
+  header .locale {
+    margin-left: 0.5em;
+  }
+  header .git {
+    margin-left: 0.35em;
+  }
+}
+@media (max-width: 365px) {
+  header nav {
+    gap: 0.65em;
+  }
+  header .locale {
+    margin-left: 0.1em;
+  }
+  .preference {
+    min-width: 2em;
+  }
+}
+
+/* Keep the moon study on ivory paper. Its surrounding sky is already dark.
+   The two images use the same exposure at their shared foreground edge. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f2f2e4;
+  --muted: #c3c9b5;
+  --pine: #c4da96;
+  --matcha: #d3e8a8;
+  --accent: #bcd08f;
+  --line: #424b38;
+  --paper: #252b21;
+  --cream: #20261d;
+  --tea-wash: #3a492c;
+  --sub: #b9c3ac;
+  background: #141a12;
+  body {
+    --ink: #f2f2e4;
+    --sub: #b9c3ac;
+    background: #141a12;
+  }
+  .cover {
+    background: #242c20;
+  }
+  .cover .image,
+  .cover .fore {
+    filter: brightness(0.42) saturate(0.78);
+  }
+  .cover .image {
+    mask-image: linear-gradient(transparent 0%, #0001 30%, #000 76%);
+  }
+  .ver,
+  .intro,
+  .topics button,
+  .sim,
+  .languages,
+  .wire,
+  .legend,
+  .row::before,
+  .source,
+  .desk-label,
+  .adapter-pair button,
+  .tabset button,
+  .sample-switch button,
+  .play-state,
+  .meter-head output,
+  .empty,
+  .sample-list button,
+  .imprint p,
+  .draft-info,
+  #local-note {
+    color: var(--muted);
+  }
+  .topics button[aria-pressed='true'],
+  .sample-switch button[aria-pressed='true'],
+  .sample-list button[aria-pressed='true'],
+  .sample-list button:hover,
+  .sample-switch button:hover,
+  .topics button:hover,
+  .topics button:focus-visible,
+  .adapter-pair button[aria-pressed='true'],
+  .tabset button[aria-pressed='true'],
+  .adapter-pair button:hover {
+    color: var(--ink);
+  }
+  .topics button:after,
+  .sample-switch button:after,
+  .track span,
+  .duet > div + div .track span {
+    background: var(--pine);
+  }
+  .primary,
+  .stream-draft,
+  #report-source .copy-it {
+    background: var(--matcha);
+    color: #22321b;
+  }
+  .primary:hover,
+  .stream-draft:hover {
+    background: #e5f2cb;
+    color: #172316;
+  }
+  .secondary,
+  .topics [data-build] {
+    background: #141b139c;
+    box-shadow: inset 0 0 0 1px #ebf1da52;
+  }
+  .secondary:hover,
+  .preference:hover,
+  .topics [data-build]:hover {
+    background: #ffffff18;
+  }
+  .folio {
+    background: #e8efda2b;
+    border-color: #e4ebd052;
+  }
+  .spread,
+  .deskbar {
+    background: var(--paper);
+  }
+  .folio,
+  .preview-scroll,
+  .print .aimd-typography-root,
+  .print h2,
+  .print :is(th, td),
+  .print p:has(.katex),
+  .footnotes,
+  #draft,
+  .report-inner .aimd-typography-root,
+  .code-column #brief,
+  .orientation p,
+  .last,
+  .row b {
+    color: var(--ink);
+  }
+  .tool,
+  .footnotes [data-footnote-backref],
+  .wire,
+  .preview-scroll :is(th, pre),
+  .aimd-code,
+  .editor-panel,
+  .duet > div:first-child,
+  #report-source {
+    background: var(--cream);
+  }
+  .tool,
+  .tool button,
+  .station,
+  .switcher,
+  .wire,
+  .footnotes,
+  .aimd-code,
+  .print tr,
+  .print tbody tr,
+  .editor-panel,
+  .preview-scroll :is(th, td),
+  .imprint,
+  .report-inner tr + tr,
+  .report-inner tbody {
+    border-color: var(--line);
+  }
+  .question,
+  .tabset,
+  .adapter-pair,
+  .track,
+  .aimd-toolbar,
+  .report-inner .aimd-toolbar,
+  .print [data-footnote-ref],
+  .print tr > *:last-child:not(:empty),
+  .row.current,
+  .report-inner :is(th, td):last-child {
+    background: #36422e;
+    color: var(--ink);
+  }
+  .station button:hover,
+  .languages button:hover,
+  .switcher button:hover,
+  .footnotes a:hover,
+  .print [data-footnote-ref]:hover,
+  .aimd-toolbar button:hover,
+  .undo:enabled:hover,
+  .up:hover {
+    background: #445038;
+  }
+  .row em,
+  .hljs-keyword,
+  .cancel-input {
+    color: #efb793;
+  }
+  .hljs-number {
+    color: #c7bcff;
+  }
+  .tool,
+  .tool span,
+  .tool button,
+  .legend svg,
+  .print :is(a, strong),
+  .preview-scroll :is(strong, a),
+  .row u,
+  .row.current:before,
+  .hljs-title,
+  .eyeline,
+  .sample-list svg,
+  .paper-nav button,
+  .studio-bottom :is(button, a),
+  .paper-links,
+  .quick,
+  .next-guides,
+  #brief code,
+  .chapter a:hover,
+  .directory a:hover,
+  #report-live .aimd-table .aimd-toolbar button {
+    color: var(--pine);
+  }
+  .aimd-diagram {
+    background: #fafbf3;
+    color: #36462c;
+    border-radius: 0.4em;
+  }
+  .night {
+    --ink: #252a18;
+    --pine: #394d24;
+    --matcha: #435b2b;
+  }
+  .paper {
+    color-scheme: light;
+  }
+  .studio,
+  .showcase {
+    background: #181f16;
+  }
+  .setup {
+    background: #20281b;
+  }
+  .manual {
+    border-color: var(--line);
+  }
+  .last {
+    background: #171e15;
+  }
+  .landscape {
+    filter: brightness(0.68);
+  }
+  .report-inner blockquote,
+  .paper-links p,
+  .report-cover .eyeline {
+    color: var(--sub);
+  }
+  .sample-list button {
+    border-color: var(--line);
+  }
+  .sample-list button[aria-pressed='true'] {
+    border-color: var(--accent);
+  }
+  .sample-list button:hover,
+  .sample-list button[aria-pressed='true'] {
+    background: var(--tea-wash);
+  }
+}

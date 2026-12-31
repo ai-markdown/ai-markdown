@@ -1,0 +1,106 @@
+---
+import { home } from './links';
+import { sky, phases } from './art.mjs';
+import { snapshots } from './trace.mjs';
+const { chinese } = Astro.props;
+const { t, docs } = home(chinese);
+---
+
+<section id="inspect" class="night chapter" data-snapshots={JSON.stringify(snapshots)} aria-labelledby="trace-heading">
+  <div class="night-scene">
+    <div class="sky" aria-hidden="true" set:html={sky} />
+    <div class="wrap observatory">
+      <div class="guide">
+        <div class="guide-top">
+          <div class="eyeline"><span></span>{t('Incremental parsing', '增量解析')}</div>
+          <a href="#try" class="skip-study"
+            ><span>{t('Skip to playground', '跳到试写')}</span><svg aria-hidden="true"><use href="#arrow"></use></svg
+            ></a
+          >
+        </div>
+        <h2 class="display" id="trace-heading">
+          {t('One answer,', '一条回答，')}
+          <br />{t('block by block.', '逐块解析。')}
+        </h2>
+        <div
+          class="moments"
+          role="group"
+          aria-label={t('Inspect three moments in one stream', '查看流式解析的三个时刻')}
+        >
+          <button aria-describedby="step-note-0" data-point="0" aria-pressed="true"
+            ><small>01</small><span class="step-name">{t('Start the reply', '开始回答')}</span><span
+              class="compact-name">{t('Start', '开始')}</span
+            ><svg aria-hidden="true"><use href="#arrow"></use></svg></button
+          >
+          <p class="detail" id="step-note-0">
+            <span class="intro-trace"
+              >{
+                t(
+                  'The note starts with a heading, a paragraph and two table rows.',
+                  '月相笔记先写下标题、一段正文和两行表格。'
+                )
+              }</span
+            ><span class="read-trace"
+              >{
+                t(
+                  'The note starts with two rows. Scroll to see what the next chunk adds.',
+                  '月相表只有两行。往下滚动，看看它如何补全。'
+                )
+              }</span>
+          </p>
+          <button aria-describedby="step-note-1" data-point="1" aria-pressed="false"
+            ><small>02</small><span class="step-name">{t('Append two rows', '追加两行')}</span><span
+              class="compact-name">{t('Append', '追加')}</span
+            ><svg aria-hidden="true"><use href="#arrow"></use></svg></button
+          >
+          <p class="detail" id="step-note-1">
+            {
+              t(
+                'The parser reuses the heading and paragraph. Only the table needs another pass in this example.',
+                '标题和段落沿用上次的解析结果，只需重新解析表格。'
+              )
+            }
+          </p>
+          <button aria-describedby="step-note-2" data-point="2" aria-pressed="false"
+            ><small>03</small><span class="step-name">{t('Resolve a reference', '补上链接定义')}</span><span
+              class="compact-name">{t('Resolve', '解析引用')}</span
+            ><svg aria-hidden="true"><use href="#arrow"></use></svg></button
+          >
+          <p class="detail" id="step-note-2">
+            {
+              t(
+                'The new definition changes earlier text. This time the whole note is parsed again and [phases] becomes a link.',
+                '新定义改变了前文。重新解析整篇笔记后，[phases] 变成了链接。'
+              )
+            }
+          </p>
+        </div>
+        <div class="proof-links">
+          <a class="route" href={docs + 'guides/incremental-rendering/'}
+            >{t('How it works', '解析原理')} <svg><use href="#arrow"></use></svg></a
+          ><a class="route" href={docs + 'guides/soak-coverage/'}
+            >{t('How we verify it', '验证方法')} <svg><use href="#external"></use></svg></a>
+        </div>
+      </div>
+      <div class="plate">
+        <div class="paper">
+          <div class="paper-top">
+            <span>{t('Field notes', '月相笔记')} <em>·</em> <span class="page-no">01</span></span><button
+              class="raw-toggle"
+              aria-pressed="false"><svg><use href="#code"></use></svg><span>Markdown</span></button>
+          </div>
+          <div class="orbit" aria-hidden="true" set:html={phases} />
+          <div class="note-body" data-height-sample={snapshots[2].content.trimEnd()}>
+            <div class="snapshot" lang="en" set:html={snapshots[0].html} />
+            <pre class="snapshot-raw" hidden tabindex="0" aria-label={t('Source for this step', '当前步骤的源文')}>
+            </pre>
+          </div>
+          <div class="proof">
+            <svg><use href="#check"></use></svg>{t('Snapshot matches full parse', '此快照与全量解析一致')}<span
+              class="reused"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
