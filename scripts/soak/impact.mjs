@@ -55,6 +55,7 @@ const CONTROL_FILES = new Set([
   'scripts/soak/coverage-map.json',
   'scripts/soak/coverage-census-faults.mjs',
   'scripts/soak/compare.mjs',
+  'scripts/soak/probe-load.mjs',
   'scripts/soak/backup.mjs',
   'scripts/soak/gate-evidence.sh',
   'scripts/soak/optimization-evidence.mjs',

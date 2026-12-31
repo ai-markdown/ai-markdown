@@ -104,7 +104,7 @@ function describeBatch(row) {
         h.pnpm ? 'pnpm ' + h.pnpm : '',
         h.suites?.join(','),
         slots,
-        h.rate ? h.rate.toFixed(1) + ' tasks/h' : '',
+        h.speed ? 'speed ' + h.speed.toFixed(2) + '×/slot' : h.rate ? h.rate.toFixed(1) + ' tasks/h' : '',
         h.cacheHit ? 'cached' : '',
         h.cacheWriteFailed ? 'cache write failed' : '',
         h.reason,

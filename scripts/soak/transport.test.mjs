@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -339,6 +340,115 @@ test('isolated local workers run only the prepared checkout', async (t) => {
   const result = await executeTask({ ...options(host, 'invalid'), root: join(local.root, 'absent') });
   assert.equal(result.status, 'invalid');
   assert.equal(result.exitCode, 1);
+});
+
+test('a comparison probe fills only spare slots while real tasks are running', () => {
+  const batch = newBatch({}, null, [], 'probe');
+  const pool = new Pool({ batch, probeLoad: true });
+  let load;
+  const host = {
+    hostId: 'local',
+    hostEpoch: 1,
+    ready: true,
+    admitted: true,
+    setProbeLoad: (count) => (load = count),
+  };
+  function check(slots, running, expected) {
+    host.slots = slots;
+    host.active = Array.from({ length: running }, () => ({}));
+    pool.fillProbe(host);
+    assert.equal(load, expected);
+  }
+  check(14, LEGS.length, 3);
+  check(4, 4, 0);
+  check(4, 1, 3);
+  check(4, 0, 0);
+  check(1, 1, 0);
+  // A canary runs during admission, before the host can take comparison work.
+  host.admitted = false;
+  check(4, 1, 0);
+  host.admitted = true;
+
+  // A lost task channel can still occupy a slot until its receipt arrives.
+  const identity = { hostId: host.hostId, hostEpoch: host.hostEpoch, attemptId: 'lost' };
+  batch.runs.push({ attempts: [{ identity, status: 'unresolved', groupGone: false }] });
+  check(4, 1, 2);
+  check(1, 2, 0);
+  check(4, 1, 2);
+  batch.paused = true;
+  check(4, 1, 0);
+});
+
+test('only an opted-in comparison fills slots after dispatch and resets them before closing', async () => {
+  async function run(profile, probeLoad, fail = false) {
+    const batch = newBatch({}, null, [], profile);
+    const pool = new Pool({ batch, probeLoad, development: true, ledger: { save() {} } });
+    const calls = [];
+    const host = {
+      alias: 'local',
+      ready: true,
+      admitted: true,
+      slots: 4,
+      active: [],
+      setProbeLoad: (count) => calls.push(count),
+      async close() {
+        calls.push('close');
+        if (fail) throw Error('Probe load failed');
+        return [{ startedAt: 10, endedAt: 20 }];
+      },
+    };
+    pool.hosts.set(host.alias, host);
+    // Simulate a single dispatch turn without starting any supervised tasks.
+    pool.plans.set('run', { profile });
+    pool.controller.dispatch = () => host.active.push({ plan: pool.plans.get('run') });
+    await pool.run([]);
+    assert.equal(batch.cleanup, undefined);
+    assert.deepEqual(
+      pool.probeIntervals,
+      profile === 'probe' && probeLoad ? [{ startedAt: 10, endedAt: 20 }] : undefined
+    );
+    return calls;
+  }
+  assert.deepEqual(await run('probe', true), [3, 0, 'close']);
+  await assert.rejects(run('probe', true, true), /Probe load failed/);
+  assert.deepEqual(await run('probe', false), ['close']);
+  for (const profile of ['release', 'smoke', 'baseline']) assert.deepEqual(await run(profile, true), ['close']);
+});
+
+test('a probe host bounds its load and closes even with live worker threads', async (t) => {
+  const { local } = fixture(t);
+  const source = join(repository, 'scripts/soak');
+  const dir = join(local.root, 'scripts/soak');
+  mkdirSync(dir, { recursive: true });
+  copyFileSync(join(source, 'worker.mjs'), join(dir, 'worker.mjs'));
+  for (const file of ['worker-state.mjs', 'worker-heartbeat.mjs', 'worker-attempt.mjs'])
+    symlinkSync(join(source, file), join(dir, file));
+  // A live thread still loading its inputs must stop without recording occupancy.
+  writeFileSync(
+    join(dir, 'probe-load.mjs'),
+    `import { parentPort } from 'node:worker_threads';
+    import { appendFileSync } from 'node:fs';
+    parentPort.on('message', () => {});
+    appendFileSync('started', 'x');`
+  );
+  const host = await openHost({ ...local, isolated: true, probeSlots: 2 });
+  try {
+    for (const invalid of [-1, 0.5, 2]) assert.throws(() => host.setProbeLoad(invalid), /Invalid probe load/);
+    host.setProbeLoad(1);
+    host.setProbeLoad(1);
+    await t.waitFor(() => assert.equal(readFileSync(join(local.root, 'started'), 'utf8'), 'x'), { timeout: 5000 });
+  } finally {
+    assert.deepEqual(await host.close(), []);
+  }
+  assert.equal(host.ready, false);
+  const next = await openHost(local);
+  try {
+    assert.equal(next.hostId, host.hostId);
+    assert.ok(next.hostEpoch > host.hostEpoch);
+    assert.equal(next.setProbeLoad, undefined);
+  } finally {
+    await next.close();
+  }
 });
 
 test('original host serializes acceptance, stale starts and permanent negative receipts', async (t) => {

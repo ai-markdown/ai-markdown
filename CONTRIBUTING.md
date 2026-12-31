@@ -93,7 +93,9 @@ pnpm build
 pnpm test:soak-smoke
 ```
 
-For release verification, start `pnpm soak run` from the repository root on a clean commit. The controller prepares an isolated checkout, builds the packages and reserves fresh inputs. It creates one plan per affected suite. Eight legs cover the engine. Core, React and Vue each have a session leg. A full release covers 14 logical shards per leg. Only LaTeX is split further, into four ordered ranges per shard. Each host sets a fixed slot count from its CPU and memory at admission. The scheduler fills compatible free slots without waiting for a busier worker to finish. `pnpm soak run --workers 8` caps local concurrency without changing coverage. Add only trusted, explicitly selected SSH machines.
+For release verification, start `pnpm soak run` from the repository root on a clean commit. The controller prepares an isolated checkout, builds the packages and reserves fresh inputs. It creates one plan per affected suite. Eight legs cover the engine. Core, React and Vue each have a session leg. A full release covers 14 logical shards per leg. Only LaTeX is split further, into four ordered ranges per shard. Each host sets a fixed slot count from its CPU and memory at admission. `pnpm soak run --workers 8` caps local concurrency without changing coverage. Add only trusted, explicitly selected SSH machines.
+
+The scheduler normally fills compatible free slots immediately. It dispatches Engine shards 0–6 in rounds, longest reference time first. If comparable timings suggest one task on a slower host could outlast a faster host's entire waiting queue, the scheduler prefers other work in the same round. This preference also applies across the remaining Engine shards. A slot may briefly wait for a faster host only during these later shards and only with measured timings on both hosts.
 
 Watch progress with `pnpm soak status --watch`. `Ctrl-C` in the foreground controller requests an immediate pause. In an observer it only stops watching. Use `pnpm soak resume --batch BATCH_ID` with the original `--host` aliases to reconcile receipts and continue eligible work. A confirmed assertion, invalid evidence or exhausted stall/OOM retry stops the entire batch. After repair, use `pnpm soak plan` to identify suites needing fresh runs. Keep the original failure and use `pnpm soak replay --failure FAILURE_ID` for diagnosis.
 
@@ -106,6 +108,10 @@ budgets, probe batteries, actual engine frames and anti-vacuity floors stay inta
 optimized harness files with their baseline versions on fixed diagnostic slices,
 checking test identities, coverage counters and diagnostic classifications while
 measuring time. These comparisons are not release-profile evidence.
+
+For an optional timing estimate after `pnpm build`, run `node scripts/soak/compare.mjs probe --workers 14`. Omit the cap to use host capacity. From a clean checkout, add `--host infra:15` to repeat the probe on a trusted SSH host. Only this diagnostic fills spare slots with background parsing.
+
+Complete, verified probes from a clean checkout update the project's performance cache per host alias. Paired runs must match before either entry updates. Local probes with uncommitted changes are diagnostic only. Release estimates prefer measured timings, then matching probe estimates, then defaults. Probes never count as release evidence. See the [soak guide](https://ai-markdown.github.io/docs/guides/soak-coverage/#smoke-replay-and-release-runs) for cache matching and the estimates in `comparison.json`.
 
 To check dispatch equivalence on a clean checkout, run `node scripts/soak/compare.mjs smoke` with the project Node version. It verifies both isolated runs and compares the results of 22 tasks, first serially and then with up to four workers. The opt-in `baseline` argument uses the full budgets with fixed seeds and unsplit LaTeX streams, running 154 tasks and 826 test cases **twice**. Both modes write only development evidence under `.soak-smoke/`.
 

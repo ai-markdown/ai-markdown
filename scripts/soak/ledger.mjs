@@ -28,6 +28,7 @@ function batchState(batch) {
       ...host,
       lastRoundTripAt: undefined,
       rate: undefined,
+      speed: undefined,
       ...(host.slots === undefined ? {} : { active: 0 }),
     })),
     runs: batch.runs.map((run) => ({

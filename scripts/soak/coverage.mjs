@@ -504,6 +504,7 @@ function sameCensusProfiles(profiles) {
 }
 
 function checkCensus(plan, task, rows) {
+  const shards = plan.profile === 'probe' ? plan.parameters.censusShards : plan.shards;
   requireEvidence(
     isDeepStrictEqual(
       rows.map((r) => r?.group),
@@ -545,7 +546,7 @@ function checkCensus(plan, task, rows) {
       continue;
     }
     const depth = group === 'fragment' ? plan.parameters.censusK : plan.parameters.censusNameK;
-    const expected = censusParts(group, depth, plan.shards)[task.shard];
+    const expected = censusParts(group, depth, shards)[task.shard];
     requireEvidence(
       digest === expected.digest && isDeepStrictEqual(m?.catalog, census.catalog) && sameCensusProfiles(m?.profiles),
       where + ' domain'
@@ -574,7 +575,7 @@ function checkCensus(plan, task, rows) {
         m.defects === 0 &&
         m.probes > 0 &&
         m.nodesCompared / m.probes > 0.03 &&
-        m.documentsProbed / ((m.docs / plan.shards) * census.catalog.length) > 0.01 &&
+        m.documentsProbed / ((m.docs / shards) * census.catalog.length) > 0.01 &&
         (m.documentsProbed - m.fullyBlindDocs) / m.documentsProbed > 0.02,
       where
     );

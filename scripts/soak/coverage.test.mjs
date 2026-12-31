@@ -28,11 +28,11 @@ function fixture(profile = 'release', suite = 'engine') {
     suite,
     profile,
     runKind: profile === 'release' ? 'fresh' : 'replay',
-    repository: { commit: 'head', tree: 'tree', dirty: profile !== 'release' },
+    repository: { commit: 'head', tree: 'tree', dirty: profile === 'smoke' || profile === 'probe' },
     requirements: { fixture: true },
     seedBase: 9210500,
     shortSeedBase: 9212500,
-    shards: { release: 14, smoke: 2, probe: 1 }[profile],
+    shards: { release: 14, baseline: 14, smoke: 2, probe: 1 }[profile],
     legs: LEGS.filter((leg) => legSuite(leg) === suite),
     parameters: profileParameters(profile),
   };
@@ -95,11 +95,38 @@ test('release, standard smoke and host probes expand into complete suite plans',
     const list = SUITES.map((s) => fixture(profile, s));
     assert.equal(list.flatMap((p) => p.tasks).length, profile === 'probe' ? 11 : 22);
     const env = taskEnvironment(list[0], 'census', 0);
-    assert.equal(env.EXHAUSTIVE_K, '2');
-    assert.equal(env.EXHAUSTIVE_NAME_K, '2');
     assert.equal(env.EXHAUSTIVE_RAW_FROZEN, '1');
     assert.equal(env.SOAK_SUPERVISED, '1');
     assert.throws(() => taskEnvironment(list[0], 'latex', 0, 1));
+  }
+});
+
+test('only the timing probe samples a single partition of the release-depth census', () => {
+  for (const [profile, shards, k, nameK] of [
+    ['release', 14, '4', '3'],
+    ['baseline', 14, '4', '3'],
+    ['smoke', 2, '2', '2'],
+    ['probe', 1, '4', '3'],
+  ]) {
+    const plan = fixture(profile);
+    const tasks = plan.tasks.filter((t) => t.leg === 'census');
+    assert.equal(tasks.length, shards);
+    for (const { shard } of tasks) {
+      const env = taskEnvironment(plan, 'census', shard);
+      assert.equal(env.EXHAUSTIVE_K, k);
+      assert.equal(env.EXHAUSTIVE_NAME_K, nameK);
+      assert.equal(env.EXHAUSTIVE_SHARD, profile === 'probe' ? '0/504' : `${shard}/${shards}`);
+    }
+    assert.throws(() => validatePlan({ ...plan, shards: 504 }), /invalid plan identity/);
+    if (profile === 'probe') {
+      assert.throws(() => taskEnvironment(plan, 'census', 1), /invalid task coordinate/);
+      plan.parameters.censusShards = 1;
+      assert.throws(() => validatePlan(plan), /invalid probe parameter censusShards/);
+    } else {
+      plan.parameters.censusShards = 504;
+      assert.throws(() => validatePlan(plan), /unexpected soak parameters/);
+      assert.equal(taskEnvironment(plan, 'census', 0).EXHAUSTIVE_SHARD, `0/${shards}`);
+    }
   }
 });
 
@@ -486,31 +513,31 @@ test('oracle validates both actual seeds, independent totals, and strict blind, 
 test('census reconstructs owned ordinals, schedules and P2/P3 work for each band before accepting BFS', () => {
   const plan = fixture('probe');
   const task = plan.tasks.find((t) => t.leg === 'census');
-  // From the K=2 probe. docs happens to equal ownedDocs for one owner only.
+  // Measured at release depths on partition 0/504. docs counts the full domain.
   const coverage = [
     {
       group: 'fragment',
-      digest: 'c3b35f85fbfb15e185acb4e1efdfb9b96bf662e6a2a684ff8916d88f83676bc2',
+      digest: '36487261d5d87bf20bdea54bd29fe6a5d484efd2c57e05553299417156830fc8',
       metrics: {
-        docs: 1122,
-        ownedDocs: 1122,
-        schedules: 54090,
-        frames: 114732,
-        incrementalFrames: 1077,
+        docs: 1222980,
+        ownedDocs: 2442,
+        schedules: 237552,
+        frames: 489756,
+        incrementalFrames: 13359,
         catalog: ['baseline', 'defaults-all-on', 'def-list-only', 'display-only', 'no-orphan', 'defaults-no-orphan'],
         profiles: [
           '{"defListEnabled":false,"gfmTaskListItems":true,"mathFlow":true}',
           '{"defListEnabled":true,"gfmTaskListItems":true,"mathFlow":true}',
         ],
-        p2Lineages: 18030,
-        p2Frames: 38244,
-        p3DocConfigs: 6732,
-        boundaries: 675,
-        probes: 8787,
-        positions: 591,
-        documentsProbed: 675,
-        fullyBlindDocs: 630,
-        nodesCompared: 1107,
+        p2Lineages: 79184,
+        p2Frames: 163252,
+        p3DocConfigs: 14652,
+        boundaries: 1728,
+        probes: 22563,
+        positions: 5121,
+        documentsProbed: 1728,
+        fullyBlindDocs: 1341,
+        nodesCompared: 10461,
         fired: 0,
         firedEngaged: 0,
         defects: 0,
@@ -518,27 +545,27 @@ test('census reconstructs owned ordinals, schedules and P2/P3 work for each band
     },
     {
       group: 'name',
-      digest: '9e58d87b65d4370018fdd9b00ba97e10827db12a1dfeb3479a33dd73f2fbe931',
+      digest: '5cc01643c1bb290bc9d038a4518040271d70f2eaebd9a5b12617691142091857',
       metrics: {
-        docs: 4556,
-        ownedDocs: 4556,
-        schedules: 504612,
-        frames: 1036542,
-        incrementalFrames: 1581,
+        docs: 305319,
+        ownedDocs: 605,
+        schedules: 100224,
+        frames: 204078,
+        incrementalFrames: 222,
         catalog: ['baseline', 'defaults-all-on', 'def-list-only', 'display-only', 'no-orphan', 'defaults-no-orphan'],
         profiles: [
           '{"defListEnabled":false,"gfmTaskListItems":true,"mathFlow":true}',
           '{"defListEnabled":true,"gfmTaskListItems":true,"mathFlow":true}',
         ],
-        p2Lineages: 168204,
-        p2Frames: 345514,
-        p3DocConfigs: 27336,
-        boundaries: 420,
-        probes: 5517,
-        positions: 708,
-        documentsProbed: 420,
-        fullyBlindDocs: 369,
-        nodesCompared: 1455,
+        p2Lineages: 33408,
+        p2Frames: 68026,
+        p3DocConfigs: 3630,
+        boundaries: 63,
+        probes: 846,
+        positions: 378,
+        documentsProbed: 63,
+        fullyBlindDocs: 36,
+        nodesCompared: 630,
         fired: 0,
         firedEngaged: 0,
         defects: 0,
@@ -580,6 +607,9 @@ test('census reconstructs owned ordinals, schedules and P2/P3 work for each band
     },
   ];
   validateTaskCoverage(plan, task, { coverage });
+  const release = fixture();
+  release.parameters.censusShards = 504;
+  assert.throws(() => validateTaskCoverage(release, task, { coverage }), /invalid soak coverage.*domain/);
   for (const field of ['ownedDocs', 'docs', 'frames', 'p2Frames', 'p2Lineages', 'p3DocConfigs', 'schedules']) {
     const changed = coverage.map((row) => ({ ...row, metrics: { ...row.metrics } }));
     changed[1].metrics[field]--;
@@ -604,9 +634,9 @@ test('census reconstructs owned ordinals, schedules and P2/P3 work for each band
     assert.throws(() => withProfiles(changed), /invalid soak coverage.*domain/);
   for (const [band, change] of [
     [0, { boundaries: 0 }],
-    [0, { probes: 675 }],
+    [0, { probes: fragment.metrics.documentsProbed }],
     [1, { positions: 0 }],
-    [1, { fired: 6000 }],
+    [1, { fired: name.metrics.probes + 1 }],
     [2, { visited: 7600 }],
     [2, { widths: [1, 76] }],
     [3, { keep: 2 }],
@@ -625,6 +655,8 @@ test('census reconstructs owned ordinals, schedules and P2/P3 work for each band
   for (const [band, change] of [
     [0, { incrementalFrames: 0 }],
     [1, { defects: 1 }],
+    // With six configurations, the name band's 1% floor is just over 36 (305319 / 504 * 6 * 0.01).
+    [1, { boundaries: 36, documentsProbed: 36, probes: 468, fullyBlindDocs: 0 }],
     [1, { fullyBlindDocs: name.metrics.documentsProbed }],
     [2, { reached: 1 }],
     [3, { clamped: 1 }],

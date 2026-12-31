@@ -535,6 +535,8 @@ test('policy/control tests use CI, execution tools use smoke, sampling contracts
     'soak-control.test.mjs',
     'check-release.mjs',
     'eligibility.mjs',
+    'compare.mjs',
+    'probe-load.mjs',
     'optimization-evidence.mjs',
     'coverage-map.json',
     'README.md',
@@ -543,6 +545,9 @@ test('policy/control tests use CI, execution tools use smoke, sampling contracts
   for (const file of [
     'smoke.mjs',
     'controller.mjs',
+    'pool.mjs',
+    'transport.mjs',
+    'worker.mjs',
     'ledger.mjs',
     'evidence.mjs',
     'task-setup.mjs',
