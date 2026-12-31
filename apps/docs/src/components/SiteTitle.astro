@@ -2,7 +2,7 @@
 import BrandMark from './BrandMark.astro';
 const { siteTitleHref } = Astro.locals.starlightRoute;
 ---
-<a href={siteTitleHref} class="brand-title" translate="no">
+<a href={siteTitleHref} class="brand-title" aria-label="AI Markdown" translate="no">
   <BrandMark />
   <span>AI Markdown</span>
 </a>
