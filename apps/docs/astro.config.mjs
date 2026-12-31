@@ -31,7 +31,6 @@ export default defineConfig({
     markdownPagesIntegration(env.DOCS_SITE_URL, base),
     starlight({
       title: 'AI Markdown',
-      favicon: '/brand/organization-mark.png',
       defaultLocale: 'root',
       locales,
       components: {

@@ -119,15 +119,6 @@ header {
   gap: 0.5rem;
   letter-spacing: -0.042em;
 }
-.logo svg {
-  width: 1.87rem;
-  height: 1.55rem;
-  stroke-width: 2.45;
-}
-.logo .down {
-  color: var(--accent);
-  stroke-width: 2.75;
-}
 .ver {
   font: 500 max(0.82rem, 11.5px) monospace;
   margin-left: 0.76rem;

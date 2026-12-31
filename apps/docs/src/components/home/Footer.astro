@@ -1,4 +1,5 @@
 ---
+import BrandMark from '../BrandMark.astro';
 import { home, catalog } from './links';
 import { landscape } from './art.mjs';
 const { chinese } = Astro.props;
@@ -9,12 +10,7 @@ const { t, docs, local, otherDocs } = home(chinese);
   <div class="wrap">
     <div class="directory" id="closing-title">
       <div class="imprint">
-        <a href="#top" class="logo"
-          ><svg viewBox="0 0 30 24" aria-hidden="true"
-            ><path d="M2 19V5l6.2 7.8L14.5 5v14"></path><path class="down" d="M23.5 5v13.5m-4.6-4.4 4.6 4.8 4.6-4.8"
-            ></path></svg
-          >AI Markdown</a
-        >
+        <a href="#top" class="logo"><BrandMark />AI Markdown</a>
         <p>{t('Streaming Markdown for React and Vue.', '适用于 React 和 Vue 的流式 Markdown 渲染库。')}</p>
         <a
           target="_blank"

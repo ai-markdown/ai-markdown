@@ -19,7 +19,7 @@ const config: StorybookConfig = {
     ),
   stories: ['../../../packages/vue/stories/**/*.mdx', '../../../packages/vue/stories/**/*.stories.ts'],
   addons: ['@storybook/addon-vitest', '@storybook/addon-a11y', docsAddon],
-  staticDirs: ['../../../tooling/storybook-kit/assets'],
+  staticDirs: ['../../../tooling/storybook-kit/assets', { from: '../../docs/public/favicon.svg', to: '/favicon.svg' }],
   tags: { qa: { excludeFromSidebar: Boolean(process.env.STORYBOOK_DOCS_EXPORT) } },
 };
 export default config;

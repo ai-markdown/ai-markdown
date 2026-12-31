@@ -103,11 +103,18 @@ for (const [locale, config] of Object.entries(locales)) {
     assert(document, `Missing ${route || 'homepage'}`);
     let html;
     const options = [];
+    const icons = [];
+    let brandLink;
     visit(document.tree, 'element', (node) => {
       if (node.tagName === 'html') html = node;
       if (node.tagName === 'option') options.push(node);
+      if (node.tagName === 'link' && node.properties.rel?.includes('icon')) icons.push(node.properties.href);
+      if (node.tagName === 'a' && node.properties.className?.includes('brand-title')) brandLink = node;
     });
     assert.equal(html.properties.lang, config.lang);
+    assert.deepEqual(icons, [`${base}favicon.svg`], `Wrong favicon on ${route || 'homepage'}`);
+    // The mobile header hides the wordmark, leaving only a decorative SVG.
+    if (pageRoute) assert.equal(brandLink?.properties.ariaLabel, 'AI Markdown', `Unnamed home link on ${route}`);
     if (pageRoute === '') {
       for (const id of ['top', 'inspect', 'try', 'report', 'start', 'theme', 'language']) {
         assert(document.ids.has(id), `Missing homepage target: ${prefix}#${id}`);

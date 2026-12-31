@@ -1,4 +1,4 @@
-# ai-markdown
+# <img src="./apps/docs/public/brand/organization-mark.png" alt="" width="36" height="36" align="absmiddle" /> ai-markdown
 
 Render **streaming Markdown in React and Vue**. AI Markdown previews unfinished formulas, reuses completed blocks and keeps footnotes and links connected across tool calls.
 
