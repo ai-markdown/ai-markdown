@@ -108,6 +108,17 @@ for (const [locale, config] of Object.entries(locales)) {
       if (node.tagName === 'option') options.push(node);
     });
     assert.equal(html.properties.lang, config.lang);
+    if (pageRoute === '') {
+      for (const id of ['top', 'inspect', 'try', 'report', 'start', 'theme', 'language']) {
+        assert(document.ids.has(id), `Missing homepage target: ${prefix}#${id}`);
+      }
+      assert.equal(document.agentIndex, `${base}${prefix}llms.txt`);
+      assert.equal(html.properties.dataGuides, `${base}${prefix}docs/guides/`);
+      for (const slug of ['quick-start', 'release-highlights', 'incremental-rendering']) {
+        const guide = `${base}${prefix}docs/guides/${slug}/`;
+        assert(document.links.includes(guide), `Missing localized homepage link: ${guide}`);
+      }
+    }
     assert.equal('dataHasSidebar' in html.properties, sidebar, `Wrong sidebar on ${route || 'homepage'}`);
     for (const theme of ['auto', 'light', 'dark']) assert(options.some((option) => option.properties.value === theme));
     for (const [targetLocale, targetConfig] of Object.entries(locales)) {

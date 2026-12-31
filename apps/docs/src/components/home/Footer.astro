@@ -1,0 +1,58 @@
+---
+import { home, catalog } from './links';
+import { landscape } from './art.mjs';
+const { chinese } = Astro.props;
+const { t, docs, local, otherDocs } = home(chinese);
+---
+
+<footer class="chapter last">
+  <div class="wrap">
+    <div class="directory" id="closing-title">
+      <div class="imprint">
+        <a href="#top" class="logo"
+          ><svg viewBox="0 0 30 24" aria-hidden="true"
+            ><path d="M2 19V5l6.2 7.8L14.5 5v14"></path><path class="down" d="M23.5 5v13.5m-4.6-4.4 4.6 4.8 4.6-4.8"
+            ></path></svg
+          >AI Markdown</a
+        >
+        <p>{t('Streaming Markdown for React and Vue.', '适用于 React 和 Vue 的流式 Markdown 渲染库。')}</p>
+        <a
+          target="_blank"
+          rel="noopener"
+          class="license"
+          href="https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE"
+          >{t('MIT License', 'MIT 许可')} <svg><use href="#external"></use></svg></a
+        >
+      </div>
+      <div>
+        <h3>{t('Learn', '学习')}</h3>
+        <a href={docs}>{t('Documentation', '文档')}</a>
+        <a class="other-docs" href={otherDocs} lang={chinese ? 'en' : 'zh-CN'}>{t('中文文档', 'English docs')}</a>
+        <a class="all-demos" href={local + 'examples/'}>{t('All demos', '全部示例')}</a><a
+          class="stories"
+          href={catalog + 'react/?path=/story/playground--default'}
+          target="_blank"
+          rel="noopener">Storybook</a
+        >
+      </div>
+      <div>
+        <h3>{t('Guides', '指南')}</h3>
+        <a href={docs + 'guides/documents-and-references/'}>{t('Shared references', '共享引用')}</a>
+        <a href={docs + 'guides/cjk-typography/'}>{t('CJK typography', '中日韩排版')}</a>
+        <a href={docs + 'guides/optional-components/'}>{t('Rich components', '富组件')}</a>
+      </div>
+      <div>
+        <h3>{t('Project', '项目')}</h3>
+        <a target="_blank" rel="noopener" href="https://github.com/ai-markdown/ai-markdown">GitHub</a>
+        <a target="_blank" rel="noopener" href="https://github.com/ai-markdown/ai-markdown/releases"
+          >{t('Releases', '版本记录')}</a
+        >
+        <a target="_blank" rel="noopener" href="https://github.com/ai-markdown/ai-markdown/issues"
+          >{t('Issues', '问题反馈')}</a
+        >
+      </div>
+      <a href="#top" class="up" aria-label={t('Back to top', '回到顶部')}><svg><use href="#arrow"></use></svg></a>
+    </div>
+  </div>
+  <div class="landscape" aria-hidden="true" set:html={landscape} />
+</footer>

@@ -1,0 +1,68 @@
+---
+import { home, catalog } from './links';
+import { engraving } from './engraving.mjs';
+const { chinese } = Astro.props;
+const { t, docs, local } = home(chinese);
+---
+
+<section id="report" class="showcase chapter" aria-labelledby="case-title">
+  <div class="wrap">
+    <div class="report-cover">
+      <div class="eyeline"><span></span>{t('Technical report', '技术报告')}</div>
+      <h2 id="case-title">{t('Why did origin traffic quadruple?', '回源请求为何变成了四倍？')}</h2>
+      <p>
+        {
+          t(
+            'The cache hit rate slipped from 95% to 80%. What changed for the origin server?',
+            '缓存命中率从 95% 降至 80%，源站需要多处理多少请求？'
+          )
+        }
+      </p>
+      <div class="etch" aria-hidden="true"><Fragment set:html={engraving} /></div>
+    </div>
+    <div class="report-inner">
+      <div class="paper-nav">
+        <div class="adapter-pair" role="group" aria-label={t('Report framework', '报告框架')}></div>
+        <button class="report-mode" aria-pressed="false"
+          ><svg><use href="#code"></use></svg><span>Markdown</span></button
+        >
+        <button data-build="report"><svg><use href="#code"></use></svg><span>{t('Get code', '示例代码')}</span></button>
+      </div>
+      <div id="report-live"></div>
+      <div id="report-source" hidden>
+        <button class="copy-it" data-copy="report-text"
+          ><svg><use href="#copy"></use></svg><span>{t('Copy', '复制')}</span></button
+        ><pre id="report-text" tabindex="0"></pre>
+      </div>
+      <div class="paper-links">
+        <p>
+          {
+            t(
+              'Table actions, syntax highlighting and Mermaid use optional components.',
+              '表格工具栏、代码高亮和 Mermaid 需要另外配置富组件。'
+            )
+          }
+        </p>
+        <a class="route guide-rich" target="_blank" rel="noopener" href={docs + 'guides/optional-components/'}
+          >{t('Rich components', '富组件')} <svg><use href="#external"></use></svg></a
+        >
+      </div>
+    </div>
+    <div class="shelf" id="examples">
+      <a class="all-demos" href={local + 'examples/'}
+        >{t('All demos', '全部示例')} <svg><use href="#external"></use></svg></a
+      >
+      <div class="catalog-row" id="task-title">
+        <a target="_blank" rel="noopener" href={catalog + 'react/?path=/story/playground--default'}
+          >React <svg><use href="#external"></use></svg></a
+        >
+        <a target="_blank" rel="noopener" href={catalog + 'vue/?path=/story/playground--interactive'}
+          >Vue <svg><use href="#external"></use></svg></a
+        >
+        <a target="_blank" rel="noopener" href={catalog + 'react/?path=/docs/integrations-mantine-playground--docs'}
+          >Mantine <svg><use href="#external"></use></svg></a
+        >
+      </div>
+    </div>
+  </div>
+</section>

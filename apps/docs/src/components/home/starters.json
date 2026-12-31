@@ -1,0 +1,10 @@
+{
+  "React": {
+    "install": "pnpm add @ai-markdown/react @ai-markdown/styles katex",
+    "code": "import AIMarkdown from '@ai-markdown/react';\nimport 'katex/dist/katex.min.css';\nimport '@ai-markdown/styles/markdown.css';\n\nexport function Answer({ content, streaming = false }: { content: string; streaming?: boolean }) {\n  return <AIMarkdown content={content} streaming={streaming} />;\n}"
+  },
+  "Vue": {
+    "install": "pnpm add @ai-markdown/vue @ai-markdown/styles katex",
+    "code": "<script setup lang=\"ts\">\nimport AIMarkdown from '@ai-markdown/vue';\nimport 'katex/dist/katex.min.css';\nimport '@ai-markdown/styles/markdown.css';\n\ndefineProps<{ content: string; streaming?: boolean }>();\n</script>\n\n<template>\n  <AIMarkdown :content=\"content\" :streaming=\"streaming\" />\n</template>"
+  }
+}

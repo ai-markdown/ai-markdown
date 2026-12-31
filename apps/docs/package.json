@@ -10,11 +10,24 @@
     "test:docs": "node --test scripts/*.test.mjs && node scripts/check-links.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.43.3",
+    "@ai-markdown/core": "3.13.5",
+    "@ai-markdown/engine": "3.13.5",
+    "@ai-markdown/react": "3.13.5",
+    "@ai-markdown/styles": "3.13.5",
+    "@ai-markdown/vue": "3.13.5",
     "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/starlight": "0.43.3",
     "astro": "7.5.2",
+    "gsap": "3.13.0",
+    "hast-util-to-html": "^9.0.7",
+    "highlight.js": "11.13.0",
+    "katex": "0.18.10",
+    "mermaid": "12.4.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "rehype-raw": "^7.0.0",
-    "unist-util-visit": "^5.2.0"
+    "unist-util-visit": "^5.2.0",
+    "vue": "3.5.48"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
