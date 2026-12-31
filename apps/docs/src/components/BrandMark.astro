@@ -1,0 +1,70 @@
+---
+interface Props {
+  animate?: boolean;
+}
+
+const { animate = false } = Astro.props;
+// Move each cut along the fold, including the upturned tip. Only the cover
+// mounts the four clip paths. Their default shapes expose the full mark.
+const folds = [
+  { start: 0, end: .245, from: 'M-2 74.1L102 120.9V130H-2Z', to: 'M-2 -5.1L102 52.1V130H-2Z' },
+  { start: .237, end: .457, from: 'M-2 21.36L102 13.04V-10H-2Z', to: 'M-2 76.85L102 82.05V-10H-2Z' },
+  { start: .449, end: .697, from: 'M-2 58.36L102 108.28V130H-2Z', to: 'M-2 -25.45L102 31.75V130H-2Z' },
+  { start: .689, end: 1, from: 'M-2 34.59L102 12.75V-10H-2Z', to: 'M-2 183.2L102 68.8V-10H-2Z' },
+];
+const clip = (i: number) => animate ? `url(#mark-fold-${i})` : undefined;
+---
+
+<svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+  {animate && (
+    <defs>
+      {folds.map(({ start, end, from, to }, i) => {
+        const times = [...new Set([0, start, end, 1])];
+        const ease = i === 3 ? '.28 .13 .49 .94' : '.30 .12 .40 .93';
+        return (
+          <clipPath id={`mark-fold-${i}`}>
+            <path d={to}>
+              <animate
+                attributeName="d"
+                dur="1.06s"
+                calcMode="spline"
+                keyTimes={times.join(';')}
+                keySplines={times.slice(0, -1).map(t => t === start ? ease : '0 0 1 1').join(';')}
+                values={times.map(t => t <= start ? from : to).join(';')}
+              />
+            </path>
+          </clipPath>
+        );
+      })}
+    </defs>
+  )}
+  <path class="fold" clip-path={clip(1)} d="M40 19L50 48L41 78L29.8 43Z" />
+  <path class="fold" clip-path={clip(3)} d="M77 19L87 54Q90 66 100 70L84 79Q76 77 73 64L67 44Z" />
+  <path clip-path={clip(0)} d="M0 79C17 63 11 27 40 19L29 55Q22 80 0 79Z" />
+  <path clip-path={clip(2)} d="M41 78C45 62 46 28 77 19L64 59Q59 75 41 78Z" />
+</svg>
+
+<style>
+  .brand-mark {
+    width: 1.55em;
+    height: 1.55em;
+    display: block;
+    flex: none;
+    stroke: none;
+    fill: #252a18;
+  }
+  .fold {
+    fill: #68734a;
+  }
+  :global([data-theme='dark']) .brand-mark {
+    fill: #f5f3e8;
+  }
+  :global([data-theme='dark']) .fold {
+    fill: #c9cfaf;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .brand-mark > path {
+      clip-path: none;
+    }
+  }
+</style>

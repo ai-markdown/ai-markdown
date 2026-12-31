@@ -1,8 +1,7 @@
 ---
 import { locales } from '../i18n/config.mjs';
 import theme from './home/theme.js?raw';
-import mark from './home/mark.svg?url';
-import { catalog, home, urls } from './home/links';
+import { base, catalog, home, urls } from './home/links';
 import Cover from './home/Cover.astro';
 import Icons from './home/Icons.astro';
 import Study from './home/Study.astro';
@@ -46,7 +45,7 @@ const absolute = (path: string) => (Astro.site ? new URL(path, Astro.site).href 
       ))
     }
     <link rel="help" type="text/plain" href={local + 'llms.txt'} title="llms.txt" />
-    <link rel="icon" type="image/svg+xml" href={mark} />
+    <link rel="icon" type="image/svg+xml" href={base + 'favicon.svg'} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={absolute(local)} />

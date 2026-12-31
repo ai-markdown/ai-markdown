@@ -1,17 +1,17 @@
 ---
+import BrandMark from './BrandMark.astro';
 const { siteTitleHref } = Astro.locals.starlightRoute;
-const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
-<a href={siteTitleHref} class="brand-title" aria-label="ai-markdown" translate="no">
-  <img src={`${base}brand/organization-mark.png`} width="36" height="36" alt="" />
-  <span>ai-markdown</span>
+<a href={siteTitleHref} class="brand-title" translate="no">
+  <BrandMark />
+  <span>AI Markdown</span>
 </a>
 
 <style>
 .brand-title {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.4em;
   color: var(--sl-color-white);
   text-decoration: none;
   font-size: 1.2rem;
@@ -19,19 +19,9 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   letter-spacing: -0.04em;
   white-space: nowrap;
 }
-img {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 0.55rem;
-}
 @media (max-width: 30rem) {
   .brand-title {
     font-size: 1.05rem;
-    gap: 0.4rem;
-  }
-  img {
-    width: 1.8rem;
-    height: 1.8rem;
   }
 }
 </style>

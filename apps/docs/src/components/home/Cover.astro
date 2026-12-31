@@ -1,4 +1,5 @@
 ---
+import BrandMark from '../BrandMark.astro';
 import { home, urls } from './links';
 import { locales } from '../../i18n/config.mjs';
 import { dependencies } from '../../../package.json';
@@ -11,10 +12,7 @@ const { t, docs, local } = home(chinese);
   <img class="image" src={hills.src} width={hills.width} height={hills.height} fetchpriority="high" alt="" />
   <header>
     <div class="logo">
-      <svg viewBox="0 0 30 24" aria-hidden="true"
-        ><path d="M2 19V5l6.2 7.8L14.5 5v14"></path><path class="down" d="M23.5 5v13.5m-4.6-4.4 4.6 4.8 4.6-4.8"
-        ></path></svg
-      >AI Markdown
+      <BrandMark animate />AI Markdown
     </div>
     <a class="ver" href={docs + 'guides/release-highlights/'}>v{dependencies['@ai-markdown/react']}</a>
     <nav aria-label={t('Main', '主导航')}>

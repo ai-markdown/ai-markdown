@@ -27,7 +27,7 @@ export const CATALOG_THEMES = Object.fromEntries(
       base,
       create({
         base,
-        brandTitle: 'AI Markdown',
+        brandTitle: '<img src="./favicon.svg" width="22" height="22" alt="" style="margin-right: 7px" />AI Markdown',
         brandUrl: './',
         brandTarget: '_self',
         fontBase: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',

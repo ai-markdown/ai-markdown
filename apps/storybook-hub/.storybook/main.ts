@@ -5,6 +5,7 @@ const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../stories/*.mdx'],
   addons: [docsAddon],
+  staticDirs: [{ from: '../../docs/public/favicon.svg', to: '/favicon.svg' }],
   // The composed sidebar filters the refs' stories with this manager's tag
   // options, not with each ref's own: the `qa` exclusion of the React and Vue
   // catalogs has to be repeated here for the public export to hide them.

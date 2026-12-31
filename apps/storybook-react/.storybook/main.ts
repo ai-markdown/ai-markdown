@@ -19,7 +19,7 @@ const config: StorybookConfig = {
   // is what lets the "zero external requests" rule hold — every image a story
   // renders is served from this directory. The vitest addon reads the same
   // `staticDirs` value, so browser-mode tests serve them too.
-  staticDirs: ['../../../tooling/storybook-kit/assets'],
+  staticDirs: ['../../../tooling/storybook-kit/assets', { from: '../../docs/public/favicon.svg', to: '/favicon.svg' }],
   // The `qa` branch is the play-assertion suite: useful while working on the
   // library, noise for someone reading the published documentation. It stays
   // in the sidebar during development and disappears only from the docs

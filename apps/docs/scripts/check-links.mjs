@@ -103,11 +103,14 @@ for (const [locale, config] of Object.entries(locales)) {
     assert(document, `Missing ${route || 'homepage'}`);
     let html;
     const options = [];
+    const icons = [];
     visit(document.tree, 'element', (node) => {
       if (node.tagName === 'html') html = node;
       if (node.tagName === 'option') options.push(node);
+      if (node.tagName === 'link' && node.properties.rel?.includes('icon')) icons.push(node.properties.href);
     });
     assert.equal(html.properties.lang, config.lang);
+    assert.deepEqual(icons, [`${base}favicon.svg`], `Wrong favicon on ${route || 'homepage'}`);
     if (pageRoute === '') {
       for (const id of ['top', 'inspect', 'try', 'report', 'start', 'theme', 'language']) {
         assert(document.ids.has(id), `Missing homepage target: ${prefix}#${id}`);

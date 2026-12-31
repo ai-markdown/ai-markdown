@@ -1,5 +1,7 @@
-# Brand asset
+# AI Markdown brand assets
 
-`organization-mark.png` is the ai-markdown GitHub organization's avatar, retrieved from https://avatars.githubusercontent.com/u/312969731?v=4 on 2026-09-11. It is reused unchanged for this project's website. The original brand artwork is maintained at https://github.com/ai-markdown/.github/tree/main/assets.
+The folded M uses Kyoto Matcha ink (`#252A18`) and olive (`#68734A`) on light surfaces, and rice (`#F5F3E8`) and sage (`#C9CFAF`) on dark surfaces.
 
-The website's navy, teal and folded-paper direction is based on the organization's banner and profile. Release status and framework support are sourced from this repository, since the organization profile may lag releases.
+- [BrandMark.astro](../../src/components/BrandMark.astro) draws the two-tone mark in both themes. Only the homepage header plays the fold animation. Reduced motion shows the finished mark immediately.
+- [favicon.svg](../favicon.svg) uses wider spacing and heavier strokes at tab sizes. The homepage, Starlight and the three Storybook catalogs share this file.
+- [organization-mark.png](./organization-mark.png) matches the [GitHub organization avatar](https://github.com/ai-markdown/.github/tree/main/assets). Keep its square background and padding for circular crops.
