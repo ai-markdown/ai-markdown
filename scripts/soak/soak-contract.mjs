@@ -223,7 +223,8 @@ export function taskEnvironment(plan, leg, shard, segment = 0) {
       EXHAUSTIVE_NAME_K: String(p.censusNameK),
       EXHAUSTIVE_NAME_STRIDE: String(p.censusNameStride),
       EXHAUSTIVE_CONFIG_MODE: p.censusConfigMode,
-      EXHAUSTIVE_SHARD: shard + '/' + plan.shards,
+      // The single probe task samples one partition of the full-depth grammar.
+      EXHAUSTIVE_SHARD: shard + '/' + (plan.profile === 'probe' ? p.censusShards : plan.shards),
       EXHAUSTIVE_RAW_FROZEN: '1',
       EXHAUSTIVE_BFS_DEPTH: '2',
       EXHAUSTIVE_BFS_KEEP: '3',

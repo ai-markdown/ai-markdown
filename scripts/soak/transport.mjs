@@ -203,14 +203,14 @@ function channel(
   return { close, finished, send };
 }
 
-export function openHost({ alias = 'local', stateDir, batchId, root, signal, onEvent, ...prepared }) {
+export function openHost({ alias = 'local', stateDir, batchId, root, signal, onEvent, probeSlots, ...prepared }) {
   signal?.throwIfAborted();
   if (!stateDir || !batchId || !root) throw Error('Missing stateDir, batchId or checkout');
   const host = { alias, stateDir, batchId, root, ...prepared, hostId: undefined, hostEpoch: undefined, ready: false };
   return new Promise((resolve, reject) => {
     const handle = channel(
       host,
-      { action: 'open', stateDir, batchId },
+      { action: 'open', stateDir, batchId, probeSlots },
       {
         signal,
         onHost: (state) => {
@@ -220,6 +220,15 @@ export function openHost({ alias = 'local', stateDir, batchId, root, signal, onE
         },
       }
     );
+    if (probeSlots !== undefined) {
+      let requested = 0;
+      host.setProbeLoad = (count) => {
+        if (!Number.isSafeInteger(count) || count < 0 || count >= probeSlots) throw Error('Invalid probe load');
+        if (requested === count) return;
+        requested = count;
+        handle.send({ probeLoad: count });
+      };
+    }
     if (!local(host))
       host.release = (receipt) => {
         if (receipt.status === 'passed' && receipt.groupGone && receipt.identity.hostId === host.hostId)
@@ -230,6 +239,10 @@ export function openHost({ alias = 'local', stateDir, batchId, root, signal, onE
       handle.close();
       const result = await handle.finished;
       if (result.cleanup?.length) host.cleanup = result.cleanup;
+      if (probeSlots !== undefined) {
+        if (result.status !== 'closed') throw Error(result.error || 'Probe host failed');
+        return result.probeIntervals;
+      }
     };
     handle.finished.then((result) => {
       host.ready = false;

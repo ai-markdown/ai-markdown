@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { tmpdir } from 'node:os';
-import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import timers, { setImmediate } from 'node:timers/promises';
 import { performance } from 'node:perf_hooks';
 import { Ledger, atomic, locations } from './ledger.mjs';
@@ -18,10 +18,11 @@ import {
   runExitCode,
   stopIssue,
 } from './controller.mjs';
-import { commitPlans } from './planning.mjs';
-import { SUITES, seedKeys } from './soak-contract.mjs';
+import { commitPlans, makePlan } from './planning.mjs';
+import { display } from './display.mjs';
+import { LEGS, SUITES, seedKeys } from './soak-contract.mjs';
 import { initializeSeeds, importedSeeds } from './seeds.mjs';
-import { configure, select, estimate, limitHost, observe, eta, flushHistory } from './scheduler.mjs';
+import { configure, select, estimate, limitHost, observe, eta, flushHistory, saveProbeHints } from './scheduler.mjs';
 import { listen, forward } from './daemon.mjs';
 import { indexFile } from './worker-attempt.mjs';
 import { claimHost, dispatch } from './worker-state.mjs';
@@ -41,14 +42,14 @@ const resources = {
   arch: 'arm64',
   pressure: 'normal',
 };
-function fixture(t, suites = SUITES) {
+function fixture(t, suites = SUITES, profile = 'release') {
   const dir = mkdtempSync(join(tmpdir(), 'soak-ctl-'));
   const ledger = new Ledger(dir, true);
   t.after(() => {
     ledger.close();
     rmSync(dir, { recursive: true, force: true });
   });
-  const input = newBatch({ commit: '1'.repeat(40), tree: '2'.repeat(40), dirty: false }, null, suites);
+  const input = newBatch({ commit: '1'.repeat(40), tree: '2'.repeat(40), dirty: false }, null, suites, profile);
   ledger.create(input);
   const host = {
     alias: 'local',
@@ -215,19 +216,46 @@ test('imports registry-only, reservation-only and report-only seeds once without
   assert.equal(ledger.db.prepare('SELECT count(*) n FROM seeds').get().n, keys.size);
 });
 
-test('math-preview first, every leg once before repeats, an idle compatible machine can always take work', (t) => {
-  const { plans, batch, host } = fixture(t);
+test('smoke starts math-preview first and covers each leg before repeats', (t) => {
+  const { plans, batch, host } = fixture(t, SUITES, 'smoke');
   const p = plans(),
     queue = remaining(batch(), p),
     started = new Set();
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < LEGS.length; i++) {
     const { task } = select(queue, [host], started);
     if (!i) assert.equal(task.leg, 'math-preview');
     assert.ok(!started.has(task.leg));
     started.add(task.leg);
   }
+});
+
+test('a resumed release selects the earliest remaining shard across active plans', (t) => {
+  const { ledger, plans, batch, host } = fixture(t, ['core', 'vue', 'react']);
+  const p = plans(),
+    b = batch();
+  const [, vue, react] = b.runs;
+  react.attempts.push(
+    { identity: { taskId: 'react-0-0' }, status: 'passed' },
+    { identity: { taskId: 'react-1-0' }, status: 'unresolved' }
+  );
+  vue.attempts.push({ identity: { taskId: 'vue-0-0' }, status: 'passed' });
+  const c = new Controller(ledger, b, p);
+  const next = () => select(remaining(b, p), [host], c.started).task.taskId;
+  assert.equal(next(), 'vue-1-0');
+  control(b, { command: 'pause', runId: vue.runId });
+  assert.equal(next(), 'react-2-0');
+  control(b, { command: 'pause', runId: react.runId });
+  assert.equal(next(), 'core-0-0');
+  control(b, { command: 'resume', runId: vue.runId });
+  assert.equal(next(), 'vue-1-0');
+});
+
+test('an idle compatible machine can always take work', (t) => {
+  const { plans, batch, host } = fixture(t, ['engine']);
+  const p = plans(),
+    started = new Set();
+  const [item] = remaining(batch(), p);
   const slow = { ...host, hostId: 'other', active: [], history: { times: {} }, backlog: true };
-  const [item] = queue;
   observe(slow, { ...item, slots: slow.slots }, 24 * 60 * 60_000);
   assert.equal(select([item], [slow, host], started).host, host);
   host.slots = 1;
@@ -270,7 +298,7 @@ test('mixed runtimes keep DOM work on supported hosts without holding back Engin
   const c = new Controller(ledger, b, p);
   const queue = remaining(b, p);
   const worker = { ...host, node: 'v24.11.0', cacheHit: true };
-  const other = { ...host, node: 'v26.15.1' };
+  const other = { ...host, hostId: 'other', node: 'v26.15.1', active: [] };
   for (const suite of SUITES) {
     const work = queue.filter((item) => item.plan.suite === suite);
     if (suite === 'react' || suite === 'vue') {
@@ -280,20 +308,50 @@ test('mixed runtimes keep DOM work on supported hosts without holding back Engin
       assert.throws(() => c.start(worker, work[0].plan, work[0].task), /dispatchable/);
     } else assert.equal(select(work, [worker], new Set()).host, worker);
   }
+  limitHost(other, 1);
+  const first = select(queue, [worker, other], c.started);
+  assert.equal(first.task.taskId, 'react-0-0');
+  assert.equal(first.host, other);
+  other.active.push({ task: first.task });
+  const rest = queue.filter(({ task }) => task !== first.task);
+  const next = select(rest, [worker, other], c.started);
+  assert.equal(next.task.taskId, 'core-0-0');
+  assert.equal(next.host, worker);
 });
 
 test('cold and verified task estimates never supply a time limit', (t) => {
-  const { host, plans } = fixture(t, ['engine']);
-  const plan = [...plans().values()][0];
-  const task = (leg) => plan.tasks.find((item) => item.leg === leg);
+  const { host, plans } = fixture(t);
+  const release = [...plans().values()];
   const minute = 60_000;
+  const minutes = {};
+  for (const plan of release) {
+    for (const leg of plan.legs) minutes[leg] = estimate(host, plan, { leg }).expectedMs / minute;
+  }
+  assert.deepEqual(minutes, {
+    dir: 2,
+    react: 4,
+    vue: 4,
+    'math-preview': 6,
+    core: 6,
+    state: 10,
+    scanner: 15,
+    fuzz: 24,
+    oracle: 24,
+    latex: 36,
+    census: 83,
+  });
+
+  const plan = release.find((p) => p.suite === 'engine');
+  const task = (leg) => plan.tasks.find((item) => item.leg === leg);
   const census = task('census');
-  const cold = estimate(host, plan, census);
-  assert.deepEqual(cold, { expectedMs: 100 * minute, samples: 0 });
-  assert.equal(estimate(host, plan, task('oracle')).expectedMs, 32 * minute);
   const baseline = { ...plan, profile: 'baseline' };
-  assert.deepEqual(estimate(host, baseline, census), cold);
-  assert.equal(estimate(host, baseline, task('latex')).expectedMs, 4 * estimate(host, plan, task('latex')).expectedMs);
+  assert.deepEqual(estimate(host, baseline, census), { expectedMs: 83 * minute, samples: 0 });
+  assert.equal(estimate(host, baseline, task('latex')).expectedMs, 144 * minute);
+  for (const profile of ['smoke', 'probe']) {
+    const small = { ...plan, profile };
+    assert.equal(estimate(host, small, census).expectedMs, 4 * minute);
+    assert.equal(estimate(host, small, task('latex')).expectedMs, 2 * minute);
+  }
   host.backlog = true;
   observe(host, { plan, task: census, slots: host.slots }, 42 * minute);
   assert.deepEqual(estimate(host, plan, census), { expectedMs: 42 * minute, samples: 1 });
@@ -327,6 +385,99 @@ test('a limit caps the original snapshot until the host is admitted again', (t) 
   assert.equal(host.slots, 1);
   limitHost(host, null);
   assert.equal(host.slots, 2);
+});
+
+function probeFixture(t) {
+  const { host, dir, input } = fixture(t);
+  host.resources = { ...resources, machineKey: 'machine-a' };
+  const plans = SUITES.map((suite) => makePlan(input, suite, 'release', {}));
+  const legs = Object.fromEntries(LEGS.map((leg, i) => [leg, { releaseTaskMs: (i + 1) * 300_000 }]));
+  const plan = plans.find((p) => p.suite === 'engine');
+  const task = plan.tasks.find((a) => a.leg === 'dir');
+  const cache = join(dir, 'cache');
+  assert.ok(saveProbeHints(cache, { ...host, hostId: 'diagnostic' }, plans, legs));
+  configure(host, cache, null);
+  return { host, cache, plan, task, plans, legs };
+}
+
+test('probe hints follow release workloads and slots without adding samples or overriding observations', (t) => {
+  const { host, cache, plan, task, plans, legs } = probeFixture(t);
+  assert.equal(host.cacheHit, false);
+  assert.deepEqual(host.history.times, {});
+  for (const p of plans) {
+    for (const leg of p.legs)
+      assert.deepEqual(estimate(host, p, { leg }), { expectedMs: legs[leg].releaseTaskMs, samples: 0, hint: true });
+  }
+  const work = [{ plan, task }];
+  assert.deepEqual(eta(work, [host]), [7, 15]);
+  limitHost(host, 2);
+  assert.equal(eta(work, [host]), null);
+  assert.equal(estimate(host, plan, task).hint, undefined);
+  limitHost(host, null);
+  const changed = { ...plan, parameters: { ...plan.parameters, fuzz2: 30001 } };
+  assert.equal(estimate(host, changed, task).hint, undefined);
+  assert.ok(estimate(host, changed, { leg: 'latex' }).hint);
+  assert.ok(estimate(host, { ...plan, seedBase: 1500 }, task).hint);
+  for (const profile of ['smoke', 'probe', 'baseline'])
+    assert.equal(estimate(host, { ...plan, profile }, task).hint, undefined);
+
+  host.backlog = true;
+  observe(host, { plan, task, slots: host.slots }, 8100);
+  flushHistory(host);
+  configure(host, cache, null);
+  assert.deepEqual(estimate(host, plan, task), { expectedMs: 8100, samples: 1 });
+  assert.ok(estimate(host, plan, { leg: 'census' }).hint);
+  assert.deepEqual(Object.values(host.history.times), [[8100]]);
+  for (const mode of ['refresh', 'clear']) {
+    configure(host, cache, null, mode);
+    assert.equal(host.cacheHit, false);
+    assert.equal(estimate(host, plan, { leg: 'census' }).hint, undefined);
+    configure(host, cache, null);
+    assert.equal(host.cacheHit, mode === 'refresh');
+    assert.equal(!!estimate(host, plan, { leg: 'census' }).hint, mode === 'refresh');
+  }
+});
+
+test('only the latest complete probe for the same alias, machine and hardware is eligible', (t) => {
+  const { host, cache, plan, task, plans, legs } = probeFixture(t);
+  for (const change of [
+    { alias: 'another' },
+    { node: 'v26.15.1' },
+    { resources },
+    { resources: { ...host.resources, machineKey: 'machine-b' } },
+    { resources: { ...host.resources, model: 'another' } },
+  ]) {
+    const other = { ...host, ...change };
+    configure(other, cache, null);
+    assert.equal(estimate(other, plan, task).hint, undefined);
+  }
+  assert.equal(saveProbeHints(cache, { ...host, resources }, plans, legs), false);
+  assert.equal(saveProbeHints(cache, host, plans.slice(1), legs), false);
+  assert.equal(saveProbeHints(cache, host, plans, { ...legs, dir: { releaseTaskMs: -1 } }), false);
+  configure(host, cache, null);
+  assert.ok(estimate(host, plan, task).hint);
+  assert.ok(saveProbeHints(cache, { ...host, slots: 2 }, plans, legs));
+  configure(host, cache, null);
+  assert.equal(estimate(host, plan, task).hint, undefined);
+  limitHost(host, 2);
+  assert.ok(estimate(host, plan, task).hint);
+});
+
+test('a corrupt or incomplete probe cache is ignored without blocking admission', (t) => {
+  const { host, cache, plan, task, plans, legs } = probeFixture(t);
+  const file = join(cache, readdirSync(cache)[0]);
+  assert.equal(saveProbeHints(file, host, plans, legs), false);
+  const saved = JSON.parse(readFileSync(file, 'utf8'));
+  const key = Object.keys(saved.times)[0];
+  for (const value of [undefined, 0, 1.5, '1', null, Number.MAX_SAFE_INTEGER + 1]) {
+    atomic(file, { ...saved, times: { ...saved.times, [key]: value } });
+    configure(host, cache, null);
+    assert.equal(estimate(host, plan, task).hint, undefined);
+  }
+  writeFileSync(file, 'broken');
+  configure(host, cache, null);
+  assert.deepEqual(estimate(host, plan, task), { expectedMs: 2 * 60_000, samples: 0 });
+  assert.equal(host.slots, 10);
 });
 
 test('a dir timing affects only dir estimates and never the dispatch limit', (t) => {
@@ -1109,11 +1260,84 @@ test('all cold slots can take long work without waiting for a prior completion',
       work.findIndex(({ task }) => task === next.task),
       1
     );
-    next.host.active.push({ startedAt: Date.now(), expectedMs: 6000000 });
+    next.host.active.push({ task: next.task });
   }
   assert.equal(select(work, [host, other], new Set()), undefined);
   assert.equal(host.active.length, 5);
   assert.equal(other.active.length, 5);
+});
+
+test('release speed weights the last 16 comparable completions by occupied slot time', (t) => {
+  const { host, input } = fixture(t, ['engine']);
+  const plan = makePlan(input, 'engine', 'release', {});
+  const dir = plan.tasks.find((task) => task.leg === 'dir');
+  const segments = plan.tasks.filter((task) => task.leg === 'latex');
+  const segmentMs = 2_134_661;
+  const sample = (task, elapsed, extra) => {
+    host.unsavedSamples = 0; // Keep the synthetic window out of the timing cache.
+    observe(host, { plan, task, slots: host.slots, ...extra }, elapsed);
+  };
+  host.backlog = true;
+  sample(segments[0], 2 * segmentMs);
+  assert.equal(host.speed, null);
+  assert.equal(estimate(host, plan, segments[0]).samples, 1);
+  host.active = Array.from({ length: host.slots }, () => ({}));
+  // Live speed uses the worker clock. Dispatch estimates keep controller elapsed time.
+  sample(dir, 61_000, { verified: { receipt: { durationMs: 60_000 } } });
+  assert.equal(estimate(host, plan, dir).expectedMs, 61_000);
+  for (const task of segments.slice(0, 15)) sample(task, 2 * segmentMs);
+  const mixed = (147_471 + 15 * segmentMs) / (60_000 + 15 * 2 * segmentMs);
+  assert.equal(host.speed, mixed);
+
+  sample(dir, 1, { retry: true });
+  sample(dir, 1, { reconcilingAt: 0 });
+  sample(dir, 1, { slots: host.slots - 1 });
+  sample(dir, 1, { verified: { receipt: { durationMs: 0 } } });
+  sample(dir, 0);
+  host.backlog = false;
+  host.active.pop();
+  sample(dir, 1);
+  assert.equal(host.speed, mixed);
+
+  // The last slot is occupied even though nothing is waiting in the queue.
+  host.active.push({});
+  sample(segments[15], 2 * segmentMs);
+  assert.equal(host.speed, 0.5);
+  limitHost(host, host.slots);
+  assert.equal(host.speed, 0.5);
+  limitHost(host, 1);
+  assert.equal(host.speed, null);
+  host.active.length = 1;
+  sample(dir, 147_471);
+  assert.equal(host.speed, 1);
+});
+
+test('live host status shows speed per release slot and keeps tasks per hour for probes', (t) => {
+  for (const profile of ['release', 'probe']) {
+    const { ledger, input, host } = fixture(t, ['engine'], profile);
+    const pool = new Pool({ ledger, batch: input, root });
+    pool.hosts.set(host.alias, host);
+    const plan = makePlan(input, 'engine', profile, {});
+    const task = plan.tasks.find((task) => task.leg === 'dir');
+    const elapsedMs = profile === 'release' ? 2 * 147_471 : 60_000;
+    host.active = Array.from({ length: host.slots }, () => ({}));
+    observe(host, { plan, task, slots: host.slots }, elapsedMs);
+    const view = pool.live();
+    const text = display({ ...view, elapsedMs, verified: 1, total: plan.tasks.length });
+    if (profile === 'release') {
+      assert.equal(view.hosts[0].speed, 0.5);
+      assert.equal(view.hosts[0].rate, null);
+      assert.match(text, /speed 0\.50×\/slot/);
+      assert.doesNotMatch(text, /tasks\/h/);
+    } else {
+      assert.match(text, /60\.0 tasks\/h/);
+      assert.doesNotMatch(text, /speed/);
+    }
+    ledger.save(input);
+    const saved = ledger.batch(input.batchId).hosts[0];
+    assert.equal(saved.speed, undefined);
+    assert.equal(saved.rate, undefined);
+  }
 });
 
 test('observations change only matching estimates, never concurrency', (t) => {

@@ -1,5 +1,6 @@
 /* global process */
-import { availableParallelism, cpus, totalmem, freemem } from 'node:os';
+import { availableParallelism, cpus, totalmem, freemem, hostname, homedir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statfsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,6 +21,20 @@ function system(name, ...args) {
     return execFileSync(name, args, { encoding: 'utf8', timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     return '';
+  }
+}
+// A cache discriminator across disposable checkouts, never a host credential.
+function machineKey() {
+  try {
+    const name = hostname();
+    const home = homedir();
+    if (!name || !home) return null;
+    return createHash('sha256')
+      .update(JSON.stringify([name, home]))
+      .digest('hex');
+  } catch {
+    // Timing hints are optional.
+    return null;
   }
 }
 function memory() {
@@ -60,6 +75,7 @@ export function sampleResources() {
   }
   return {
     at: Date.now(),
+    machineKey: machineKey(),
     platform: process.platform,
     arch: process.arch,
     model: cpus()[0]?.model ?? null,

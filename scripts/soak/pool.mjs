@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { prepareLocal, toolchain } from './prepare.mjs';
-import { sampleResources } from './resources.mjs';
+import { capacity, sampleResources } from './resources.mjs';
 import { prepareRemote, cleanupRemote, openHost, executeTask } from './transport.mjs';
 import { configure, eta, flushHistory, limitHost } from './scheduler.mjs';
 import { Controller, finalPhase, remaining, pending } from './controller.mjs';
@@ -58,8 +58,10 @@ async function canary(root, batch, host, stateDir, signal) {
 }
 
 export class Pool {
-  constructor({ ledger, batch, root, paths, runId, development = false, cacheMode, onChange }) {
+  constructor({ ledger, batch, root, paths, runId, development = false, cacheMode, onChange, probeLoad = false }) {
     Object.assign(this, { ledger, batch, root, paths, development, cacheMode, onChange });
+    // Admission canaries use probe plans even on release hosts.
+    this.probeLoad = probeLoad && batch.profile === 'probe';
     this.hosts = new Map();
     this.opening = new Map();
     this.plans = new Map(batch.runs.map((r) => [r.runId, ledger.plan(r.runId)]));
@@ -94,6 +96,7 @@ export class Pool {
           prepareMs: h.prepareMs,
           cacheWriteFailed: !!h.cacheWriteFailed,
           rate: h.rate,
+          speed: h.speed,
           reason: h.reason,
           resources: h.resources,
         })),
@@ -171,9 +174,12 @@ export class Pool {
       isolated: !this.development,
       alias,
       batchId: batch.batchId,
+      probeSlots: this.probeLoad ? Math.min(capacity(build.resources), limit ?? Infinity) : undefined,
       signal,
       onEvent: (event) => {
         if (!host) return;
+        if (this.probeLoad && host.admitted && !event.ready)
+          this.failProbe(Error(event.error || 'Lost probe host lease'));
         if (event.closed) {
           host.admitted = false;
           controller.abort((entry) => entry.host === host && entry.attempt.status === 'unresolved');
@@ -253,7 +259,8 @@ export class Pool {
     flushHistory(host);
     this.hosts.delete(host.alias);
     try {
-      await host.close();
+      if (this.probeLoad) this.probeIntervals = await host.close().catch((error) => this.failProbe(error));
+      else await host.close();
       for (const issue of host.cleanup ?? []) (this.batch.cleanup ??= []).push({ alias: host.alias, ...issue });
       if (this.development) return;
       const owned = (this.batch.checkouts ?? []).filter(
@@ -274,6 +281,15 @@ export class Pool {
     } catch (error) {
       (this.batch.cleanup ??= []).push({ alias: host.alias, error: error.message });
     }
+  }
+  failProbe(error) {
+    this.controller.fatal ??= error;
+    this.batch.stopped = true;
+  }
+  fillProbe(host) {
+    const active = host.ready && host.admitted && !host.removing && host.active.length;
+    const running = active && !this.batch.paused && !this.batch.stopped;
+    host.setProbeLoad(running ? Math.max(0, host.slots - this.controller.occupied(host)) : 0);
   }
   request(opts, approved) {
     const { command, action, alias, limit, now } = opts;
@@ -305,6 +321,7 @@ export class Pool {
             this.unavailable.push({ alias: host.alias, status: 'removed' });
           }
         if (this.plans.size) controller.dispatch([...this.hosts.values()]);
+        if (this.probeLoad) for (const host of this.hosts.values()) this.fillProbe(host);
         if (this.onChange && Date.now() - this.lastSnapshot >= 1000) this.snapshot();
         if (!controller.inflight.size) {
           if (
@@ -346,6 +363,7 @@ export class Pool {
       }
     } finally {
       this.closing = true;
+      if (this.probeLoad) for (const host of this.hosts.values()) host.setProbeLoad(0);
       for (const item of this.opening.values()) item.stop.abort();
       await Promise.allSettled([...this.opening.values()].map((o) => o.done));
       controller.abort();
@@ -361,6 +379,7 @@ export class Pool {
       batch.phase = finalPhase(batch);
       controller.save();
     }
+    if (this.probeLoad && controller.fatal) throw controller.fatal;
     return batch;
   }
 }

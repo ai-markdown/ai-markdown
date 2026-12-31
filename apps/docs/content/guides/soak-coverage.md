@@ -51,9 +51,23 @@ pnpm soak status --watch
 
 **Worker tools.** Local and remote workers keep the active Node version when supported. The tested commit's `.nvmrc` identifies an installed fallback. Engine and Core accept `^22.18.0 || ^24.11.0 || >=26.0.0`, which satisfies both the build and test tools. React and Vue require `^22.22.2 || ^24.15.0 || >=26.0.0` because their render sessions use jsdom 30.1.3. The global pnpm version is unrestricted. The version used in the checkout must match the tested commit's `packageManager` field. Each worker builds independently and must pass the fixed behavioral probe before receiving tasks.
 
-**Optional SSH workers.** Only add a trusted host that can receive the repository history and execute the candidate. Use a non-interactive SSH alias with Git, Node and pnpm available. The controller transfers a Git bundle into an isolated checkout and compares build and probe results across workers. The following examples use `infra` as a placeholder.
+**Optional timing probes.** After `pnpm build`, run `node scripts/soak/compare.mjs probe` to time all 11 legs locally, even with uncommitted changes. Add `--workers 14` to cap local slots. From a clean checkout, add `--host infra:15` to repeat the probe on a trusted SSH host with up to 15 slots and compare builds, fixed inputs, coverage and test results. Both caps respect each host's CPU and memory limits.
 
-From a clean checkout, run `node scripts/soak/compare.mjs probe --host infra` to check two machines with the same inputs. Each machine runs all 11 legs across the four packages at the probe budget. The comparison checks the build, inputs, coverage and test results. It records both runtimes and produces diagnostic evidence only. Regular distributed runs split the queue between compatible workers.
+For representative timing, the census probe samples partition `0/504` at release depths (fragment K=4, name K=3). Release and `baseline` cover the full domain across 14 shards. Smoke uses K=2 for both bands.
+
+Only `compare.mjs probe` fills spare slots with background Markdown parsing. Release, smoke and admission checks use no extra load. In `comparison.json`, `occupancy` measures the fraction of slot time used by verified tasks and background parsing from the worker's first `started` event to its last `stopped` event (`null` if unavailable). CPU utilization can vary at the same occupancy.
+
+Each leg's `referenceMinutes` is the median worker time per task in the local 14-slot v3.13.5 release run. Counting one `latex` segment per task, the 196 tasks total 4,493.44 reference minutes. `releaseTaskMs` scales Vitest test and hook time (`testMs`) under sustained load. Calibration subtracts local probe overhead from the reference time. The estimate adds the measured host's overhead (`workerMs - testMs`) once. Process CPU time (`cpuMs`) is diagnostic only.
+
+Most other probes finish while census is still running. The estimator averages the normalized census test speed (excluding startup) with the median speed of the other seven Engine legs on the same basis. It converts that speed to a duration and adds census startup overhead once. `speed` and `releaseTaskMs` are estimates. For performance comparisons, use the direct projection in `legs.census.rawReleaseTaskMs`.
+
+`slotWorkMs` sums the estimated task times. `speed` measures reference minutes per occupied slot-minute. `throughput` is `speed × slots`, the reference minutes per minute at full capacity. `idealMs` is an optimistic lower bound. `projectedMs` estimates single-host execution in release dispatch order, excluding builds, transfers and retries. Hardware, competing workloads and test mix can skew estimates.
+
+After a complete, verified probe from a clean checkout, `compare.mjs` saves the latest estimates per host alias in the project's performance cache. With `--host`, the comparison must pass before either entry updates. Local probes with uncommitted changes are diagnostic only.
+
+Release estimates use verified release timings first, then cached `releaseTaskMs` values (including the adjusted census estimate), then defaults. Reusing a probe requires a matching alias, hash of the OS hostname and home directory, Node and hardware fingerprint, release leg budget and effective slot count. Timing probes are optional. They supply no release evidence and do not change live speed or timeout rules.
+
+**Optional SSH workers.** Only add a trusted host that can receive the repository history and execute the candidate. Use a non-interactive SSH alias with Git, Node and pnpm available. The controller transfers a Git bundle into an isolated checkout and compares build and probe results across workers. Regular distributed runs split the queue between compatible workers. The following examples use `infra` as a placeholder.
 
 ```sh
 pnpm soak run --workers 8 --host infra:6
@@ -62,9 +76,15 @@ pnpm soak host remove infra --batch BATCH_ID
 pnpm soak host add infra --batch BATCH_ID
 ```
 
-Each host sets its concurrency once when it joins. The controller uses the effective CPU count and available memory, reserving one CPU and 1 GiB for the host and budgeting 1.5 GiB per slot. Small hosts can run one task if they pass admission. The scheduler fills compatible free slots immediately. Only verified timings for the same leg, budget and slot count on that host refine estimates. The admission probe checks behavior only. Heartbeats, task completions and retries leave the slot count unchanged.
+Each host sets its concurrency once when it joins. The controller uses the effective CPU count and available memory, reserving one CPU and 1 GiB for the host and budgeting 1.5 GiB per slot. Small hosts can run one task if they pass admission. The scheduler normally fills compatible free slots immediately. The admission probe checks behavior only. Heartbeats, task completions and retries leave the slot count unchanged.
 
-The scheduler starts one task from each available leg, beginning with `math-preview` when present. In release runs it then favors retries and gives `core` and `state` an early share alongside longer tasks. It spreads unmeasured work on a new host and uses comparable timings to steer long tasks away from slower hosts near the end. These preferences never hold a compatible slot open.
+In release runs, the scheduler interleaves React and Vue by shard, then dispatches Core. It dispatches the first half of Engine's logical shards (currently 0–6 of 14) in rounds. Each round covers one shard number across all legs, including all four `latex` segments. Reference times rounded to whole minutes rank tasks longest first within each round. Across the remaining Engine shards, the scheduler favors tasks with longer estimates.
+
+The scheduler can compare measurements or cached probe estimates for the same task on both hosts. If the slower host could take longer on that task than the faster host would take to clear its queue, the scheduler favors other work in the same round. This preference also applies across the remaining Engine shards.
+
+The scheduler may briefly leave a slower slot idle only for these remaining Engine tasks. Probe estimates alone cannot justify waiting. Measured timings on both hosts must suggest the faster host can finish sooner even after accounting for its running and queued tasks. The scheduler reserves no slots and continues dispatching other eligible work. It rechecks the decision and resumes immediate dispatch if the faster host becomes unavailable or its slot stays busy past the estimate. Running tasks continue and coverage stays the same.
+
+These priorities apply only to runnable tasks. A compatible free slot can start later work while earlier tasks are still running. Retry rules still apply. The `smoke`, `probe` and `baseline` profiles favor legs that have yet to start, beginning with `math-preview` when available.
 
 Use `--workers` for a local cap or `--host infra:6` for a remote cap. A lower limit lets active tasks finish. `pnpm soak host limit infra auto --batch BATCH_ID` restores the capacity calculated at admission. Removing and adding a host takes a fresh snapshot.
 
@@ -72,7 +92,7 @@ Removal drains active tasks unless you add `--now`. A missed 15-second heartbeat
 
 **Task progress.** Estimates guide scheduling and ETA only. A task can keep running as long as a phase counter advances. After two minutes without progress, `status` shows `stalled`. After 15 minutes without progress the worker stops the task and records `timeout`. Repeated counts and SSH heartbeats do not restart that interval. A confirmed stall and an out-of-memory termination share one automatic retry per task. A retry prefers another compatible host with a free slot. Smoke, probe and replay use the same inactivity check. Ordinary Vitest runs retain their test timeouts.
 
-**Live status and recovery.** The controller serves progress and ETA from memory. If it is unreachable, `status` shows the last committed state. Dispatch authorizations, failure events, receipts and control decisions survive a restart. A worker keeps the first occurrence and a count of repeated, recognized KaTeX warnings in each task log.
+**Live status and recovery.** During a release, `pnpm soak status` shows each host's speed (`×/slot`) from up to 16 recent tasks that completed while all of that host's slots were occupied. It divides their combined reference work by their combined worker time, excluding retries and reconciliations. A slot count change resets the sample window. The controller serves progress and ETA from memory. If it is unreachable, `status` shows the last committed state. Dispatch authorizations, failure events, receipts and control decisions survive a restart. A worker keeps the first occurrence and a count of repeated, recognized KaTeX warnings in each task log.
 
 **Build checks.** Isolated workers hash the full build once and make private inputs read-only. Each task checks the file list, file identity, timestamps, permissions and workspace links before and after the test. A change or an unavailable metadata check requires a full content check. Development runs keep the full check.
 

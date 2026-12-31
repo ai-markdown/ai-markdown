@@ -45,13 +45,16 @@
       "equals": 40
     },
     "censusK": {
-      "equals": 2
+      "equals": 4
+    },
+    "censusShards": {
+      "equals": 504
     },
     "censusStride": {
       "equals": 1
     },
     "censusNameK": {
-      "equals": 2
+      "equals": 3
     },
     "censusNameStride": {
       "equals": 1

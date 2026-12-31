@@ -142,6 +142,7 @@ export default class SoakReporter {
       path: realpathSync(m.moduleId),
       loaded: workspaceFiles(m),
       state: m.state(),
+      durationMs: m.diagnostic().duration,
       errors: errors(m.errors()),
       suites: Array.from(m.children.allSuites(), (s) => ({ state: s.state(), errors: errors(s.errors()) })),
       tests: Array.from(m.children.allTests(), result),
