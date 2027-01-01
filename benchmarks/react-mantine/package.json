@@ -12,8 +12,8 @@
   "dependencies": {
     "@ai-markdown/react": "workspace:*",
     "@ai-markdown/react-mantine": "workspace:*",
-    "@mantine/code-highlight": "^9.9.1",
-    "@mantine/core": "^9.9.1",
+    "@mantine/code-highlight": "^9.9.2",
+    "@mantine/core": "^9.9.2",
     "highlight.js": "^11.13.0",
     "katex": "0.18.10",
     "react": "^19.3.1",
