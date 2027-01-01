@@ -163,19 +163,19 @@ importers:
     dependencies:
       '@ai-markdown/core':
         specifier: 3.13.5
-        version: 3.13.5(katex@0.18.10)(supports-color@8.1.1)
+        version: 3.13.5(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)
       '@ai-markdown/engine':
         specifier: 3.13.5
-        version: 3.13.5(katex@0.18.10)(supports-color@8.1.1)
+        version: 3.13.5(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)
       '@ai-markdown/react':
         specifier: 3.13.5
-        version: 3.13.5(@ai-markdown/styles@3.13.5)(katex@0.18.10)(mermaid@12.4.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)
+        version: 3.13.5(@ai-markdown/styles@3.13.5)(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(mermaid@12.4.1)(micromark-util-types@2.0.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)
       '@ai-markdown/styles':
         specifier: 3.13.5
         version: 3.13.5
       '@ai-markdown/vue':
         specifier: 3.13.5
-        version: 3.13.5(@ai-markdown/styles@3.13.5)(katex@0.18.10)(mermaid@12.4.1)(supports-color@8.1.1)(vue@3.5.48(typescript@6.0.3))
+        version: 3.13.5(@ai-markdown/styles@3.13.5)(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(mermaid@12.4.1)(micromark-util-types@2.0.3)(supports-color@8.1.1)(vue@3.5.48(typescript@6.0.3))
       '@astrojs/markdown-remark':
         specifier: ^7.4.0
         version: 7.4.0(supports-color@8.1.1)
@@ -602,11 +602,11 @@ importers:
         specifier: ^4.0.0
         version: 4.0.0
       remark-cjk-friendly:
-        specifier: ^2.3.5
-        version: 2.3.5(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(unified@11.0.5)
+        specifier: ^2.3.6
+        version: 2.3.6(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(unified@11.0.5)
       remark-cjk-friendly-gfm-strikethrough:
-        specifier: ^2.3.4
-        version: 2.3.4(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(supports-color@8.1.1)(unified@11.0.5)
+        specifier: ^2.3.5
+        version: 2.3.5(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(supports-color@8.1.1)(unified@11.0.5)
       remark-definition-list:
         specifier: ^2.0.1
         version: 2.0.1(supports-color@8.1.1)
@@ -629,8 +629,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
       remend:
-        specifier: 1.5.2
-        version: 1.5.2
+        specifier: 1.5.3
+        version: 1.5.3
       retext:
         specifier: ^9.0.0
         version: 9.0.0
@@ -751,11 +751,11 @@ importers:
         specifier: ^4.0.0
         version: 4.0.0
       remark-cjk-friendly:
-        specifier: ^2.3.5
-        version: 2.3.5(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(unified@11.0.5)
+        specifier: ^2.3.6
+        version: 2.3.6(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(unified@11.0.5)
       remark-cjk-friendly-gfm-strikethrough:
-        specifier: ^2.3.4
-        version: 2.3.4(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(supports-color@8.1.1)(unified@11.0.5)
+        specifier: ^2.3.5
+        version: 2.3.5(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(supports-color@8.1.1)(unified@11.0.5)
       remark-definition-list:
         specifier: ^2.0.1
         version: 2.0.1(supports-color@8.1.1)
@@ -6533,8 +6533,28 @@ packages:
       '@types/mdast':
         optional: true
 
+  mdast-util-to-markdown-cjk-friendly-gfm-strikethrough@1.0.4:
+    resolution: {integrity: sha512-RKrAX5o/RH9IbLzXS6u7/ySKZu3/m2Inoj2Q8zm0d1wXN/b3Vin2U8ZhAf/4k/fheeKm1tH3YhCPLhYeVqPkmw==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@types/mdast': '*'
+      mdast-util-to-markdown: ^2.1.3
+    peerDependenciesMeta:
+      '@types/mdast':
+        optional: true
+
   mdast-util-to-markdown-cjk-friendly@1.0.3:
     resolution: {integrity: sha512-JhbrOlo0DN+j2K2xvk1VsuyySPqGa62EGsOmFLKhl5DtBZPwelYJxJ+B8D+B4fpW0U/Jw2HzoU21zfgsN2ap0g==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@types/mdast': '*'
+      mdast-util-to-markdown: ^2.1.3
+    peerDependenciesMeta:
+      '@types/mdast':
+        optional: true
+
+  mdast-util-to-markdown-cjk-friendly@1.0.4:
+    resolution: {integrity: sha512-k/nhXeb9cZev+rmm4F4QYY9/99AC7BMTB0Zc0vWM9Ch5lY1sXcX0gsv2l5ys+KUGswHyUf+AkUjVCQgcrCUlug==}
     engines: {node: '>=18'}
     peerDependencies:
       '@types/mdast': '*'
@@ -6594,6 +6614,16 @@ packages:
 
   micromark-extension-cjk-friendly@2.0.3:
     resolution: {integrity: sha512-64SPguCdfZhb88EYmrCvUj6zocSO7Q5/5TG8vKVxgNbag3XN8fUjES4LCs351+T/sBvJc+my+Ko1kwRHEGLreg==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      micromark: ^4.0.0
+      micromark-util-types: ^2.0.0
+    peerDependenciesMeta:
+      micromark-util-types:
+        optional: true
+
+  micromark-extension-cjk-friendly@2.0.4:
+    resolution: {integrity: sha512-yPqIkFZeD4Pz2Gf18jatZIjSn1nzZGjBCKe76GUcV6CqUdGyE3odDpLGxMQJimXapGepffE4lbEhQaC4UPZ6EQ==}
     engines: {node: '>=18'}
     peerDependencies:
       micromark: ^4.0.0
@@ -7391,8 +7421,28 @@ packages:
       '@types/mdast':
         optional: true
 
+  remark-cjk-friendly-gfm-strikethrough@2.3.5:
+    resolution: {integrity: sha512-UnzElL1uilOkSL8GD2M29zLhZJUDSX/Dx7Q4Pod74oqH50xx6mPQRw1x54jQE9s386fqLvIEgKShtdyMzFHGTw==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@types/mdast': ^4.0.0
+      unified: ^11.0.0
+    peerDependenciesMeta:
+      '@types/mdast':
+        optional: true
+
   remark-cjk-friendly@2.3.5:
     resolution: {integrity: sha512-zMBu2aYK5/DZ8Z7aCqtCKxf1lI1hYqDo+54CmgxHm9JgpaSjgODNOuOCZhKVzZgz3ZzIYDYH4ceoYBRN3HF9Fg==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@types/mdast': ^4.0.0
+      unified: ^11.0.0
+    peerDependenciesMeta:
+      '@types/mdast':
+        optional: true
+
+  remark-cjk-friendly@2.3.6:
+    resolution: {integrity: sha512-U8m/JyOV8iKOfq0DQa40actJ3L57gLrPFn/D51HIyAw4onYxD+e437rNnNpRJcs9+J6uQmg2EJOQ3c9pqZnVAg==}
     engines: {node: '>=18'}
     peerDependencies:
       '@types/mdast': ^4.0.0
@@ -7448,6 +7498,9 @@ packages:
 
   remend@1.5.2:
     resolution: {integrity: sha512-2WiKnYfBzVqBYDAKWjkJ1Fpb4RUpI7peLFGAj30RYDuBB9dlU0pQJCf9lVuijpVCWtDYTgg3c6cuwUqk53qRuw==}
+
+  remend@1.5.3:
+    resolution: {integrity: sha512-xoheGGccgQeXCZ9QxMOtew2R9SvYylVAbCQwSrWeNJrMpZ7FViSE/HPqZceDrVqXGs/NyBxTjLyyzCMpx/1oTw==}
 
   request-light@0.5.8:
     resolution: {integrity: sha512-3Zjgh+8b5fhRJBQZoy+zbVKpAQGLyka0MPgW3zruTF4dFFJ8Fqcfu9YsAvi/rvdcaTeWG3MkbZv4WKxAn/84Lg==}
@@ -8784,10 +8837,10 @@ snapshots:
 
   '@ai-markdown/code-language-detector@1.1.5': {}
 
-  '@ai-markdown/core@3.13.5(katex@0.18.10)(supports-color@8.1.1)':
+  '@ai-markdown/core@3.13.5(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)':
     dependencies:
       '@ai-markdown/code-language-detector': 1.1.5
-      '@ai-markdown/engine': 3.13.5(katex@0.18.10)(supports-color@8.1.1)
+      '@ai-markdown/engine': 3.13.5(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       katex: 0.18.10
@@ -8796,7 +8849,7 @@ snapshots:
       - micromark-util-types
       - supports-color
 
-  '@ai-markdown/engine@3.13.5(katex@0.18.10)(supports-color@8.1.1)':
+  '@ai-markdown/engine@3.13.5(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)':
     dependencies:
       '@ai-markdown/rehype-katex': 1.0.1(katex@0.18.10)
       '@ai-markdown/remark-mark-highlight': 1.0.8(supports-color@8.1.1)
@@ -8845,10 +8898,10 @@ snapshots:
       vfile-location: 5.0.4
       web-namespaces: 2.0.1
 
-  '@ai-markdown/react@3.13.5(@ai-markdown/styles@3.13.5)(katex@0.18.10)(mermaid@12.4.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)':
+  '@ai-markdown/react@3.13.5(@ai-markdown/styles@3.13.5)(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(mermaid@12.4.1)(micromark-util-types@2.0.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)':
     dependencies:
-      '@ai-markdown/core': 3.13.5(katex@0.18.10)(supports-color@8.1.1)
-      '@ai-markdown/engine': 3.13.5(katex@0.18.10)(supports-color@8.1.1)
+      '@ai-markdown/core': 3.13.5(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)
+      '@ai-markdown/engine': 3.13.5(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)
       '@types/hast': 3.0.5
       hast-util-to-jsx-runtime: 2.3.7(supports-color@8.1.1)
       katex: 0.18.10
@@ -8888,10 +8941,10 @@ snapshots:
 
   '@ai-markdown/styles@3.13.5': {}
 
-  '@ai-markdown/vue@3.13.5(@ai-markdown/styles@3.13.5)(katex@0.18.10)(mermaid@12.4.1)(supports-color@8.1.1)(vue@3.5.48(typescript@6.0.3))':
+  '@ai-markdown/vue@3.13.5(@ai-markdown/styles@3.13.5)(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(mermaid@12.4.1)(micromark-util-types@2.0.3)(supports-color@8.1.1)(vue@3.5.48(typescript@6.0.3))':
     dependencies:
-      '@ai-markdown/core': 3.13.5(katex@0.18.10)(supports-color@8.1.1)
-      '@ai-markdown/engine': 3.13.5(katex@0.18.10)(supports-color@8.1.1)
+      '@ai-markdown/core': 3.13.5(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)
+      '@ai-markdown/engine': 3.13.5(katex@0.18.10)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)
       '@types/hast': 3.0.5
       hast-util-to-jsx-runtime: 2.3.7(supports-color@8.1.1)
       katex: 0.18.10
@@ -14445,7 +14498,30 @@ snapshots:
       - micromark-util-types
       - supports-color
 
+  mdast-util-to-markdown-cjk-friendly-gfm-strikethrough@1.0.4(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1):
+    dependencies:
+      mdast-util-gfm-strikethrough: 2.0.1(supports-color@8.1.1)
+      mdast-util-to-markdown: 2.2.6
+      mdast-util-to-markdown-cjk-friendly: 1.0.4(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)
+    optionalDependencies:
+      '@types/mdast': 4.0.4
+    transitivePeerDependencies:
+      - micromark-util-types
+      - supports-color
+
   mdast-util-to-markdown-cjk-friendly@1.0.3(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3):
+    dependencies:
+      mdast-util-to-markdown: 2.2.6
+      micromark-extension-cjk-friendly-util: 3.0.2(micromark-util-types@2.0.3)
+      micromark-util-character: 2.1.1
+      micromark-util-classify-character: 2.0.1
+      micromark-util-html-tag-name: 2.0.1
+    optionalDependencies:
+      '@types/mdast': 4.0.4
+    transitivePeerDependencies:
+      - micromark-util-types
+
+  mdast-util-to-markdown-cjk-friendly@1.0.4(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3):
     dependencies:
       mdast-util-to-markdown: 2.2.6
       micromark-extension-cjk-friendly-util: 3.0.2(micromark-util-types@2.0.3)
@@ -14560,6 +14636,17 @@ snapshots:
       micromark-util-types: 2.0.3
 
   micromark-extension-cjk-friendly@2.0.3(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1)):
+    dependencies:
+      devlop: 1.1.0
+      micromark: 4.0.3(supports-color@8.1.1)
+      micromark-extension-cjk-friendly-util: 3.0.2(micromark-util-types@2.0.3)
+      micromark-util-chunked: 2.0.1
+      micromark-util-resolve-all: 2.0.1
+      micromark-util-symbol: 2.0.1
+    optionalDependencies:
+      micromark-util-types: 2.0.3
+
+  micromark-extension-cjk-friendly@2.0.4(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1)):
     dependencies:
       devlop: 1.1.0
       micromark: 4.0.3(supports-color@8.1.1)
@@ -15701,10 +15788,35 @@ snapshots:
       - micromark-util-types
       - supports-color
 
+  remark-cjk-friendly-gfm-strikethrough@2.3.5(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(supports-color@8.1.1)(unified@11.0.5):
+    dependencies:
+      mdast-util-to-markdown-cjk-friendly-gfm-strikethrough: 1.0.4(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(supports-color@8.1.1)
+      micromark-extension-cjk-friendly-gfm-strikethrough: 2.0.2(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))
+      unified: 11.0.5
+    optionalDependencies:
+      '@types/mdast': 4.0.4
+    transitivePeerDependencies:
+      - mdast-util-to-markdown
+      - micromark
+      - micromark-util-types
+      - supports-color
+
   remark-cjk-friendly@2.3.5(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(unified@11.0.5):
     dependencies:
       mdast-util-to-markdown-cjk-friendly: 1.0.3(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)
       micromark-extension-cjk-friendly: 2.0.3(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))
+      unified: 11.0.5
+    optionalDependencies:
+      '@types/mdast': 4.0.4
+    transitivePeerDependencies:
+      - mdast-util-to-markdown
+      - micromark
+      - micromark-util-types
+
+  remark-cjk-friendly@2.3.6(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(unified@11.0.5):
+    dependencies:
+      mdast-util-to-markdown-cjk-friendly: 1.0.4(@types/mdast@4.0.4)(mdast-util-to-markdown@2.2.6)(micromark-util-types@2.0.3)
+      micromark-extension-cjk-friendly: 2.0.4(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))
       unified: 11.0.5
     optionalDependencies:
       '@types/mdast': 4.0.4
@@ -15818,6 +15930,8 @@ snapshots:
       mdast-util-toc: 7.1.0
 
   remend@1.5.2: {}
+
+  remend@1.5.3: {}
 
   request-light@0.5.8: {}
 
